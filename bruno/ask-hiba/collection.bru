@@ -13,7 +13,7 @@ docs {
      trace never appears in the body (it is audit-only).
   7. Contract: contracts/query-response.contract.json.
   8. Run "Query - grounded question" first: it captures traceId for the feedback request.
-  9. Follow-up questions: an answer can carry sessionId. Send it back in the x-rag-session-id header
+  9. Follow-up questions: an answer can carry sessionId. Send it back in the x-ask-hiba-session-id header
       to continue the conversation.
       "Query - identifier" sends the sessionId captured by "Query - grounded question".
 }

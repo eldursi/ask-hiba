@@ -9,6 +9,7 @@ import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
+import { DocsSiteConstruct, DOCS_SITE_PATH } from './constructs/docs-site-construct.js';
 import { QueryApiConstruct } from './constructs/query-api-construct.js';
 import { CostControlConstruct } from './constructs/cost-control-construct.js';
 import {
@@ -99,12 +100,14 @@ export class RetrievalStack extends Stack {
 
     // Audit log of every /query. Renaming it would replace the log group.
     const auditLogGroup = new LogGroup(this, 'AuditLogGroup', {
-      logGroupName: scopedName(this, '/rag/audit-retrieval'),
+      logGroupName: scopedName(this, '/ask-hiba/audit-retrieval'),
       retention: RetentionDays.ONE_MONTH,
       removalPolicy,
     });
 
+    const docsSite = parseBoolean(this.node.tryGetContext('docsSite'), false, 'docsSite');
     const queryApi = new QueryApiConstruct(this, 'QueryApi', {
+      docsSite,
       settings: {
         ...settings,
         modelArn: generationProfile?.arn ?? modelArn,
@@ -122,6 +125,9 @@ export class RetrievalStack extends Stack {
       vectorIndexArn: props.vectorIndexArn,
       embeddingModelArn: props.embeddingModelArn,
     });
+    if (docsSite) {
+      new DocsSiteConstruct(this, 'DocsSite', { api: queryApi.api, sourcePath: DOCS_SITE_PATH, removalPolicy });
+    }
 
     // Metrics from the audit record, 1 dashboard and its alarms; model cost and guardrail units from
     // Bedrock's own metrics.
@@ -231,8 +237,8 @@ const modelCosts = (
 
 // Kept separate from buildApp() so tests can build the pair cheaply.
 export const buildRetrievalStack = (app: App, ingestion: IngestionStack, isProd: boolean): RetrievalStack => {
-  // The `Rag*` stack name avoids a collision in the shared dev account (see app.ts).
-  return new RetrievalStack(app, scopedName(app, 'RagRetrievalStack'), {
+  // The `AskHiba*` stack name avoids a collision in the shared dev account (see app.ts).
+  return new RetrievalStack(app, scopedName(app, 'AskHibaRetrievalStack'), {
     env: ENV,
     terminationProtection: isProd,
     removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,

@@ -16,7 +16,9 @@ describe('unanswered-questions saved query', () => {
   });
 
   it('reads the audit log group (by reference, not by string)', () => {
-    const groups = t.findResources('AWS::Logs::LogGroup', { Properties: { LogGroupName: '/rag/audit-retrieval' } });
+    const groups = t.findResources('AWS::Logs::LogGroup', {
+      Properties: { LogGroupName: '/ask-hiba/audit-retrieval' },
+    });
     const [auditId] = Object.keys(groups);
     expect(auditId).toBeDefined();
     expect(defs[0]!.Properties.LogGroupNames).toEqual([{ Ref: auditId }]);

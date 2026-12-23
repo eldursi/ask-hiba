@@ -47,6 +47,9 @@ variables:
 # Format, typecheck, lint, all vitest tests (architecture tests included) and AWS-free CDK synth.
 backend:
   stage: validate
+  needs:
+    - job: documentation
+      artifacts: true
   image: node:24-bookworm
   before_script:
     - !reference [.pnpm-setup, script]
@@ -94,6 +97,10 @@ documentation:
   script:
     - python -m pip install --disable-pip-version-check -r requirements.txt
     - python -m zensical build --clean --strict
+  artifacts:
+    paths:
+      - site/
+    expire_in: 1 day
 
 # The frontend (the 2 Backstage plugins) has its own lockfile and workspace. `pack:check` packs both
 # plugin tarballs and fails if one imports something it does not declare or ship.
@@ -131,6 +138,8 @@ dependency-audit:
 # 1 of them run at a time.
 deployment:review:
   stage: review
+  dependencies:
+    - documentation
   image: node:24-bookworm
   resource_group: production
   rules:
@@ -146,6 +155,7 @@ deployment:review:
   artifacts:
     paths:
       - deployment-review.json
+      - site/
     expire_in: 1 day
 
 # This manual job consumes the review artifact, so it cannot deploy a different checkout,

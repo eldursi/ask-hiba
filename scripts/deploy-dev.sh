@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Dev deploy helper for the S3 Vectors stacks (RagIngestionStack + RagRetrievalStack).
+# Dev deploy helper for the S3 Vectors stacks (AskHibaIngestionStack + AskHibaRetrievalStack).
 #
-# RagRetrievalStack needs a context value on every deploy:
+# AskHibaRetrievalStack needs a context value on every deploy:
 #   --context modelArn=<eu. inference-profile ARN>   (omitted -> query Lambda 502s at cold start:
 #                                                     "missing required env var: MODEL_ARN")
 # A deploy without it takes the live API down, so this script reads the model ARN live from
 # Bedrock (the dev default profile id is the only typed model value), then diffs and deploys.
 # You do not create an application inference profile by hand. CDK copies modelArn (the eu. system
-# profile) into a profile tagged project=ask-hiba in RagRetrievalStack, and the query Lambda calls
+# profile) into a profile tagged project=ask-hiba in AskHibaRetrievalStack, and the query Lambda calls
 # that copy. The tag lets the budget see model spend.
 #
 # Usage:
@@ -24,13 +24,13 @@
 # prints a fix per failure; --deploy runs the same checks first and stops on a failure.
 # --context rerankerModelArn=<arn> (a foundation model in eu-central-1) goes through the model Region check
 # in --checks, --deploy and the preview, and then on to CDK; any other Region stops the script.
-# After a --deploy that includes RagRetrievalStack, the script reads the grounding guardrail back
+# After a --deploy that includes AskHibaRetrievalStack, the script reads the grounding guardrail back
 # (Standard tier, READY version) and exits 1 when it cannot confirm it.
 # Each git branch deploys its own copy: the stack names carry a suffix made from the branch name
-# (RagIngestionStack-<suffix>, RagRetrievalStack-<suffix>, and every fixed resource name; infra/deployment-name.ts).
+# (AskHibaIngestionStack-<suffix>, AskHibaRetrievalStack-<suffix>, and every fixed resource name; infra/deployment-name.ts).
 #   DEPLOYMENT_NAME=<name>  use this name instead of the git branch
-#   DEPLOYMENT_NAME=none    the copy without a suffix (RagIngestionStack, RagRetrievalStack)
-# DEPLOY_STACKS lists base names (for example RagRetrievalStack); the script adds the suffix.
+#   DEPLOYMENT_NAME=none    the copy without a suffix (AskHibaIngestionStack, AskHibaRetrievalStack)
+# DEPLOY_STACKS lists base names (for example AskHibaRetrievalStack); the script adds the suffix.
 # Override auto-detection with env vars if you need to:
 #   MODEL_ARN=<arn>         skip the live Bedrock lookup: the eu. system profile ARN. An application
 #                           inference profile ARN also works; the stack then uses it as it is and
@@ -44,17 +44,17 @@ set -euo pipefail
 
 REGION="${REGION:-eu-west-1}"
 # DEPLOY_STACKS picks the stacks to deploy, for example 1 stack only:
-# DEPLOY_STACKS=RagRetrievalStack ... --exclusively.
+# DEPLOY_STACKS=AskHibaRetrievalStack ... --exclusively.
 # Split once into an array, so no later use expands a name as a glob.
-read -r -a BASE_STACKS <<<"${DEPLOY_STACKS:-RagIngestionStack RagRetrievalStack}"
+read -r -a BASE_STACKS <<<"${DEPLOY_STACKS:-AskHibaIngestionStack AskHibaRetrievalStack}"
 # The dev default generation profile: the 1 typed model id, an accepted exception to rule 2.
 DEFAULT_MODEL_PROFILE_ID="eu.anthropic.claude-haiku-4-5-20251001-v1:0"
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/deployment-name.sh
 source scripts/deployment-name.sh
 resolve_deployment_suffix "$PWD" || exit 1
-INGESTION_STACK="$(stack_name RagIngestionStack)"
-RETRIEVAL_STACK="$(stack_name RagRetrievalStack)"
+INGESTION_STACK="$(stack_name AskHibaIngestionStack)"
+RETRIEVAL_STACK="$(stack_name AskHibaRetrievalStack)"
 STACKS=()
 for base_stack in "${BASE_STACKS[@]}"; do STACKS+=("$(stack_name "$base_stack")"); done
 
@@ -188,7 +188,7 @@ pre_deploy_checks() {
   reranker_arn="$(pf_context rerankerModelArn "" "$@")"
   if [[ -n "$reranker_arn" ]]; then resolved_arns+=("rerankerModelArn=$reranker_arn"); fi
 
-  # 4c) The tagged application inference profile. CDK creates it in RagRetrievalStack as a
+  # 4c) The tagged application inference profile. CDK creates it in AskHibaRetrievalStack as a
   #     copy of modelArn, so nobody makes it by hand. After a deploy, the stack must hold it: without
   #     it model spend is untagged and the budget cannot see it. WARN only; the next deploy creates it.
   if [[ "${MODEL_ARN:-}" == *:application-inference-profile/* ]]; then
@@ -355,7 +355,7 @@ if [[ "$MODE" == "deploy" ]]; then
   echo
   # CloudFormation cannot see the grounding guardrail tier: read the published version back, as the production
   # step does (scripts/grounding-guardrail-check.ts). The threshold is context groundingThreshold, else the default.
-  # Only a run that deploys RagRetrievalStack has a guardrail to read.
+  # Only a run that deploys AskHibaRetrievalStack has a guardrail to read.
   if [[ " ${STACKS[*]} " == *" $RETRIEVAL_STACK "* ]]; then
     echo ">> Grounding guardrail read-back"
     pnpm exec tsx -e 'import { assertGroundingGuardrail } from "./scripts/grounding-guardrail-check.ts"; import { QUERY_SETTINGS, parseQuerySetting } from "./contracts/query-settings.ts"; const raw = process.argv[2]; const threshold = raw ? parseQuerySetting("groundingThreshold", raw, "groundingThreshold") : QUERY_SETTINGS.groundingThreshold.default; assertGroundingGuardrail(process.argv[1], threshold, process.argv[3]).catch((e) => { console.error(e instanceof Error ? e.message : String(e)); process.exitCode = 1; });' "$REGION" "$(pf_context groundingThreshold "" "$@")" "$RETRIEVAL_STACK"

@@ -174,7 +174,7 @@ describe('the tagged application inference profile is part of the stack', () => 
   // changes, and it cannot create the new one under a name the old one still holds.
   it('names the profile after the stack and its source, so a model change can replace it', () => {
     const name = (modelArn: string) => profiles(synth({ modelArn }))[0][1].Properties.InferenceProfileName as string;
-    expect(name(GEN)).toMatch(/^RagRetrievalStack-generation-[0-9a-f]{8}$/);
+    expect(name(GEN)).toMatch(/^AskHibaRetrievalStack-generation-[0-9a-f]{8}$/);
     expect(name(GEN)).not.toBe(name(JUDGE));
   });
 });

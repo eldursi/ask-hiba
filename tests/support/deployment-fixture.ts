@@ -10,7 +10,7 @@ export const FILLED_CONFIG = {
   environment: 'prod',
   expectedAccountId: '123456789012',
   region: 'eu-west-1',
-  targetStacks: ['RagIngestionStack', 'RagRetrievalStack'],
+  targetStacks: ['AskHibaIngestionStack', 'AskHibaRetrievalStack'],
   context: {
     embeddingModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0',
     modelArn: 'arn:aws:bedrock:eu-west-1:123456789012:inference-profile/eu.example',

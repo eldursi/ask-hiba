@@ -11,7 +11,7 @@ import type { StateMachine } from 'aws-cdk-lib/aws-stepfunctions';
 import type { Construct } from 'constructs';
 
 // The metric namespace of the ingestion log-event and Knowledge Base alarms.
-export const INGESTION_METRIC_NAMESPACE = 'RagIngestion';
+export const INGESTION_METRIC_NAMESPACE = 'AskHiba/Ingestion';
 
 export interface OpsAlarmProps {
   readonly topic: ITopic;

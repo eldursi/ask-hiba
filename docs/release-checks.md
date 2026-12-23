@@ -93,7 +93,7 @@ Read `RAG_BASE_URL` again and compare it with the value from before the deploy. 
 
 Expect the same API id, so the URL is unchanged. The URL holds only the API id, the Region and the stage ([Invoke REST APIs in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-call-api.html)).
 
-If the check fails, set the new URL as `rag.apiBaseUrl` in the Backstage `app-config.yaml`, as the Backstage plugin guide describes, and report both values.
+If the check fails, set the new URL as `askHiba.apiBaseUrl` in the Backstage `app-config.yaml`, as the Backstage plugin guide describes, and report both values.
 
 ### API-4: TLS 1.1 is refused
 
@@ -131,7 +131,7 @@ In order to confirm that the feedback table survives the deploy and that a thumb
 
 ### FB-1: the diff keeps the feedback table and its stream
 
-Run this check before the deploy. In dev, run `pnpm exec cdk diff $INGESTION_STACK $RETRIEVAL_STACK --context deploymentName=$SUFFIX`, with the context values of your deploy. In production, read the diff in the `deployment:review` job log. Find `FeedbackTable`, which is in `RagRetrievalStack`.
+Run this check before the deploy. In dev, run `pnpm exec cdk diff $INGESTION_STACK $RETRIEVAL_STACK --context deploymentName=$SUFFIX`, with the context values of your deploy. In production, read the diff in the `deployment:review` job log. Find `FeedbackTable`, which is in `AskHibaRetrievalStack`.
 
 Expect that `FeedbackTable` is not `[-/+]` and has a `StreamSpecification`.
 
@@ -201,7 +201,7 @@ After the next sync, read the alarm, then the statistics of the latest ingestion
 aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix $INGESTION_STACK-S3VectorsKbKbIngestionFailureAlarm \
   --query 'MetricAlarms[].StateValue' --output text
 KB_ID=$(aws bedrock-agent list-knowledge-bases --region eu-west-1 \
-  --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#RagIngestionStack}'].knowledgeBaseId" --output text)
+  --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#AskHibaIngestionStack}'].knowledgeBaseId" --output text)
 DS_ID=$(aws bedrock-agent list-data-sources --region eu-west-1 --knowledge-base-id "$KB_ID" \
   --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
 JOB_ID=$(aws bedrock-agent list-ingestion-jobs --region eu-west-1 --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
@@ -264,7 +264,7 @@ Before and after the deploy:
 aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix Rag --query 'length(MetricAlarms)'
 ```
 
-Expect the count after to be the count before, plus each alarm the reviewed diff adds. Every live alarm name starts with `RagIngestionStack-` or `RagRetrievalStack-`. The full alarm list on the [alarms page](RUNBOOK.md) assumes both sources and every optional alarm, and a deploy with fewer sources has fewer.
+Expect the count after to be the count before, plus each alarm the reviewed diff adds. Every live alarm name starts with `AskHibaIngestionStack-` or `AskHibaRetrievalStack-`. The full alarm list on the [alarms page](RUNBOOK.md) assumes both sources and every optional alarm, and a deploy with fewer sources has fewer.
 
 If the count is lower than the template defines, stop and report the missing names.
 
@@ -307,11 +307,11 @@ Expect `403` and `"kind":"request/disallowed-origin"` from both. Neither request
 The Backstage owner, or a person with a Backstage sign-in, does this point, because it needs the company Backstage address.
 
 1. In a private browser window, with no Backstage sign-in, open the company Backstage address. Expect the Backstage sign-in page, not the chat.
-2. Send a question to the backend plugin with no sign-in. The plugin serves its routes under `/api/rag`:
+2. Send a question to the backend plugin with no sign-in. The plugin serves its routes under `/api/ask-hiba`:
 
    ```bash
    curl -sS -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
-     -d '{"text":"release check sign-in"}' "https://<company Backstage address>/api/rag/query"
+     -d '{"text":"release check sign-in"}' "https://<company Backstage address>/api/ask-hiba/query"
    ```
 
    Expect `401` or `403`, which the plugin guide lists as "Access refused" with no user sign-in.
@@ -338,10 +338,10 @@ Expect 1 email for the alarm at `opsAlertEmail` within a few minutes. At its nex
 
 ### Point 8: log retention
 
-The command lists the log groups whose names start with a stack name or with `/rag/`. The `/rag/` prefix holds the audit log `/rag/audit-retrieval` and, when invocation logging is on, `/rag/bedrock-invocations`:
+The command lists the log groups whose names start with a stack name or with `/ask-hiba/`. The `/ask-hiba/` prefix holds the audit log `/ask-hiba/audit-retrieval` and, when invocation logging is on, `/ask-hiba/bedrock-invocations`:
 
 ```bash
-for PREFIX in $INGESTION_STACK $RETRIEVAL_STACK /rag/; do
+for PREFIX in $INGESTION_STACK $RETRIEVAL_STACK /ask-hiba/; do
   aws logs describe-log-groups --region eu-west-1 --log-group-name-prefix "$PREFIX" \
     --query 'logGroups[].[logGroupName,retentionInDays]' --output text
 done

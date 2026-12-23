@@ -5,7 +5,7 @@ import { CloudWatchAuditLog } from './cloudwatch-audit-log.js';
 import type { AwsSendClient as LogsClient } from '../aws-send-client.js';
 import type { QueryAuditEvent } from '../../modules/interfaces/audit-log.js';
 
-const CFG = { logGroupName: '/rag/audit', logStreamName: 'stream-1' };
+const CFG = { logGroupName: '/ask-hiba/audit', logStreamName: 'stream-1' };
 
 const EVENT: QueryAuditEvent = {
   timestamp: '2026-06-22T10:00:00.000Z',
@@ -44,7 +44,7 @@ describe('CloudWatchAuditLog (mock client, no AWS calls)', () => {
     const res = await new CloudWatchAuditLog(client, CFG).recordQuery(EVENT);
     expect(res.ok).toBe(true);
     expect(client.calls).toEqual(['PutLogEventsCommand']);
-    expect(captured.logGroupName).toBe('/rag/audit');
+    expect(captured.logGroupName).toBe('/ask-hiba/audit');
     expect(captured.logEvents[0].timestamp).toBe(Date.parse(EVENT.timestamp));
     expect(JSON.parse(captured.logEvents[0].message).queryText).toBe(EVENT.queryText);
   });

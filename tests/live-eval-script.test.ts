@@ -353,13 +353,13 @@ describe('live eval: the audit record is read by traceId', () => {
         calls.push(params);
         return calls.length < 2 ? { events: [] } : { events: [{ message: JSON.stringify({ traceId: 'trace-9' }) }] };
       },
-      '/rag/audit-retrieval',
+      '/ask-hiba/audit-retrieval',
       { startTime: 0, delayMs: 0 },
     );
     expect(await read('trace-9')).toEqual({ traceId: 'trace-9' });
     expect(calls).toHaveLength(2);
     expect(calls[0]).toMatchObject({
-      logGroupName: '/rag/audit-retrieval',
+      logGroupName: '/ask-hiba/audit-retrieval',
       filterPattern: '{ $.traceId = "trace-9" }',
     });
   });

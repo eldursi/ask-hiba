@@ -86,7 +86,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | Backstage backend ([Q2.4](failure-modes-question-path.md#q24-the-backstage-backend-refuses-a-question)) | 18 questions in flight in total | 429 | `request/rate-limited` |
 | Backstage backend ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | A second gateway 500 after 1 retry (Lambda throttled) | 503 | `request/rate-limited` |
 | Backstage backend | The API cannot be reached | 502 | `serving/unexpected` |
-| Backstage backend | The plugin's own deadline passes, only when `rag.timeoutMs` is below 35 seconds | 504 | `answering/timeout` |
+| Backstage backend | The plugin's own deadline passes, only when `askHiba.timeoutMs` is below 35 seconds | 504 | `answering/timeout` |
 | Refusal in front of the API ([Q1.2](failure-modes-question-path.md#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) |
 | API Gateway ([Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess)) | Stage throttle | 429 | `request/rate-limited` |
 | API Gateway ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | Lambda throttled, called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) |
@@ -199,7 +199,7 @@ The invocation log holds full prompts and answers before the guardrail masks the
 | S5 | Nothing | Restrict a test page for a group but not for the service account, run R5, and ask about it | Design, Medium: a process control on the service account's access |
 | S6 | Nothing | `curl` `/feedback` with a made-up `traceId` | Design, Low: the Owner approves each Evaluation set case |
 | S7 | Nothing | none | Low |
-| S8 | Nothing | `aws logs tail /rag/audit-retrieval` | Design, Low: the data-flow inventory records it |
+| S8 | Nothing | `aws logs tail /ask-hiba/audit-retrieval` | Design, Low: the data-flow inventory records it |
 | S9 | The Budget watcher declines | R3 with a wrong `TopicArn` | none |
 | S10 | Nothing | Ask once, then send the returned `sessionId` from a second client | Design, Low: an accepted risk to confirm |
 | S11 | Nothing | Deploy dev with the flag and read 1 record | Design, Medium: off in dev. The Owner names who may hold `logs:Unmask` (data-flow inventory). |

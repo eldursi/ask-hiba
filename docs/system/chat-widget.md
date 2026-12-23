@@ -15,8 +15,8 @@ The chat code lives in the frontend plugin and needs no extra package, so no fur
 
 | What | Where |
 |---|---|
-| Frontend plugin | `frontend/packages/backstage-plugin-rag` (`@internal/plugin-rag`); components in `src/components/`, code that renders nothing in `src/chat/` |
-| Backend plugin | `frontend/packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`); the routes in `src/router.ts`, the limits in `src/limiter.ts` |
+| Frontend plugin | `frontend/packages/backstage-plugin-ask-hiba` (`@internal/plugin-ask-hiba`); components in `src/components/`, code that renders nothing in `src/chat/` |
+| Backend plugin | `frontend/packages/backstage-plugin-ask-hiba-backend` (`@internal/plugin-ask-hiba-backend`); the routes in `src/router.ts`, the limits in `src/limiter.ts` |
 
 ## Why the backend plugin exists
 
@@ -35,8 +35,8 @@ The AWS API accepts direct requests without credentials, as [API access](answeri
 | What | Where |
 |---|---|
 | Sign-in check | `httpAuth.credentials(req, { allow: ['user'] })` in `router.ts` |
-| Deadline | `rag.timeoutMs`, default `DEFAULT_TIMEOUT_MS` |
-| Headers sent | `content-type: application/json`; `x-rag-session-id` on `/query` follow-ups only |
+| Deadline | `askHiba.timeoutMs`, default `DEFAULT_TIMEOUT_MS` |
+| Headers sent | `content-type: application/json`; `x-ask-hiba-session-id` on `/query` follow-ups only |
 | Production origins | `allowedOrigins: []` in `deployment/production.json` |
 
 ## Layout
@@ -130,7 +130,7 @@ A reader can ask a follow-up (such as "and for production?") in the same convers
 
 | What | Where |
 |---|---|
-| Session header | `x-rag-session-id` |
+| Session header | `x-ask-hiba-session-id` |
 | Conversation model and hook | `src/chat/conversation.ts`, `useRagConversation` in `src/chat/hooks.ts` |
 | Server store | `ConversationTable`, setting `conversationWindowTurns` |
 
@@ -139,7 +139,7 @@ A reader can ask a follow-up (such as "and for production?") in the same convers
 The chat has these outstanding checks and limits:
 
 1. Backstage themes other than the Material UI v4 defaults are not checked for contrast in a host.
-2. The client stops waiting at its own deadline and the backend plugin at `rag.timeoutMs`. Both default to the same value, so the browser usually reports the timeout before the plugin. [Chat messages](chat-messages.md#errors) lists both cases.
+2. The client stops waiting at its own deadline and the backend plugin at `askHiba.timeoutMs`. Both default to the same value, so the browser usually reports the timeout before the plugin. [Chat messages](chat-messages.md#errors) lists both cases.
 3. The feedback confirmation uses the same wording for a thumbs-up and a problem report ([Chat messages](chat-messages.md#feedback)).
 4. The z-order, `SignalsDisplay`, and a bottom navigation bar below 600 px are not checked in a host. The 24 px inset can put the button on such a bar.
 5. The chat is checked in Chromium only (light, dark, 420 and 360 px). Firefox, WebKit and a screen reader are not checked.

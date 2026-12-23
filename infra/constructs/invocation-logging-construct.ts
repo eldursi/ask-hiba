@@ -21,7 +21,7 @@ import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from '
 import { Construct } from 'constructs';
 import { opsLogGroup } from './log-retention.js';
 
-export const INVOCATION_LOG_GROUP_NAME = '/rag/bedrock-invocations';
+export const INVOCATION_LOG_GROUP_NAME = '/ask-hiba/bedrock-invocations';
 
 // Masked on read in the log group. The generic types plus the UK ones, matching the UK national
 // insurance number in the guardrail's output PII list (OUTPUT_PII_ENTITIES). [VERIFY] the country
@@ -80,7 +80,7 @@ export class InvocationLoggingConstruct extends Construct {
       retention: RetentionDays.ONE_MONTH,
       encryptionKey: key,
       dataProtectionPolicy: new DataProtectionPolicy({
-        name: 'rag-bedrock-invocations-masking',
+        name: 'ask-hiba-bedrock-invocations-masking',
         description: 'Masks personal data in Bedrock invocation logs for readers without logs:Unmask (D-153)',
         identifiers: MASKED,
       }),
@@ -97,7 +97,7 @@ export class InvocationLoggingConstruct extends Construct {
           ArnLike: { 'aws:SourceArn': `arn:${stack.partition}:bedrock:${stack.region}:${stack.account}:*` },
         },
       }),
-      description: 'Bedrock writes model invocation logs to /rag/bedrock-invocations (D-153)',
+      description: 'Bedrock writes model invocation logs to /ask-hiba/bedrock-invocations (D-153)',
     });
     logGroup.grant(role, 'logs:CreateLogStream', 'logs:PutLogEvents');
 

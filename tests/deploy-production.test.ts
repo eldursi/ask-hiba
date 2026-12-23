@@ -311,7 +311,7 @@ esac`,
     program(
       'pnpm',
       `case "$3" in
-  synth) while [ $# -gt 0 ]; do if [ "$1" = "--output" ]; then mkdir -p "$2"; echo '{"Resources":{}}' > "$2/RagIngestionStack.template.json"; fi; shift; done ;;
+  synth) while [ $# -gt 0 ]; do if [ "$1" = "--output" ]; then mkdir -p "$2"; echo '{"Resources":{}}' > "$2/AskHibaIngestionStack.template.json"; fi; shift; done ;;
   *) exit 1 ;;
 esac`,
     );
@@ -330,12 +330,12 @@ esac`,
     const first = (prefix: string): number => calls.findIndex((c) => c.startsWith(prefix));
     expect(first('aws sts get-caller-identity')).toBe(0);
     expect(first('aws ce list-cost-allocation-tags --tag-keys project')).toBeGreaterThan(0);
-    expect(first('aws cloudformation describe-stacks --stack-name RagIngestionStack')).toBeGreaterThan(0);
-    expect(first('aws cloudformation list-stack-resources --stack-name RagIngestionStack')).toBeGreaterThan(
+    expect(first('aws cloudformation describe-stacks --stack-name AskHibaIngestionStack')).toBeGreaterThan(0);
+    expect(first('aws cloudformation list-stack-resources --stack-name AskHibaIngestionStack')).toBeGreaterThan(
       first('aws ce list-cost-allocation-tags'),
     );
     expect(first('aws bedrock get-inference-profile')).toBeGreaterThan(first('aws cloudformation describe-stacks'));
-    expect(calls.at(-1)).toMatch(/^pnpm exec cdk diff RagIngestionStack RagRetrievalStack /);
+    expect(calls.at(-1)).toMatch(/^pnpm exec cdk diff AskHibaIngestionStack AskHibaRetrievalStack /);
   });
 
   // A review and a deploy synthesize once and hand that folder to CDK, so the folder CDK acts on is the folder that was hashed.
@@ -356,7 +356,7 @@ esac`,
   it('the production step synthesizes once, checks the hash, then runs CDK on that same folder through --app', async () => {
     const stubs = stubPrograms();
     process.env.GITLAB_CI = 'true';
-    const reviewed = templatesSha256(templateDir({ 'RagIngestionStack.template.json': '{"Resources":{}}\n' }));
+    const reviewed = templatesSha256(templateDir({ 'AskHibaIngestionStack.template.json': '{"Resources":{}}\n' }));
     const artifact = tmpFile('review.json', JSON.stringify({ ...validArtifact, templatesSha256: reviewed }));
     await expect(main(['deploy', '--config', writeConfig(FILLED_CONFIG), '--review-input', artifact])).rejects.toThrow(
       /Command failed: pnpm exec cdk \w+/,

@@ -7,7 +7,7 @@
 //   node scripts/lint-cfn.mjs --synth-only  # synth all 3 contexts into cdk.out-cfn/ (for CI artifacts)
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const OUT_ROOT = resolve('cdk.out-cfn');
@@ -16,7 +16,7 @@ export const CFN_CONTEXTS = [
   { name: 'default', context: [] },
   {
     name: 'configured',
-    context: ['gitlabProjects=team/repo-a', 'confluenceSpaces=ENG'],
+    context: ['gitlabProjects=team/repo-a', 'confluenceSpaces=ENG', 'docsSite=true'],
   },
   {
     name: 'eval',
@@ -29,6 +29,8 @@ export const CFN_CONTEXTS = [
 ];
 
 export const synthMatrix = (outRoot = OUT_ROOT) => {
+  // Local lint needs a site build; CI receives the documentation job's artifact.
+  if (!existsSync('site')) execFileSync('zensical', ['build', '--strict'], { stdio: 'inherit' });
   rmSync(outRoot, { recursive: true, force: true });
   mkdirSync(outRoot, { recursive: true });
   const templates = [];

@@ -67,6 +67,9 @@ const fixedNames = (templates: Record<string, Template>): Named[] => {
         case 'AWS::Logs::QueryDefinition':
           add('query definition', p.Name, 255);
           break;
+        case 'AWS::SSM::Parameter':
+          add('parameter', p.Name, 1011);
+          break;
         case 'AWS::ApiGateway::RestApi':
           add('api', p.Name, 255);
           break;
@@ -87,7 +90,7 @@ const fixedNames = (templates: Record<string, Template>): Named[] => {
           for (const v of Object.values(
             (p.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables ?? {},
           ))
-            if (typeof v === 'string' && /^Rag[A-Za-z]*\/Sync/.test(v)) add('metric namespace', v, 255);
+            if (typeof v === 'string' && /^AskHiba\/Ingestion\/Sync/.test(v)) add('metric namespace', v, 255);
           break;
         case 'Custom::AWS': {
           const create = p.Create as string | { 'Fn::Join'?: [string, unknown[]] };
@@ -110,27 +113,28 @@ const names = (templates: Record<string, Template>) => fixedNames(templates).map
 
 /** The names production has today. Read from `cdk synth` before the change; a change here is a production change. */
 const TODAY = [
-  'RagIngestionStack',
-  'RagRetrievalStack',
+  'AskHibaIngestionStack',
+  'AskHibaRetrievalStack',
   'ask-hiba-docs',
   'ask-hiba-docs-gitlab-sem',
   'ask-hiba-docs-confluence-sem',
-  'RagIngestionStack-kb-logs',
-  'RagIngestionStack-index-source',
-  'RagIngestionStack-import-source',
-  '/rag/audit-retrieval',
-  'rag-input-output-guardrail',
-  'rag-grounding-guardrail',
-  'rag-query-api',
+  'AskHibaIngestionStack-kb-logs',
+  'AskHibaIngestionStack-index-source',
+  'AskHibaIngestionStack-import-source',
+  '/ask-hiba/audit-retrieval',
+  'ask-hiba-input-output-guardrail',
+  'ask-hiba-grounding-guardrail',
+  'ask-hiba-query-api',
+  '/ask-hiba/query-api-url',
   'RAG unanswered questions (run for 7 days)',
   'ask-hiba-aws-services',
   'ask-hiba-anomalies',
-  'RagRetrievalStack-generation-5a9adfc2',
-  'RagRetrievalStack-non-answer-check-58d19f39',
-  'RagIngestion',
-  'RagIngestion/Sync',
-  'RagSystem/Query',
-  'RagCostControl',
+  'AskHibaRetrievalStack-generation-5a9adfc2',
+  'AskHibaRetrievalStack-non-answer-check-58d19f39',
+  'AskHiba/Ingestion',
+  'AskHiba/Ingestion/Sync',
+  'AskHiba/Query',
+  'AskHiba/CostControl',
 ];
 
 describe('parseDeploymentName', () => {

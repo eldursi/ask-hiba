@@ -6,7 +6,7 @@ import type { SendClient } from '../../../ingestion/aws/send-client.js';
 import { handleBudgetEvent, identifyBudgetNotification } from './index.js';
 
 const ACCOUNT = '123456789012';
-const TOPIC_ARN = 'arn:aws:sns:eu-west-1:123456789012:RagRetrievalStack-CostControlBudgetAlarmTopic';
+const TOPIC_ARN = 'arn:aws:sns:eu-west-1:123456789012:AskHibaRetrievalStack-CostControlBudgetAlarmTopic';
 
 // The text shape AWS Budgets actually delivers over SNS today.
 const budgetMessage = (accountId = ACCOUNT, budgetName = 'RagDailyBudget'): string => {

@@ -1,19 +1,14 @@
-// CDK app entry point. Synthesizes RagIngestionStack and RagRetrievalStack, plus RagDocsStack with
-// `--context docsStack=true`. The `Rag*` prefix is load-bearing: the shared dev account also holds
+// CDK app entry point. Synthesizes AskHibaIngestionStack and AskHibaRetrievalStack.
+// `--context docsSite=true` adds docs to retrieval. The `AskHiba*` prefix avoids collisions: the shared dev account also holds
 // another project's stacks, one named `IngestionStack` (tests/stack-namespace.test.ts).
 // Every stack is pinned to eu-west-1 (rule 1). Synth must not call AWS; deploy-time checks live in scripts/.
 import { App, Tags } from 'aws-cdk-lib';
 import { buildIngestionStack } from './ingestion-stack.js';
 import { buildRetrievalStack } from './retrieval-stack.js';
 import { isProductionContext } from './production-deploy-guard.js';
-import { buildDocsStack, DOCS_SITE_PATH } from './docs-stack.js';
-import { existsSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COST_TAG_KEY, COST_TAG_VALUE, parseBoolean } from './config.js';
-
-const requireBuild = (flag: string, path: string, how: string): void => {
-  if (!existsSync(path)) throw new Error(`--context ${flag}=true needs the built assets at ${path} (run ${how} first)`);
-};
+import { COST_TAG_KEY, COST_TAG_VALUE } from './config.js';
 
 // Exported so tests can build the app with the context `cdk --context` would pass.
 // `outdir` is for tests: they pass a folder they remove. The CLI passes none.
@@ -27,12 +22,6 @@ export const buildApp = (context?: Record<string, unknown>, outdir?: string): Ap
   const ingestion = buildIngestionStack(app, isProd);
   buildRetrievalStack(app, ingestion, isProd);
 
-  // The docs stack is opt-in by a context flag, never by the presence of a build folder, so
-  // `cdk synth` is the same with or without `site/`.
-  if (parseBoolean(app.node.tryGetContext('docsStack'), false, 'docsStack')) {
-    requireBuild('docsStack', DOCS_SITE_PATH, 'zensical build');
-    buildDocsStack(app, isProd);
-  }
   return app;
 };
 

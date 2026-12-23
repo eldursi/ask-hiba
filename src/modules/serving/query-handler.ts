@@ -26,7 +26,7 @@ interface QueryFacts {
   // Set by the Lambda edge. It leaves time for the required audit write before the hard
   // Lambda timeout.
   readonly deadlineMs: number;
-  // The conversation to continue: the trimmed `x-rag-session-id` header.
+  // The conversation to continue: the trimmed `x-ask-hiba-session-id` header.
   readonly sessionId?: string;
 }
 
@@ -51,7 +51,7 @@ interface AnswerBody extends ResponseDiagnostics {
   readonly contextUsagePercent: number;
   // How old and how complete the index behind this answer or Refusal is.
   readonly index: IndexStatus;
-  // The session this turn ended in. The caller sends it back as `x-rag-session-id` to ask a
+  // The session this turn ended in. The caller sends it back as `x-ask-hiba-session-id` to ask a
   // follow-up.
   readonly sessionId?: string;
 }

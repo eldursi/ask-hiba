@@ -86,9 +86,9 @@ Bootstrap creates IAM roles in the account, so it needs AWS admin rights. It run
 
 ## Part 3: Deploy
 
-We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionStack` and `RagRetrievalStack` ([AWS resources](system/aws-resources.md)).
+We check the inputs, preview the change and deploy the 2 stacks, `AskHibaIngestionStack` and `AskHibaRetrievalStack` ([AWS resources](system/aws-resources.md)).
 
-Each git branch deploys its own copy, so the 2 stack names carry a suffix made from your branch name: `RagIngestionStack-<suffix>` and `RagRetrievalStack-<suffix>` (the suffix, the overrides and the cost of a copy are in [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). The preview prints the names on its `Stacks:` line. Set `SUFFIX`, `INGESTION_STACK` and `RETRIEVAL_STACK` in the terminal with the commands of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) before the commands below.
+Each git branch deploys its own copy, so the 2 stack names carry a suffix made from your branch name: `AskHibaIngestionStack-<suffix>` and `AskHibaRetrievalStack-<suffix>` (the suffix, the overrides and the cost of a copy are in [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). The preview prints the names on its `Stacks:` line. Set `SUFFIX`, `INGESTION_STACK` and `RETRIEVAL_STACK` in the terminal with the commands of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) before the commands below.
 
 Another copy in the same account changes Step 6: the account then already holds the AWS-services Cost Anomaly monitor, so pass its ARN as `anomalyMonitorArn` in `CTX`.
 
@@ -130,7 +130,7 @@ aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" --region eu-w
 
 ### Step 9: Check the tagged model profile
 
-Model calls through the plain `eu.` profile carry no `project` tag, so `RagRetrievalStack` copies the `eu.` profile into a tagged application inference profile (`$RETRIEVAL_STACK-generation-<hash>`) with `project=ask-hiba`. Do not create a profile by hand; verify the deployed copy:
+Model calls through the plain `eu.` profile carry no `project` tag, so `AskHibaRetrievalStack` copies the `eu.` profile into a tagged application inference profile (`$RETRIEVAL_STACK-generation-<hash>`) with `project=ask-hiba`. Do not create a profile by hand; verify the deployed copy:
 
 ```bash
 aws bedrock list-inference-profiles --region eu-west-1 --type-equals APPLICATION
@@ -205,13 +205,13 @@ In order to recover from a failed first deploy, find what you see in the table b
 | The deploy waits at the IAM approval prompt, or stops, in a shell with no terminal | The script passes `--require-approval any-change` unless you give `--yes`, and CDK cannot ask without a terminal. Nothing reports the wait. | A person reads the Step 7 diff. Then run Step 8 again with `--yes`. |
 | `... must stay in the EU: use an eu. inference profile` | `MODEL_ARN` names a profile outside the EU. Synth stops before the deploy starts. | Leave `MODEL_ARN` unset, or report. |
 | Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is under 20 + the `concurrency` of each importer + 100 ([configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 8 again. |
-| `Cannot update export ... in use by RagRetrievalStack` | A replaced resource is still imported. | [The recovery](deploy-dev-from-a-laptop.md#when-a-deploy-fails-on-an-export-in-use). |
+| `Cannot update export ... in use by AskHibaRetrievalStack` | A replaced resource is still imported. | [The recovery](deploy-dev-from-a-laptop.md#when-a-deploy-fails-on-an-export-in-use). |
 | A fix needs a code change | Outside a config-only deploy. | Stop and report. |
 
 If the account, the Region, the stack list or the diff is not what you expect, stop before you run `--deploy`.
 
 ## Once the dev account works
 
-- Install the 2 Backstage plugins by following the plugin README, and give Backstage the API address that the retrieval stack prints. The README is `frontend/packages/backstage-plugin-rag/README.md`, and the setting is `rag.apiBaseUrl`, which takes the `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
+- Install the 2 Backstage plugins by following the plugin README, and give Backstage the API address that the retrieval stack prints. The README is `frontend/packages/backstage-plugin-ask-hiba/README.md`, and the setting is `askHiba.apiBaseUrl`, which takes the `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
 - The Owner chooses which employee-readable sources to connect. Tokens go into Secrets Manager only, through a file, never as a command argument, as [Sources and tokens](sources-and-tokens.md#put-a-token-into-its-secret) describes, and [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings) has the deploy settings.
 - Opening access is a separate decision. To see the checks that come before access opens, read the [release checks](release-checks.md).

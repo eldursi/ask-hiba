@@ -10,7 +10,7 @@
       "responsibility": "Sends the question and the optional session ID to the Backstage backend plugin.",
       "citations": [
         {
-          "path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts",
+          "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts",
           "anchor": "export class RagClient {",
           "role": "definition"
         }
@@ -26,7 +26,7 @@
       "responsibility": "Checks Backstage sign-in, limits total requests in flight and forwards the question to the Query API.",
       "citations": [
         {
-          "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
+          "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
           "anchor": "export const createRouter = (options: RagRouterOptions): express.Router => {",
           "role": "definition"
         }
@@ -362,7 +362,7 @@
       "citations": [
         {
           "path": "infra/ingestion-stack.ts",
-          "anchor": "const opsTopic = new Topic(this, 'OpsAlerts', { displayName: 'rag-ops-alerts' });",
+          "anchor": "const opsTopic = new Topic(this, 'OpsAlerts', { displayName: 'ask-hiba-ops-alerts' });",
           "role": "definition"
         }
       ]
@@ -493,10 +493,10 @@
       "wiring": false,
       "views": ["query"],
       "payload": "question + session id",
-      "detail": "`POST /query` carries `{ text }`; the header `x-rag-session-id` is optional. The result returns on the same HTTP exchange.",
+      "detail": "`POST /query` carries `{ text }`; the header `x-ask-hiba-session-id` is optional. The result returns on the same HTTP exchange.",
       "citations": [
         {
-          "path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts",
+          "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts",
           "anchor": "response = await this.fetchImpl(`${baseUrl}/query`, {",
           "role": "call / write"
         }
@@ -513,12 +513,12 @@
       "detail": "The backend forwards the headers and the JSON body. It returns the upstream status and JSON body.",
       "citations": [
         {
-          "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
+          "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
           "anchor": "const response = await fetch(`${apiBaseUrl}${route}`, {",
           "role": "call / write"
         },
         {
-          "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
+          "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
           "anchor": "res.status(reply.status).type('application/json').send(reply.body);",
           "role": "response"
         }
@@ -900,7 +900,7 @@
       "detail": "`POST /feedback` sends the feedback input, including `traceId`, `verdict` and the optional category and comment.",
       "citations": [
         {
-          "path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts",
+          "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts",
           "anchor": "const response = await this.fetchImpl(`${baseUrl}/feedback`, {",
           "role": "call / write"
         }
@@ -917,12 +917,12 @@
       "detail": "The same forwarding function handles `/feedback`; the route registration includes both endpoints.",
       "citations": [
         {
-          "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
+          "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
           "anchor": "const response = await fetch(`${apiBaseUrl}${route}`, {",
           "role": "call / write"
         },
         {
-          "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
+          "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
           "anchor": "for (const route of ['/query', '/feedback'] as const) {",
           "role": "route"
         }

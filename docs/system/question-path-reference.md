@@ -24,7 +24,7 @@ In order to reject a bad request before any lookup or model call, the query Lamb
         participant L as QueryFn - lambda-handler and handleQuery
         participant A as CloudWatch audit log
 
-        U->>BP: POST /query with text and, for a follow-up, x-rag-session-id
+        U->>BP: POST /query with text and, for a follow-up, x-ask-hiba-session-id
         BP->>BP: check the Backstage sign-in and build new headers
         alt 18 questions in flight in total
             BP-->>U: 429 with Retry-After
@@ -276,13 +276,13 @@ The monthly budget is not a step in the request, and it acts later: when the act
 
 In order to answer a question, the query Lambda calls the models, the guardrails, the vector index, the Rerank model and the tables. API Gateway passes each request to the query Lambda, and the query Lambda reads its settings from its environment, which the CDK app writes at synth from the one contract file of query settings.
 
-??? example "A question (`RagRetrievalStack`)"
+??? example "A question (`AskHibaRetrievalStack`)"
 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 40, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     flowchart TD
         BS["Backstage - frontend plugin and backend plugin<br/>outside AWS"]
-        subgraph ret["RagRetrievalStack"]
+        subgraph ret["AskHibaRetrievalStack"]
             APIGW["API Gateway REST, REGIONAL<br/>POST /query, POST /feedback<br/>no authorizer"]
             QFN["Lambda QueryFn<br/>Node 24, reserved concurrency"]
             BR["Bedrock - Converse with the application inference profile,<br/>a CDK copy of modelArn tagged project,<br/>Non-answer check"]
@@ -290,9 +290,9 @@ In order to answer a question, the query Lambda calls the models, the guardrails
             GR["Bedrock grounding Guardrail -<br/>contextual grounding only, ApplyGuardrail"]
             CONV[("DynamoDB ConversationTable<br/>last questions and answers, logical expiry")]
             FB[("DynamoDB FeedbackTable")]
-            AUD["CloudWatch Logs<br/>/rag/audit-retrieval"]
+            AUD["CloudWatch Logs<br/>/ask-hiba/audit-retrieval"]
         end
-        subgraph ing["RagIngestionStack"]
+        subgraph ing["AskHibaIngestionStack"]
             VI["S3 Vectors index<br/>vector plus full-text search"]
             EMB["Bedrock embedding model<br/>the Knowledge Base's own, EMBEDDING_MODEL_ARN"]
             STATE[("DynamoDB SystemStateTable<br/>source records,<br/>Spend stop, question counters")]
@@ -317,7 +317,7 @@ In order to answer a question, the query Lambda calls the models, the guardrails
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph TD
-        subgraph ret["RagRetrievalStack - answers"]
+        subgraph ret["AskHibaRetrievalStack - answers"]
             APIGW["API Gateway REST, REGIONAL - public, stage throttle best effort, X-Ray"]
             ENVC["contracts/query-settings.ts - the only source of QueryFn env vars"]
             QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency"]
@@ -332,12 +332,12 @@ In order to answer a question, the query Lambda calls the models, the guardrails
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph LR
-        subgraph ing["RagIngestionStack - owns the Corpus"]
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             VB["S3 vector index - hybrid search"]
             EMB["Bedrock embedding model - the Knowledge Base's own, EMBEDDING_MODEL_ARN"]
         end
 
-        subgraph ret["RagRetrievalStack - answers"]
+        subgraph ret["AskHibaRetrievalStack - answers"]
             QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency"]
         end
 

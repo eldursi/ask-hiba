@@ -50,7 +50,7 @@ In order to open HIBA to Users, run these tests, which have run only on the sour
 - Ask the Backstage owner to install the 2 plugins in the company Backstage, then send a signed-in and a signed-out request through it.
 - Build the [company evaluation set](company-evaluation-set.md) after the first sync, and have the Owner approve the cases and set the pass marks.
 - Run the Owner's spot check of about 30 real questions, and record a baseline of retrieval quality on a small real corpus (row 5.3).
-- Ask a question, then a follow-up with the first answer's session id in the `x-rag-session-id` header. The test passes when the second answer is in context and has at least 1 citation.
+- Ask a question, then a follow-up with the first answer's session id in the `x-ask-hiba-session-id` header. The test passes when the second answer is in context and has at least 1 citation.
 - Run a Spend stop drill as [Spend stop](../operations.md#spend-stop) describes.
 - Run the [release checks](../release-checks.md#before-access-opens).
 

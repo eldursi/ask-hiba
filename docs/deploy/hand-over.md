@@ -39,7 +39,7 @@ The command prints an ARN, not `PendingConfirmation`.
 
 ### Put the tokens into their secrets
 
-No configured source can sync until its token is in AWS. The deploy creates 2 secrets in `RagIngestionStack` with a random placeholder value, and the person from item 4 in Prepare replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. CloudFormation generates the secret names, so you find each secret by its logical id.
+No configured source can sync until its token is in AWS. The deploy creates 2 secrets in `AskHibaIngestionStack` with a random placeholder value, and the person from item 4 in Prepare replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. CloudFormation generates the secret names, so you find each secret by its logical id.
 
 | Source | Logical id | Value (JSON) |
 |---|---|---|
@@ -55,7 +55,7 @@ The token holder runs this block in their own shell, with the secret ids that yo
 The shell refuses to overwrite an existing token file. If that happens, stop and inspect the existing file before you remove it and try again. If a command fails or you interrupt it, run `stty echo` to show typed input again, remove the temporary file and run `unset TOKEN` before you try again.
 
 ```bash
-GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
+GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name AskHibaIngestionStack --region eu-west-1 \
   --query "StackResources[?contains(LogicalResourceId,'GitlabToken')].PhysicalResourceId" --output text)
 
 umask 077                                  # the file below is readable only by you
@@ -65,7 +65,7 @@ stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
   aws secretsmanager put-secret-value --region eu-west-1 --secret-id "$GITLAB_SECRET" --secret-string file://gl.json && \
 rm -P gl.json                              # macOS; use `shred -u` on Linux and in CloudShell
 
-CONF_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
+CONF_SECRET=$(aws cloudformation describe-stack-resources --stack-name AskHibaIngestionStack --region eu-west-1 \
   --query "StackResources[?contains(LogicalResourceId,'ConfluenceToken')].PhysicalResourceId" --output text)
 
 printf 'Confluence token (input hidden): ' >&2
@@ -109,28 +109,28 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
 
    | Right | Resource | Why |
    |---|---|---|
-   | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents` | The log group `/rag/audit-retrieval` | Audit records, the weekly report and the Non-answer check review |
+   | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents` | The log group `/ask-hiba/audit-retrieval` | Audit records, the weekly report and the Non-answer check review |
    | `logs:GetQueryResults` | `*` (this action takes no log group) | Reading the result of a query |
    | `logs:DescribeLogGroups`, `logs:DescribeQueryDefinitions` | `*` (these actions take no log group) | The Logs Insights console and the saved query of the weekly report |
-   | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents`, `logs:Unmask` | The log group `/rag/bedrock-invocations`, only when `invocationLogging` is `on` | Reading the invocation logs without the mask. `logs:Unmask` works only together with the read rights on the same log group |
+   | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents`, `logs:Unmask` | The log group `/ask-hiba/bedrock-invocations`, only when `invocationLogging` is `on` | Reading the invocation logs without the mask. `logs:Unmask` works only together with the read rights on the same log group |
    | `dynamodb:GetItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` | `FeedbackTable` | Reading the thumbs-down reports, including the missed ones that the alarm runbook finds by `verdict` and `timestamp` |
    | `dynamodb:GetItem` | `SystemStateTable` | Reading the Spend stop and the source locks |
    | `s3:ListBucket`, `s3:GetObject` | The corpus bucket | Reading what the sync stored and the state files |
-   | `cloudformation:DescribeStackResources`, `cloudformation:DescribeStacks` | `RagIngestionStack`, `RagRetrievalStack` | Finding the names of the buckets, tables and step functions |
+   | `cloudformation:DescribeStackResources`, `cloudformation:DescribeStacks` | `AskHibaIngestionStack`, `AskHibaRetrievalStack` | Finding the names of the buckets, tables and step functions |
    | `states:ListStateMachines`, `states:ListExecutions`, `states:ListMapRuns` | The 2 sync step functions, their executions and their Map runs | Checking whether a sync is running |
    | `bedrock:GetIngestionJob`, `bedrock:ListDataSources` | The Knowledge Base | Reading the failure reasons of an ingestion job |
    | `scheduler:ListSchedules`, `scheduler:GetSchedule` | The sync schedules | Reading the state of a schedule |
 
    The operations procedures also hold actions that change the system: start a sync, set or clear the Spend stop, delete objects, stop the feedback emails and disable a schedule. This read-only role does not hold them.
 
-3. Attach the managed policy `SyncNoRedrive` (created by `RagIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
+3. Attach the managed policy `SyncNoRedrive` (created by `AskHibaIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
 
    ```bash
-   aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+   aws cloudformation describe-stack-resources --region eu-west-1 --stack-name AskHibaIngestionStack \
      --query "StackResources[?contains(LogicalResourceId,'SyncNoRedrive')].PhysicalResourceId" --output text
    ```
 
-Confirm that you can assume the read-only role and run a query on `/rag/audit-retrieval`, and confirm that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync.
+Confirm that you can assume the read-only role and run a query on `/ask-hiba/audit-retrieval`, and confirm that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync.
 
 ## Set up the deployed system
 
@@ -138,10 +138,10 @@ In order to turn the created stacks into a working service, you set the names, g
 
 ### Set the names that the checks use
 
-The checks below use 2 names: the query function and the API URL. First find the query function in `RagRetrievalStack`:
+The checks below use 2 names: the query function and the API URL. First find the query function in `AskHibaRetrievalStack`:
 
 ```bash
-aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
+aws cloudformation list-stack-resources --region eu-west-1 --stack-name AskHibaRetrievalStack \
   --query "StackResourceSummaries[?ResourceType=='AWS::Lambda::Function' && contains(LogicalResourceId,'QueryFn')].[LogicalResourceId,PhysicalResourceId]" --output table
 ```
 
@@ -149,13 +149,13 @@ Confirm that the table has exactly 1 query function. If it does not, stop and re
 
 ```bash
 QUERY_FN="<query-function-physical-id>"
-RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-name RagRetrievalStack \
-  --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text)"
+RAG_BASE_URL="$(aws ssm get-parameter --region eu-west-1 --name /ask-hiba/query-api-url \
+  --query 'Parameter.Value' --output text)"
 ```
 
 ### Give the API URL to the Backstage owner
 
-Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later steps that ask a question in Backstage need them. The Backstage owner from item 10 in Prepare installs them as described in the Backstage plugin guide, `frontend/packages/backstage-plugin-rag/README.md`.
+Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later steps that ask a question in Backstage need them. The Backstage owner from item 10 in Prepare installs them as described in the Backstage plugin guide, `frontend/packages/backstage-plugin-ask-hiba/README.md`.
 
 1. Send the API URL to the Backstage owner, without the last `/`. Print it with:
 
@@ -163,7 +163,7 @@ Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later ste
    echo "${RAG_BASE_URL%/}"
    ```
 
-2. The Backstage owner installs both plugins and sets `rag.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe.
+2. The Backstage owner installs both plugins and sets `askHiba.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe.
 3. The Backstage owner runs section 4, "Quick check", of that guide.
 
 The Backstage owner reports the result that section 4 of the guide describes. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
@@ -206,7 +206,7 @@ The first sync copies the configured documents into the search index and is the 
       IS->>IS: FinaliseResult writes the last complete sync
     ```
 
-1. Start the GitLab sync and read its result with the commands of [Full sync via ImportSource](../operations.md#full-sync-via-importsource); in production `$INGESTION_STACK` is `RagIngestionStack`, so the step functions are named `RagIngestionStack-import-source` and `RagIngestionStack-index-source`.
+1. Start the GitLab sync and read its result with the commands of [Full sync via ImportSource](../operations.md#full-sync-via-importsource); in production `$INGESTION_STACK` is `AskHibaIngestionStack`, so the step functions are named `AskHibaIngestionStack-import-source` and `AskHibaIngestionStack-index-source`.
 
    - The IndexSource command prints `SUCCEEDED` and its output holds `"outcome":{"status":"indexed"`. That status means the run wrote the last complete sync of the source.
    - `RUNNING` means wait and ask again. `ExecutionDoesNotExist` for IndexSource while ImportSource runs also means wait.
@@ -216,7 +216,7 @@ The first sync copies the configured documents into the search index and is the 
 2. Read the importer log. The importer writes 1 `RAG_INGEST_SCOPE_DONE` line per importer call, and the last line of each project or space must show `"status":"complete"` and `"partial":false`. These commands read the GitLab lines; for Confluence, use `ConfluenceImportFnLogs`.
 
    ```bash
-   LOG_GROUP=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+   LOG_GROUP=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name AskHibaIngestionStack \
      --query "StackResources[?ResourceType=='AWS::Logs::LogGroup' && contains(LogicalResourceId,'GitLabImportFnLogs')].PhysicalResourceId" --output text)
    aws logs filter-log-events --region eu-west-1 --log-group-name "$LOG_GROUP" \
      --filter-pattern RAG_INGEST_SCOPE_DONE --query "events[].message" --output text
@@ -298,10 +298,14 @@ In order to decide when to open HIBA to Users, confirm each item below is record
 
 | Item | From the step | Done when |
 |---|---|---|
-| The ARN of the read-only Owner AWS role, and confirmation that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync | Create the Owner's AWS role | Role assumed, `/rag/audit-retrieval` queried, and `SyncNoRedrive` attached to every applicable role |
+| The ARN of the read-only Owner AWS role, and confirmation that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync | Create the Owner's AWS role | Role assumed, `/ask-hiba/audit-retrieval` queried, and `SyncNoRedrive` attached to every applicable role |
 | Operational write role and permanent incident contact | Create the Owner's AWS role, [Status, risks and owner actions](../system/status-and-risks.md#operations) (rows 5.1 and 5.6) | Assigned and recorded (the documented Owner AWS role is read-only) |
 | The API URL, without the last `/` | Give the API URL to the Backstage owner | Configured in Backstage by the Backstage owner |
 | The URL of the Backstage demo page and who can open it | Find the Backstage page for the demo | Cited answer confirmed in Backstage |
 | The output of every release check, and evidence for every point of "Before access opens" (with any point lacking evidence flagged as blocking access) | Run the release checks and the access checklist | Every required point has evidence; access stays closed while any point lacks evidence |
 | The candidates file and the per-category lines of the first evaluation run | Build the company evaluation set | Evaluation baseline recorded |
 | Who holds each source token, and when it expires, as [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes | Prepare the sources and their tokens, Put the tokens into their secrets | Expiry tracked |
+
+## Check the documentation site
+
+With `docsSite=true`, read `/ask-hiba/docs-url` from SSM Parameter Store and open its URL value. Run `node scripts/check-docs.mjs --url <docs-url>` with the same built `site/` used for deployment. Check navigation to a nested page, search, images and fonts in the browser. The site is public, as the query API is; Backstage sign-in does not protect it.

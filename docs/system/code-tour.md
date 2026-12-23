@@ -108,8 +108,8 @@ The audit step writes the audit record with its steps and the latency. A questio
 
 | Layer | Code | Names |
 |---|---|---|
-| 1. Browser | `frontend/packages/backstage-plugin-rag/src/chat/client.ts` `RagClient.query`; `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` `addTurn`; `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` `toAnswerView` | The body is `{text}`. The header `x-rag-session-id` carries the `sessionId` of the last answer. |
-| 2. Backstage backend | `frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`; `frontend/packages/backstage-plugin-rag-backend/src/limiter.ts` `createQueryLimiter` | Header `x-rag-session-id`; route `/query`; timeout `DEFAULT_TIMEOUT_MS`. |
+| 1. Browser | `frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts` `RagClient.query`; `frontend/packages/backstage-plugin-ask-hiba/src/chat/conversation.ts` `addTurn`; `frontend/packages/backstage-plugin-ask-hiba/src/chat/answer-view-model.ts` `toAnswerView` | The body is `{text}`. The header `x-ask-hiba-session-id` carries the `sessionId` of the last answer. |
+| 2. Backstage backend | `frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts` `createRouter`; `frontend/packages/backstage-plugin-ask-hiba-backend/src/limiter.ts` `createQueryLimiter` | Header `x-ask-hiba-session-id`; route `/query`; timeout `DEFAULT_TIMEOUT_MS`. |
 | 3. API Gateway | `infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` | Public API ([ADR-0020](../adr/0020-api-authentication-is-deferred.md)). |
 | 4. API entry | `src/implementations/serving/entry.ts` `handler`; `src/implementations/serving/lambda-handler.ts` `makeQueryHandler`; `src/modules/serving/query-handler.ts` `MAX_QUERY_CHARS` | |
 | 5. Serving | `src/modules/serving/query-handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION` | |

@@ -4,7 +4,7 @@ Look up the range and default of every key of `deployment/production.json`, ever
 
 ## The production file
 
-`deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. The checked-in file holds placeholders for the destination account and the sources. The structure check accepts them. The review and the deploy refuse the required placeholders and half-configured sources before they call CDK. A source that is not used keeps its empty list and its placeholder URL while the other source is configured.
+`deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks, `AskHibaIngestionStack` and `AskHibaRetrievalStack`. The checked-in file holds placeholders for the destination account and the sources. The structure check accepts them. The review and the deploy refuse the required placeholders and half-configured sources before they call CDK. A source that is not used keeps its empty list and its placeholder URL while the other source is configured.
 
 Never put a credential in the file. The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. It also refuses an unknown key, a missing required key and a value outside its range, with an error that names the key.
 
@@ -18,7 +18,7 @@ All 6 are required, and each has one allowed value or form.
 | `environment` | `"prod"` |
 | `expectedAccountId` | The 12-digit id of the destination account, for example `"123456789012"`. The deploy jobs refuse to run in another account. The placeholder `000000000000` fails the review. |
 | `region` | `"eu-west-1"` |
-| `targetStacks` | `["RagIngestionStack", "RagRetrievalStack"]`, in that order |
+| `targetStacks` | `["AskHibaIngestionStack", "AskHibaRetrievalStack"]`, in that order |
 | `context` | The object with the keys below |
 
 ### Required context keys
@@ -38,7 +38,7 @@ Each key must be in the file. A list can be empty where the table says so.
 | `groundingThreshold` | The grounding score below which an answer is refused ([Answering](../system/answering.md#the-question-path-end-to-end)). More than 0, at most 1. | `0.6` |
 | `numberOfResults` | Passages retrieved per question ([Answering](../system/answering.md#the-question-path-end-to-end)). An integer from 1 to 100. | `12` |
 | `suppressDeprecated` | `true` leaves documents marked deprecated out of the search ([Importing and indexing](../system/importing-and-indexing.md#how-a-document-becomes-a-retrievable-chunk)). | `true` |
-| `opsAlertEmail` | The email address that `OpsAlerts` sends alarms, sync failure emails and thumbs-down reports to. A `.invalid` or `replace-me` address fails the review. | `"rag-ops@acme.com"` |
+| `opsAlertEmail` | The email address that `OpsAlerts` sends alarms, sync failure emails and thumbs-down reports to. A `.invalid` or `replace-me` address fails the review. | `"ask-hiba-ops@acme.com"` |
 
 A deploy without the production file, such as a dev deploy, can leave out some of these keys, and the code default then applies. The context keys `rerankCandidates` and `passagesToModel` are not in the production file and apply only with a reranker. The production file sets a reranker (`rerankerModelArn`), so they apply there with their code defaults.
 
@@ -57,6 +57,7 @@ A key that we leave unset keeps the stack default.
 
 | Key | Default | What it does |
 |---|---|---|
+| `docsSite` | `false` | `true` serves public documentation under the query API from a private S3 bucket. Both production jobs need the built site artifact. |
 | `conversationWindowTurns` | 6 | How many of the latest questions and answers a follow-up conversation keeps and sends to the model, from 1 to 20 ([Answering](../system/answering.md#the-question-path-end-to-end)). Each extra question and answer goes into 2 model calls per follow-up ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). |
 | `monthlyBudgetUsd` | 84 | The tag-scoped monthly budget, a positive integer ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). It alerts the ops topic at 50 % and 80 % actual and 100 % forecast, and sets the Spend stop at 100 % actual. |
 | `dailyBudgetUsd` | 20 | The tag-scoped daily budget, a positive integer ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Alert only. |
@@ -79,7 +80,7 @@ The AWS API accepts requests without credentials. [API access](../system/answeri
 
 ### Backstage settings
 
-The settings are `rag.apiBaseUrl` (required, the `QueryApiEndpoint` output) and `rag.timeoutMs` (optional). The plugin README, `frontend/packages/backstage-plugin-rag/README.md`, holds the settings and the install steps.
+The settings are `askHiba.apiBaseUrl` (required, the `QueryApiEndpoint` output) and `askHiba.timeoutMs` (optional). The plugin README, `frontend/packages/backstage-plugin-ask-hiba/README.md`, holds the settings and the install steps.
 
 ### Import rate and concurrency
 
@@ -151,8 +152,8 @@ We keep every token in Secrets Manager and none in the configuration. No value, 
 
 | Logical id | Stack | Holds |
 |---|---|---|
-| `GitlabToken` | `RagIngestionStack` | The GitLab token, filled after the deploy. A dev deploy with the source mock has no token secrets. |
-| `ConfluenceToken` | `RagIngestionStack` | The Confluence service account email and token, filled after the deploy |
+| `GitlabToken` | `AskHibaIngestionStack` | The GitLab token, filled after the deploy. A dev deploy with the source mock has no token secrets. |
+| `ConfluenceToken` | `AskHibaIngestionStack` | The Confluence service account email and token, filled after the deploy |
 
 ## Context keys outside the production file
 
@@ -166,8 +167,7 @@ A deploy re-supplies each context key with `--context key=value`, because CDK do
 | `rerankCandidates`, `passagesToModel` | The Rerank sizes, which apply only with a reranker (see the code defaults above). |
 | `evalSchedule` | An EventBridge schedule expression, for example `rate(1 day)`, for a scheduled Evaluation run through `/query`. Each run asks every evaluation case, so it can spend the whole Daily question cap. Unset means no schedule. |
 | `invocationLogging` | `on` or `off`: Bedrock model invocation logging. Only a dev deploy sets it. |
-| `docsStack` | `true` adds the optional docs site stack, `RagDocsStack`. |
-| `deploymentName` | A dev branch copy. A suffix of at most 20 characters (lower case letters, digits, single hyphens; a hash is added when the name changes) that every fixed physical name gets, as [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists. `./scripts/deploy-dev.sh` sets it from the git branch. Unset, every name stays as it is. The production deploy never sets it, and the production templates do not change. |
+| `deploymentName` | A dev branch copy. A suffix of at most 16 characters (lower case letters, digits, single hyphens; a hash is added when the name changes) that every fixed physical name gets, as [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists. `./scripts/deploy-dev.sh` sets it from the git branch. Unset, every name stays as it is. The production deploy never sets it, and the production templates do not change. |
 | `sourceMock`, `sourceMockLatencyMs`, `sourceMockRetryAfterSeconds`, `sourceMockSlowGitlab` | The dev source mock. |
 
 To find where the code reads the query keys and the other keys, read the [Code page](../system/code.md#query-lambda-settings).
@@ -212,3 +212,14 @@ The query function reads 26 environment variables. The retrieval stack takes the
 | `pnpm run eval:live` | `RAG_BASE_URL`, `RAG_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |
 
 Each importer reads its source settings from the environment, and the 2 rate settings come from the `sourceImport.<source>` setting, which has only these 2 keys. The importer has no path-prefix setting: it imports every `.md` path in a configured project. Lambda environment variables hold 4 KB in total, so the project and space allowlists are bundled files.
+
+## Endpoint discovery
+
+The retrieval stack publishes standard String parameters. The Backstage owner reads the query parameter and supplies its URL value as `askHiba.apiBaseUrl`; the plugin does not resolve SSM names. Development branch copies append their deployment suffix to each parameter name.
+
+| Parameter | Value | Availability |
+|---|---|---|
+| `/ask-hiba/query-api-url` | `https://<id>.execute-api.eu-west-1.amazonaws.com/prod/` | Every retrieval deploy |
+| `/ask-hiba/docs-url` | `<api-url>docs/index.html` | With `docsSite=true` |
+
+The generated `QueryApiEndpoint` stack output remains available, and `DocsUrl` contains the documentation URL when enabled. Standard parameter storage and default-throughput access have no additional charge; higher-throughput access has separate charges.

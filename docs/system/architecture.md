@@ -85,7 +85,7 @@ In order to answer a question, the system moves data through the AWS services be
 | [Amazon CloudWatch alarms](aws-resources.md#amazon-cloudwatch-alarms-and-dashboard) | Watch the sync, the answer path and the cost limits and publish to the ops topic when something breaks. |
 | [Amazon SNS](aws-resources.md#amazon-sns) | Emails the alert address from the ops topic and carries Budgets notifications to the Budget watcher. |
 | [AWS Budgets and Cost Anomaly Detection](aws-resources.md#aws-budgets-and-cost-anomaly-detection) | Track the spend of this project and notify us, and at 100 % of the monthly budget they start the Budget watcher, which sets the Spend stop. |
-| [Amazon CloudFront](aws-resources.md#amazon-cloudfront) | Serves the docs site from a private S3 bucket in the docs stack. |
+| [Documentation hosting](aws-resources.md#documentation-hosting-and-endpoint-parameters) | API Gateway serves the docs site from a private S3 bucket in the retrieval stack. |
 | [AWS IAM](aws-resources.md#aws-iam) | Gives each role only the access it needs, for example each importer reaches only its own S3 prefix. |
 | [AWS CloudFormation and CDK](aws-resources.md#aws-cloudformation-and-cdk) | The CDK app describes the stacks, and CloudFormation creates and updates their resources. |
 | [AWS STS](aws-resources.md#aws-sts) | A laptop tool, not part of the runtime: the dev deploy script asks it who the caller is and fails early when the credentials are invalid. |
@@ -93,19 +93,19 @@ In order to answer a question, the system moves data through the AWS services be
 
 ## The ingestion and retrieval stacks
 
-We split the deployment into 2 stacks. The retrieval stack imports 5 values from the ingestion stack, and the ingestion stack imports nothing from it, so the dependency runs in one direction only. To see the 5 imported values, read [the ingestion and retrieval stacks](code.md#2-application-stacks-with-a-one-way-dependency) on the Code page. A plain `cdk synth` builds the 2 stacks, and a context flag adds the docs stack, which serves this site through CloudFront. The chat has no hosting of its own, because it runs only inside Backstage.
+We split the deployment into 2 stacks. The retrieval stack imports 5 values from the ingestion stack, and the ingestion stack imports nothing from it, so the dependency runs in one direction only. To see the 5 imported values, read [the ingestion and retrieval stacks](code.md#2-application-stacks-with-a-one-way-dependency) on the Code page. A plain `cdk synth` builds the 2 stacks, and a context flag adds documentation hosting to retrieval through its API. The chat has no hosting of its own, because it runs only inside Backstage.
 
 Another project, `project-agent`, deploys into the same AWS account and Region, so every stack name carries the `Rag` prefix and both budgets count only the resources with the project tag. To see what that keeps apart and which account limits the 2 projects still share, read [Sharing the AWS account](aws-resources.md#sharing-the-aws-account). To find every resource with its name in the AWS console, its settings and its IAM scope, read [AWS resources](aws-resources.md), and to see all settings and defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
 | Stack | Name |
 |---|---|
-| Ingestion stack | `RagIngestionStack` |
-| Retrieval stack | `RagRetrievalStack` |
-| Docs stack | `RagDocsStack`, only with the context flag `docsStack=true` |
+| Ingestion stack | `AskHibaIngestionStack` |
+| Retrieval stack | `AskHibaRetrievalStack` |
+| Documentation | `AskHibaRetrievalStack`, only with the context flag `docsSite=true` |
 
 ## EU residency
 
-In order to keep data in the EU, both stacks run in `eu-west-1`. Model calls use `eu.` cross-Region inference profiles (Rerank runs in `eu-central-1`), and the checks refuse any destination outside the EU: `cdk synth` refuses a system profile whose prefix is not `eu.`, and the deploy tools read where an application profile routes ([Model configuration](question-path-reference.md#model-configuration)). CloudFront and AWS Budgets are global AWS services.
+In order to keep data in the EU, both stacks run in `eu-west-1`. Model calls use `eu.` cross-Region inference profiles (Rerank runs in `eu-central-1`), and the checks refuse any destination outside the EU: `cdk synth` refuses a system profile whose prefix is not `eu.`, and the deploy tools read where an application profile routes ([Model configuration](question-path-reference.md#model-configuration)). AWS Budgets is a global AWS service.
 
 ## The RAG pipeline
 
@@ -171,14 +171,14 @@ In order to notify the team when the retrieval stack fails, CloudWatch alarms wa
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph TD
-        subgraph ing["RagIngestionStack - owns the Corpus"]
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             OPS["SNS OpsAlerts"]
         end
 
-        subgraph ret["RagRetrievalStack - answers"]
+        subgraph ret["AskHibaRetrievalStack - answers"]
             APIGW["API Gateway REST"]
             QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency"]
-            AUD["CloudWatch Logs /rag/audit-retrieval"]
+            AUD["CloudWatch Logs /ask-hiba/audit-retrieval"]
             OBS["ObservabilityConstruct - metric filters, dashboard, 6 alarms incl. ObservabilityCapReachedAlarm, ObservabilityPermanentFailuresAlarm"]
         end
 
@@ -197,14 +197,14 @@ In order to tell the team about a negative rating, a Pipe (the AWS service that 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph TD
-        subgraph ret["RagRetrievalStack - answers"]
+        subgraph ret["AskHibaRetrievalStack - answers"]
             FB["DynamoDB FeedbackTable - NEW_IMAGE stream"]
             PIPE["EventBridge Pipe FeedbackNotify - filter verdict = down, batch 1, 2 retries, max age 1 h"]
             FQ["SQS FeedbackNotifyDlq - failed records"]
             ALM["CloudWatch FeedbackNotifyDlqAlarm - 1 message in 5 min"]
         end
 
-        subgraph ing["RagIngestionStack - owns the Corpus"]
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             OPS["SNS OpsAlerts"]
         end
 
@@ -224,12 +224,12 @@ In order to stop spending when the monthly budget is used up, AWS Budgets notifi
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph TD
-        subgraph ing["RagIngestionStack - owns the Corpus"]
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             OPS["SNS OpsAlerts"]
             STATE["DynamoDB SystemStateTable - Spend stop item"]
         end
 
-        subgraph ret["RagRetrievalStack - answers"]
+        subgraph ret["AskHibaRetrievalStack - answers"]
             BRK["Lambda Budget watcher - its log group and errors feed 3 alarms"]
             PROF["application inference profile - CDK copy of modelArn, tagged project=ask-hiba"]
             BUDG["AWS Budgets monthly - user:project ask-hiba filter, 100 percent starts the Budget watcher"]
@@ -249,23 +249,23 @@ In order to stop spending when the monthly budget is used up, AWS Budgets notifi
 
 ### The opt-in parts and the docs stack
 
-In order to score the answers offline, a person can run AgentCore Evaluations (the AWS evaluation service) on a laptop on the output of the eval runner (the script that sends the test questions). It deploys nothing. The invocation logging part, when switched on with the context setting `invocationLogging=on`, logs the Bedrock model calls of the account and Region. The evaluation schedule part, when switched on with the context setting `evalSchedule`, sends scheduled questions through `/query`. The docs stack is added only by the context flag `docsStack=true`, and it serves the Zensical site through CloudFront.
+In order to score the answers offline, a person can run AgentCore Evaluations (the AWS evaluation service) on a laptop on the output of the eval runner (the script that sends the test questions). It deploys nothing. The invocation logging part, when switched on with the context setting `invocationLogging=on`, logs the Bedrock model calls of the account and Region. The evaluation schedule part, when switched on with the context setting `evalSchedule`, sends scheduled questions through `/query`. The retrieval stack serves the Zensical site through API Gateway only with the context flag `docsSite=true`.
 
 ??? example "The opt-in parts and the docs stack"
 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph TD
-        subgraph ret["RagRetrievalStack - answers"]
+        subgraph ret["AskHibaRetrievalStack - answers"]
             APIGW["API Gateway REST, REGIONAL - public, stage throttle best effort, X-Ray"]
             MOD["application inference profile (CDK copy of modelArn), tagged project"]
-            ILC["InvocationLoggingConstruct - opt-in, context invocationLogging=on - KMS key, log group /rag/bedrock-invocations, 1 AwsCustomResource"]
+            ILC["InvocationLoggingConstruct - opt-in, context invocationLogging=on - KMS key, log group /ask-hiba/bedrock-invocations, 1 AwsCustomResource"]
             EVS["EvaluationScheduleConstruct - opt-in, context evalSchedule - scheduled run through /query"]
-            AUD["CloudWatch Logs /rag/audit-retrieval"]
+            AUD["CloudWatch Logs /ask-hiba/audit-retrieval"]
         end
 
-        subgraph web["RagDocsStack - only by context flag"]
-            CFD["CloudFront plus private S3 - Zensical site"]
+        subgraph web["AskHibaRetrievalStack - docsSite=true"]
+            CFD["API Gateway plus private S3 - Zensical site"]
         end
 
         subgraph laptop["Laptop - offline, deploys nothing"]
@@ -282,7 +282,7 @@ In order to score the answers offline, a person can run AgentCore Evaluations (t
 
 We deploy with scripts. A laptop deploys dev only, and production deploys only through CI, behind a manual approval that shows the CloudFormation diff. To see the CI stages, jobs and checks, read the [CI pipeline](../ci-pipeline.md), and for a dev deploy and the quick check, read [Deploy dev from a laptop](../deploy-dev-from-a-laptop.md).
 
-In order to host the docs site in our own account, Zensical builds `docs/` into `site/` and `RagDocsStack` publishes it to a private S3 bucket behind CloudFront. Mermaid and web fonts are vendored in the repository so the site works offline and behind a firewall.
+In order to host the docs site in our own account, Zensical builds `docs/` into `site/` and the retrieval stack publishes it to a private S3 bucket through the query API when `docsSite=true`. Mermaid and web fonts are vendored in the repository so the site works offline and behind a firewall.
 
 ### Custom resources and pre-deploy checks
 
@@ -295,7 +295,7 @@ We declare the Knowledge Base and other AWS resources as native CloudFormation r
     flowchart TD
         CTX[CDK context: modelArn, nonAnswerCheckModelArn,<br/>indexWarnAfterHours,<br/>rerankerModelArn,<br/>guardrailTier, embeddingModelArn] --> SYN{cdk synth}
         ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> SYN
-        SYN -->|assertEuModelArn -<br/>eu. only| STACKS[2 stacks: RagIngestionStack,<br/>RagRetrievalStack<br/>+ RagDocsStack only with<br/>docsStack=true]
+        SYN -->|assertEuModelArn -<br/>eu. only| STACKS[2 stacks: AskHibaIngestionStack,<br/>AskHibaRetrievalStack<br/>docsSite=true adds docs routes]
         SYN -->|unknown guardrailTier,<br/>env var not in the contract,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
         STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, InputOutputGuardrail - native CDK]
         PRE[deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}

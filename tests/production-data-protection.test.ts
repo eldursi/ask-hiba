@@ -54,8 +54,8 @@ describe('production retains its data; dev stays disposable', () => {
   it('enables termination protection on both production stacks', () => {
     const { stacks } = statefulResources(true);
     expect(stacks.map((s) => `${s.stackName}=${s.terminationProtection}`)).toEqual([
-      'RagIngestionStack=true',
-      'RagRetrievalStack=true',
+      'AskHibaIngestionStack=true',
+      'AskHibaRetrievalStack=true',
     ]);
   });
 

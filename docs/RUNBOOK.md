@@ -43,16 +43,16 @@ In order to find an alarm in the AWS console, we search for the id that the alar
 
 Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. An alarm returns to `OK` after 1 quiet period of its own length. We have not tested recovery from a live incident, so the recovery checks below are unverified. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
 
-Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends alert emails through SNS. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
+Every alarm goes to the shared `OpsAlerts` topic in `AskHibaIngestionStack`, which sends alert emails through SNS. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
-The names below are the production names. In a dev branch copy, every fixed name carries the suffix of the branch after its base name (`RagIngestionStack-<suffix>-import-source`, `/rag/audit-retrieval-<suffix>`).
+The names below are the production names. In a dev branch copy, every fixed name carries the suffix of the branch after its base name (`AskHibaIngestionStack-<suffix>-import-source`, `/ask-hiba/audit-retrieval-<suffix>`).
 
 In order to find a component in the AWS console, we use the names below. The step functions have fixed names, and the other console names contain the CDK ids plus generated parts:
 
 | Plain name | What the console shows |
 |---|---|
-| ImportSource step function | `RagIngestionStack-import-source` |
-| IndexSource step function | `RagIngestionStack-index-source` |
+| ImportSource step function | `AskHibaIngestionStack-import-source` |
+| IndexSource step function | `AskHibaIngestionStack-index-source` |
 | GitLab and Confluence importer Lambdas | `GitLabImportFn`, `ConfluenceImportFn` |
 | FinaliseResult Lambda | `IndexSourceFinaliseFn` |
 
@@ -79,7 +79,7 @@ These alarms watch the question path, from API Gateway to the audit record.
 
 The org-wide daily question cap is spent: an audit record has `errorKind = cost/over-cap`, and every user gets HTTP 429 until 00:00 UTC. The alarm fires on 1 such record in 5 minutes.
 
-1. Search `/rag/audit-retrieval` for the senders by `sourceIp`, using the query in [Audit record queries](operations.md#audit-record-queries).
+1. Search `/ask-hiba/audit-retrieval` for the senders by `sourceIp`, using the query in [Audit record queries](operations.md#audit-record-queries).
 2. Raise `dailyCap` only after a cost review, as [Daily question cap](operations.md#daily-question-cap) describes.
 
 The alarm returns to `OK` with no `cost/over-cap` record (after 00:00 UTC, or after a higher `dailyCap` is deployed), and a test `/query` returns HTTP 200. API authentication remains a separate ticket, as [API access](system/answering.md#api-access) describes.
@@ -91,7 +91,7 @@ Every question fails with 502 `generation/permanent` or `retrieval/permanent`, f
 1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Fix `modelArn`, or redeploy both stacks so that `VECTOR_INDEX_ARN` names the index.
 
-After the fix, a test `/query` (or `pnpm run quick-check`) returns HTTP 200 with citations, no new `generation/permanent` or `retrieval/permanent` records appear in `/rag/audit-retrieval`, and the alarm returns to `OK`.
+After the fix, a test `/query` (or `pnpm run quick-check`) returns HTTP 200 with citations, no new `generation/permanent` or `retrieval/permanent` records appear in `/ask-hiba/audit-retrieval`, and the alarm returns to `OK`.
 
 ### The Grounding check fails
 
@@ -100,7 +100,7 @@ The [Grounding](glossary.md#answers-and-refusals) check itself fails (`errorKind
 1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Check the query Lambda env `GUARDRAIL_ID` and `GUARDRAIL_VERSION`.
 3. Run `GetGuardrail` with that version. Expect status `READY`, tier `STANDARD`, and a `GROUNDING` filter with action `BLOCK`. The AWS CLI 2.36 omits the tier field, so read the tier with the SDK or the console.
-4. Read the log group of the `GroundingGuardrail` custom resource (`QueryApiGroundingGuardrailLogs*`) and the last CloudFormation events of `RagRetrievalStack`.
+4. Read the log group of the `GroundingGuardrail` custom resource (`QueryApiGroundingGuardrailLogs*`) and the last CloudFormation events of `AskHibaRetrievalStack`.
 
 After the fix, `GetGuardrail` shows `READY` with tier `STANDARD` and `GROUNDING` `BLOCK`, a test `/query` returns HTTP 200 with no new `grounding/backend-unavailable` record, and the alarm returns to `OK`.
 
@@ -109,10 +109,10 @@ After the fix, `GetGuardrail` shows `READY` with tier `STANDARD` and `GROUNDING`
 The query Lambda could not write an audit record, and it logged `audit-delivery-failed`. An answered question then got 502 `audit/backend-unavailable` instead of the answer, so every delivered answer still has a record ([Diagnose a user report](operations.md#diagnose-a-user-report)).
 
 1. Read the log line in the query Lambda's log group.
-2. Check that `/rag/audit-retrieval` exists.
+2. Check that `/ask-hiba/audit-retrieval` exists.
 3. If many lines come in a row, treat it as an outage.
 
-After the fix, `/rag/audit-retrieval` exists and receives a new record for a test `/query` (HTTP 200, not 502), no new `audit-delivery-failed` lines appear in the query Lambda log, and the alarm returns to `OK`.
+After the fix, `/ask-hiba/audit-retrieval` exists and receives a new record for a test `/query` (HTTP 200, not 502), no new `audit-delivery-failed` lines appear in the query Lambda log, and the alarm returns to `OK`.
 
 ### Many questions are refused
 
@@ -141,14 +141,14 @@ The API returned 5 or more server errors (HTTP 5xx) in 5 minutes, and users see 
 2. If no audit record exists, the Lambda did not run or failed start-up (throttle 500 or cold-start failure 502): read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
 3. If a deploy came just before, [roll back](operations.md#roll-back).
 
-After the fix, a test `/query` returns HTTP 200, no new `status` 500 to 504 records appear in `/rag/audit-retrieval`, and the alarm returns to `OK` with fewer than 5 errors.
+After the fix, a test `/query` returns HTTP 200, no new `status` 500 to 504 records appear in `/ask-hiba/audit-retrieval`, and the alarm returns to `OK` with fewer than 5 errors.
 
 ### The query Lambda fails
 
 The query Lambda failed 5 or more times in 5 minutes. The cause is a crash, a timeout or a start-up configuration error.
 
 1. Read the query Lambda's log.
-2. A start-up error names the missing setting. Fix it and redeploy `RagRetrievalStack`.
+2. A start-up error names the missing setting. Fix it and redeploy `AskHibaRetrievalStack`.
 3. Otherwise, [roll back](operations.md#roll-back).
 
 After the fix, query Lambda logs show clean invocations with no crash, timeout or start-up errors, a test `/query` returns HTTP 200, and the alarm returns to `OK` with fewer than 5 errors.
@@ -157,7 +157,7 @@ After the fix, query Lambda logs show clean invocations with no crash, timeout o
 
 All reserved query Lambda instances were busy. API Gateway then returns HTTP 500, so `QueryApiApi5xxAlarm` usually fires too.
 
-1. Search `/rag/audit-retrieval` for the senders by `sourceIp` ([Audit record queries](operations.md#audit-record-queries)).
+1. Search `/ask-hiba/audit-retrieval` for the senders by `sourceIp` ([Audit record queries](operations.md#audit-record-queries)).
 2. If it is real demand, report it, because more concurrency is a code change.
 
 The stage burst does not stop a sudden parallel burst; the Backstage backend retries that 500 once and then returns 503. Confirm recovery by checking that Lambda `Throttles` stays at 0 for 1 full 5-minute period and both `QueryApiApi5xxAlarm` and this alarm return to `OK`.
@@ -176,13 +176,13 @@ Confirm recovery by checking that query Lambda `p95` duration drops below 20,000
 No alarm covers this failure. The Backstage backend writes the warning "rag upstream call failed" to its own log, not to CloudWatch, when a call to the API ends without a JSON response. The user sees "Backstage could not reach HIBA" (502) or "HIBA did not answer in time" (504).
 
 1. Read `failure` in the log line and follow its row below. `route` says whether a question (`/query`) or a feedback report (`/feedback`) failed.
-2. Look in `/rag/audit-retrieval` for a record of the question at the same time ([Audit record queries](operations.md#audit-record-queries)). If there is one, the question reached the query Lambda, and only the response was lost.
+2. Look in `/ask-hiba/audit-retrieval` for a record of the question at the same time ([Audit record queries](operations.md#audit-record-queries)). If there is one, the question reached the query Lambda, and only the response was lost.
 
 | `failure` | Meaning | What to check |
 |---|---|---|
-| `unreachable` | The call failed before the full response arrived. | `code`, when the line has one, names the network error: `ENOTFOUND` means that the host name does not resolve, and `ECONNREFUSED` means that the host refused the connection. Compare `rag.apiBaseUrl` with the `QueryApiEndpoint` output, then check the network path from the Backstage backend. |
-| `timeout` | The API did not answer within `rag.timeoutMs` (default 35 seconds). | The chat itself stops waiting after 35 seconds, so this value normally appears only when `rag.timeoutMs` is set lower. Check that setting, then follow [Answers are slow](#answers-are-slow). |
-| `invalid-body` | Something answered, but the body is not JSON, for example an HTML page from a proxy. | Check that `rag.apiBaseUrl` is the API address, and whether a proxy answers in its place. |
+| `unreachable` | The call failed before the full response arrived. | `code`, when the line has one, names the network error: `ENOTFOUND` means that the host name does not resolve, and `ECONNREFUSED` means that the host refused the connection. Compare `askHiba.apiBaseUrl` with the `QueryApiEndpoint` output, then check the network path from the Backstage backend. |
+| `timeout` | The API did not answer within `askHiba.timeoutMs` (default 35 seconds). | The chat itself stops waiting after 35 seconds, so this value normally appears only when `askHiba.timeoutMs` is set lower. Check that setting, then follow [Answers are slow](#answers-are-slow). |
+| `invalid-body` | Something answered, but the body is not JSON, for example an HTML page from a proxy. | Check that `askHiba.apiBaseUrl` is the API address, and whether a proxy answers in its place. |
 
 The line holds the route and failure type, and never the question or the user identity. When the API itself returns an error as JSON, the backend does not write this line: it writes "rag request forwarded" with the `status`. A user who closes the chat or stops a question does not cause this line either.
 
@@ -307,7 +307,7 @@ A Knowledge Base ingestion job could not index 1 or more documents: `number_of_r
 
    ```bash
    KB_ID=$(aws bedrock-agent list-knowledge-bases \
-     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#RagIngestionStack}'].knowledgeBaseId" --output text)
+     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#AskHibaIngestionStack}'].knowledgeBaseId" --output text)
    DS_ID=$(aws bedrock-agent list-data-sources --knowledge-base-id "$KB_ID" \
      --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
    JOB_ID=$(aws bedrock-agent list-ingestion-jobs --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
@@ -316,7 +316,7 @@ A Knowledge Base ingestion job could not index 1 or more documents: `number_of_r
      --ingestion-job-id "$JOB_ID" --query 'ingestionJob.[status,statistics,failureReasons]'
    ```
 
-2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `RagIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. We have not yet read this log group on a deployed system, so we do not know which field holds the reason for each document.
+2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `AskHibaIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. We have not yet read this log group on a deployed system, so we do not know which field holds the reason for each document.
 3. If a reason names `identifiers`, stop and report it with the document keys, because code would need to change ([When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy) holds the cause list).
 4. Otherwise fix the document at the source, then [start ImportSource](operations.md#start-a-sync-by-hand).
 
@@ -475,13 +475,13 @@ The body is JSON: `{"report": "thumbs-down", "traceId", "timestamp", "category",
 
 A repeated thumbs-down on the same answer sends another email. There is no daily cap.
 
-To read the full report, open `FeedbackTable` in the console and get the item `pk = <traceId>`. To read the question, search `/rag/audit-retrieval` for the `traceId`, as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
+To read the full report, open `FeedbackTable` in the console and get the item `pk = <traceId>`. To read the question, search `/ask-hiba/audit-retrieval` for the `traceId`, as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
 
 A record that cannot be delivered goes to the queue `FeedbackNotifyDlq`, as [A thumbs-down email is lost](#a-thumbs-down-email-is-lost) describes.
 
 The Pipe writes errors to its own log group at level `ERROR`, without the record, so no comment text goes into logs.
 
-To stop the emails, run `aws pipes stop-pipe --name <pipe name>`. To start them again, run `aws pipes start-pipe --name <pipe name>`. The name is in the CloudFormation resources of `RagRetrievalStack` (`FeedbackNotify`).
+To stop the emails, run `aws pipes stop-pipe --name <pipe name>`. To start them again, run `aws pipes start-pipe --name <pipe name>`. The name is in the CloudFormation resources of `AskHibaRetrievalStack` (`FeedbackNotify`).
 
 ??? example "A thumbs-down flows to the alarm inbox"
 

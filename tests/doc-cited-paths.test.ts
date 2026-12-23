@@ -42,11 +42,17 @@ const NOT_REPO_PATHS = new Set([
 const SUB_ROOTS: Record<string, readonly string[]> = {
   'docs/call-the-api-by-hand.md': ['bruno/ask-hiba'],
   'docs/system/chat-widget.md': [
-    'frontend/packages/backstage-plugin-rag',
-    'frontend/packages/backstage-plugin-rag-backend',
+    'frontend/packages/backstage-plugin-ask-hiba',
+    'frontend/packages/backstage-plugin-ask-hiba-backend',
   ],
-  'frontend/AGENTS.md': ['frontend/packages/backstage-plugin-rag', 'frontend/packages/backstage-plugin-rag-backend'],
-  'frontend/README.md': ['frontend/packages/backstage-plugin-rag', 'frontend/packages/backstage-plugin-rag-backend'],
+  'frontend/AGENTS.md': [
+    'frontend/packages/backstage-plugin-ask-hiba',
+    'frontend/packages/backstage-plugin-ask-hiba-backend',
+  ],
+  'frontend/README.md': [
+    'frontend/packages/backstage-plugin-ask-hiba',
+    'frontend/packages/backstage-plugin-ask-hiba-backend',
+  ],
   'src/AGENTS.md': ['src/core', 'src/implementations'],
 };
 

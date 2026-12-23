@@ -58,7 +58,7 @@ This decision does not cover the index status read, which never stops an answer.
 | Refusal text | `REFUSAL_TEXT`; the texts the reader sees are on [Chat messages](../system/chat-messages.md) |
 | Threshold | `groundingThreshold` row in `contracts/query-settings.ts`, which holds the code default of 0.7; context `groundingThreshold`; dev `--context groundingThreshold`; production in `deployment/production.json` |
 | Guardrail profile and filters | `eu.guardrail.v1:0`; filter `GROUNDING`; `RELEVANCE` not used |
-| Grounding guardrail custom resource | `AwsCustomResource` `GroundingGuardrail` in `infra/constructs/query-guardrails.ts`; guardrail name `rag-grounding-guardrail`; policy carries `tierConfig` |
+| Grounding guardrail custom resource | `AwsCustomResource` `GroundingGuardrail` in `infra/constructs/query-guardrails.ts`; guardrail name `ask-hiba-grounding-guardrail`; policy carries `tierConfig` |
 | Tier setting of the input-output guardrail | context `guardrailTier`, `classic` (default) or `standard` |
 | Non-answer check | `BedrockNonAnswerCheck` |
 | Non-answer model | `nonAnswerCheckModelArn`, else `modelArn` |

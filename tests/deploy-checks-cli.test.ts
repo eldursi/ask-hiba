@@ -17,7 +17,7 @@ const SCRIPT = join(REPO, 'scripts', 'deploy-dev.sh');
 const run = promisify(execFile);
 const ACCOUNT = '123456789012';
 const MONITOR_ARN = 'arn:aws:ce::123456789012:anomalymonitor/11111111-2222-3333-4444-555555555555';
-const OPS_TOPIC_ARN = `arn:aws:sns:eu-west-1:${ACCOUNT}:RagIngestionStack-OpsAlerts0A1B2C3D-AbCdEfGh1234`;
+const OPS_TOPIC_ARN = `arn:aws:sns:eu-west-1:${ACCOUNT}:AskHibaIngestionStack-OpsAlerts0A1B2C3D-AbCdEfGh1234`;
 const PROFILE_ARN = `arn:aws:bedrock:eu-west-1:${ACCOUNT}:inference-profile/eu.anthropic.fake-v1:0`;
 
 // The fake is steered by env vars so one script serves every scenario.
@@ -27,7 +27,7 @@ case "$1 $2" in
   "sts get-caller-identity") echo "{\\"Account\\":\\"\${FAKE_ACCOUNT:-${ACCOUNT}}\\"}" ;;
   "cloudformation describe-stacks")
     case "$*" in
-      *RagRetrievalStack*|*RagIngestionStack*)
+      *AskHibaRetrievalStack*|*AskHibaIngestionStack*)
         # FAKE_OUR_STACKS: no (none), yes (deployed), rollback (a first create that rolled back, ROLLBACK_COMPLETE).
         case "\${FAKE_OUR_STACKS:-no}" in
           no) echo "does not exist" >&2; exit 254 ;;
@@ -41,7 +41,7 @@ case "$1 $2" in
     case "\${FAKE_STACK_PROFILE:-nostack}" in
       present) echo '{"StackResources":[{"LogicalResourceId":"GenerationProfile","PhysicalResourceId":"arn:aws:bedrock:eu-west-1:${ACCOUNT}:application-inference-profile/abc123","ResourceType":"AWS::Bedrock::ApplicationInferenceProfile","ResourceStatus":"CREATE_COMPLETE"}]}' ;;
       missing) echo '{"StackResources":[{"LogicalResourceId":"CostTable","PhysicalResourceId":"t","ResourceType":"AWS::DynamoDB::Table","ResourceStatus":"CREATE_COMPLETE"}]}' ;;
-      *) echo "An error occurred (ValidationError) when calling the DescribeStackResources operation: Stack with id RagRetrievalStack does not exist" >&2; exit 254 ;;
+      *) echo "An error occurred (ValidationError) when calling the DescribeStackResources operation: Stack with id AskHibaRetrievalStack does not exist" >&2; exit 254 ;;
     esac ;;
   "bedrock get-inference-profile")
     if [ "\${FAKE_PROFILE:-ok}" = missing ]; then echo "ResourceNotFoundException" >&2; exit 254; fi
@@ -273,7 +273,7 @@ describe('deploy-dev.sh --checks', () => {
     const { code, stdout, calls } = await runChecks(GOOD, { FAKE_OPS_TOPIC: 'pending' });
     expect(code).toBe(0);
     expect(stdout).toContain(
-      'WARN ops alert email subscription on RagIngestionStack-OpsAlerts0A1B2C3D-AbCdEfGh1234 is PendingConfirmation',
+      'WARN ops alert email subscription on AskHibaIngestionStack-OpsAlerts0A1B2C3D-AbCdEfGh1234 is PendingConfirmation',
     );
     expect(stdout).toContain('click the AWS Notifications email');
     expect(calls).toContain(`sns list-subscriptions-by-topic --topic-arn ${OPS_TOPIC_ARN}`);
@@ -318,29 +318,31 @@ describe('deploy-dev.sh --checks', () => {
   });
 
   // CDK creates the tagged application inference profile. After a deploy, the pre-deploy checks
-  // checks that RagRetrievalStack holds it; without it model spend is untagged and the budget is blind.
+  // checks that AskHibaRetrievalStack holds it; without it model spend is untagged and the budget is blind.
   describe('the stack application inference profile', () => {
-    it('passes as a first deploy when RagRetrievalStack does not exist yet', async () => {
+    it('passes as a first deploy when AskHibaRetrievalStack does not exist yet', async () => {
       const { code, stdout, calls } = await runChecks(GOOD);
       expect(code).toBe(0);
       expect(stdout).toContain(
-        'PASS no RagRetrievalStack yet (first deploy): CDK creates the tagged application inference profile',
+        'PASS no AskHibaRetrievalStack yet (first deploy): CDK creates the tagged application inference profile',
       );
-      expect(calls).toContain('cloudformation describe-stack-resources --stack-name RagRetrievalStack');
+      expect(calls).toContain('cloudformation describe-stack-resources --stack-name AskHibaRetrievalStack');
     });
 
     it('passes when the deployed stack holds its profile', async () => {
       const { code, stdout } = await runChecks(GOOD, { FAKE_STACK_PROFILE: 'present' });
       expect(code).toBe(0);
       expect(stdout).toContain(
-        `PASS RagRetrievalStack holds its tagged application inference profile arn:aws:bedrock:eu-west-1:${ACCOUNT}:application-inference-profile/abc123`,
+        `PASS AskHibaRetrievalStack holds its tagged application inference profile arn:aws:bedrock:eu-west-1:${ACCOUNT}:application-inference-profile/abc123`,
       );
     });
 
     it('warns, and does not fail, when the deployed stack has no profile', async () => {
       const { code, stdout } = await runChecks(GOOD, { FAKE_STACK_PROFILE: 'missing' });
       expect(code).toBe(0);
-      expect(stdout).toContain('WARN RagRetrievalStack has no application inference profile: model spend is untagged');
+      expect(stdout).toContain(
+        'WARN AskHibaRetrievalStack has no application inference profile: model spend is untagged',
+      );
       expect(stdout).toContain('deploy again with --deploy');
     });
 
@@ -421,7 +423,7 @@ exec "${REAL_PNPM}" "$@"
   it('passes OPS_ALERT_EMAIL to CDK as --context opsAlertEmail when no --context is given', async () => {
     const { code, stdout, stderr, cdk } = await diff([], { OPS_ALERT_EMAIL: ENV_EMAIL });
     expect(code).toBe(0);
-    expect(cdk).toContain('diff RagIngestionStack RagRetrievalStack');
+    expect(cdk).toContain('diff AskHibaIngestionStack AskHibaRetrievalStack');
     expect(count(cdk, 'opsAlertEmail=')).toBe(1);
     expect(cdk).toContain(`--context opsAlertEmail=${ENV_EMAIL}`);
     expect(stdout + stderr).not.toContain(ENV_EMAIL);
@@ -437,7 +439,7 @@ exec "${REAL_PNPM}" "$@"
   it('adds no opsAlertEmail context when neither the variable nor the flag is set', async () => {
     const { code, cdk } = await diff([]);
     expect(code).toBe(0);
-    expect(cdk).toContain('diff RagIngestionStack RagRetrievalStack');
+    expect(cdk).toContain('diff AskHibaIngestionStack AskHibaRetrievalStack');
     expect(cdk).not.toContain('opsAlertEmail');
   });
 
@@ -510,19 +512,19 @@ exec "${REAL_PNPM}" "$@"
       '--context',
       'opsAlertEmail=ops@example.com',
     ]);
-    expect(cdk).toMatch(/^deploy RagIngestionStack RagRetrievalStack /);
-    expect(calls).toContain('cloudformation list-stack-resources --stack-name RagRetrievalStack');
+    expect(cdk).toMatch(/^deploy AskHibaIngestionStack AskHibaRetrievalStack /);
+    expect(calls).toContain('cloudformation list-stack-resources --stack-name AskHibaRetrievalStack');
     expect(code).toBe(1);
     expect(stdout + stderr).toContain('grounding guardrail read-back failed');
     expect(stdout).not.toContain('Quick check the deployed endpoint');
   });
 
-  it('skips the guardrail read-back when the deploy does not include RagRetrievalStack', async () => {
+  it('skips the guardrail read-back when the deploy does not include AskHibaRetrievalStack', async () => {
     const { code, calls, cdk } = await diff(
       ['--deploy', '--yes', '--context', `expectedAccountId=${ACCOUNT}`, '--context', 'opsAlertEmail=ops@example.com'],
-      { DEPLOY_STACKS: 'RagIngestionStack' },
+      { DEPLOY_STACKS: 'AskHibaIngestionStack' },
     );
-    expect(cdk).toMatch(/^deploy RagIngestionStack --require-approval never /);
+    expect(cdk).toMatch(/^deploy AskHibaIngestionStack --require-approval never /);
     expect(code).toBe(0);
     expect(calls).not.toContain('list-stack-resources');
   });
@@ -552,14 +554,14 @@ exec "${REAL_PNPM}" "$@"
       .toString()
       .trim();
     expect(suffix).toMatch(/^feat-x-[0-9a-f]{6}$/);
-    expect(cdk).toMatch(new RegExp(`^deploy RagIngestionStack-${suffix} RagRetrievalStack-${suffix} `));
+    expect(cdk).toMatch(new RegExp(`^deploy AskHibaIngestionStack-${suffix} AskHibaRetrievalStack-${suffix} `));
     expect(cdk).toContain(`--context deploymentName=${suffix}`);
-    expect(calls).toContain(`cloudformation list-stack-resources --stack-name RagRetrievalStack-${suffix}`);
+    expect(calls).toContain(`cloudformation list-stack-resources --stack-name AskHibaRetrievalStack-${suffix}`);
   });
 
   it('adds the suffix to the names in DEPLOY_STACKS, and passes no deploymentName for the unsuffixed copy', async () => {
-    const named = await diff([], { DEPLOYMENT_NAME: 'dev1', DEPLOY_STACKS: 'RagRetrievalStack' });
-    expect(named.cdk).toMatch(/^diff RagRetrievalStack-dev1 --context env=dev /);
+    const named = await diff([], { DEPLOYMENT_NAME: 'dev1', DEPLOY_STACKS: 'AskHibaRetrievalStack' });
+    expect(named.cdk).toMatch(/^diff AskHibaRetrievalStack-dev1 --context env=dev /);
     expect(named.cdk).toContain('--context deploymentName=dev1');
     const plain = await diff([]);
     expect(plain.cdk).not.toContain('deploymentName');

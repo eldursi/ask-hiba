@@ -5,12 +5,12 @@ This folder is its own pnpm workspace (a set of packages that share 1 install). 
 The rules and entry points for developers are in `frontend/AGENTS.md`. How the chat is built and why it has 2 plugins is in
 `docs/system/chat-widget.md`.
 
-- `packages/backstage-plugin-rag` (`@internal/plugin-rag`) - the Backstage frontend plugin (Material UI v4): the floating widget `RagChatWidget`.
+- `packages/backstage-plugin-ask-hiba` (`@internal/plugin-ask-hiba`) - the Backstage frontend plugin (Material UI v4): the floating widget `RagChatWidget`.
   The components are in `src/components/`, one file each, styled with `makeStyles` from the host theme. `RagChatWidget` owns the conversation and draws `Thread` and `Composer`.
   The code that draws nothing is in `src/chat/`: the API client (`client.ts`), the wire types (`types.ts`), the answer view-model
   (`answer-view-model.ts`), the React hooks (`hooks.ts`) and the conversation model (`conversation.ts`).
   The view-model turns an API answer into the text the chat shows.
-- `packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`) - the Backstage backend plugin. It checks the Backstage sign-in and forwards `/query` and `/feedback` to the API. The install guide for both plugins is `packages/backstage-plugin-rag/README.md`.
+- `packages/backstage-plugin-ask-hiba-backend` (`@internal/plugin-ask-hiba-backend`) - the Backstage backend plugin. It checks the Backstage sign-in and forwards `/query` and `/feedback` to the API. The install guide for both plugins is `packages/backstage-plugin-ask-hiba/README.md`.
 
 The chat runs only inside Backstage. There is no separate chat page.
 

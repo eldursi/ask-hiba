@@ -48,9 +48,9 @@ A second deploy fails while the Knowledge Base, its data sources and the audit l
 |---|---|
 | Knowledge Base | `ask-hiba-docs` |
 | Data sources | `ask-hiba-docs-<prefix>-sem` |
-| Audit log group | `/rag/audit-retrieval` |
-| ImportSource step function (deleted with its stack) | `RagIngestionStack-import-source` |
-| IndexSource step function (deleted with its stack) | `RagIngestionStack-index-source` |
+| Audit log group | `/ask-hiba/audit-retrieval` |
+| ImportSource step function (deleted with its stack) | `AskHibaIngestionStack-import-source` |
+| IndexSource step function (deleted with its stack) | `AskHibaIngestionStack-index-source` |
 
 Before deletion, identify each retained resource and verify its contents. If it contains data or its contents are unknown, stop and get the Owner's decision. Confirm the backup and recovery plan before you delete any retained resource. Then:
 
@@ -79,7 +79,7 @@ In order to find the fix for a failure during the deploy, look up the symptom yo
 | `the synthesized templates differ from the reviewed templates` | The templates changed after the review | Run the review job again and approve the new diff |
 | The TLS policy update is refused, or `apiStatus` stays `UPDATING` after 30 minutes (`aws apigateway get-rest-api`) | API Gateway is still applying the change, or it refused the policy | Wait 30 minutes and read again. If it stays, stop and report the full output and the CloudFormation event. Do not delete the API. |
 | `deployment:review` fails with `vector index mode is ... not ENHANCED` | The vector index is not in mode `ENHANCED`, so every hybrid search would fail | Stop and report. The Owner changes the index mode; the S3 Vectors `UpdateIndexMode` API changes it in place, and no new Ingestion job is needed. Then run `deployment:review` again. |
-| A deploy to existing stacks fails with `Cannot update export RagIngestionStack:ExportsOutputRef... as it is in use by RagRetrievalStack`, and `RagIngestionStack` shows `UPDATE_ROLLBACK_COMPLETE` | The change replaces a `RagIngestionStack` resource that `RagRetrievalStack` reads, for example SystemStateTable (logical id `FreshnessTable`) after a key change. CloudFormation refuses to change a used export and rolls back. A first deploy cannot show this. | Stop and report. Do not delete a stack, because that loses the API URL, and a replaced SystemStateTable loses the Spend stop. The fix is a code change: a 2-step deploy that keeps the old export for 1 deploy. |
+| A deploy to existing stacks fails with `Cannot update export AskHibaIngestionStack:ExportsOutputRef... as it is in use by AskHibaRetrievalStack`, and `AskHibaIngestionStack` shows `UPDATE_ROLLBACK_COMPLETE` | The change replaces a `AskHibaIngestionStack` resource that `AskHibaRetrievalStack` reads, for example SystemStateTable (logical id `FreshnessTable`) after a key change. CloudFormation refuses to change a used export and rolls back. A first deploy cannot show this. | Stop and report. Do not delete a stack, because that loses the API URL, and a replaced SystemStateTable loses the Spend stop. The fix is a code change: a 2-step deploy that keeps the old export for 1 deploy. |
 
 ## After the deploy
 
@@ -112,7 +112,7 @@ In order to find where the thumbs-down email stops, check each step of its path 
 1. Check that the feedback Pipe is `RUNNING`. CloudFormation generates its name, so read the name first:
 
    ```bash
-   PIPE=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
+   PIPE=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-name AskHibaRetrievalStack \
      --query "StackResourceSummaries[?ResourceType=='AWS::Pipes::Pipe'].PhysicalResourceId" --output text)
    aws pipes describe-pipe --region eu-west-1 --name "$PIPE" --query CurrentState
    ```

@@ -28,7 +28,7 @@ const EXTERNAL_MESSAGES = new Set([
   'AUTHORIZED AVAILABLE AVAILABLE', // aws bedrock get-foundation-model-availability, text output
   'Stack with id CDKToolkit does not exist', // aws cloudformation describe-stacks
   "Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value", // CloudFormation, from Lambda
-  'Cannot update export RagIngestionStack:ExportsOutputRef... as it is in use by RagRetrievalStack', // CloudFormation
+  'Cannot update export AskHibaIngestionStack:ExportsOutputRef... as it is in use by AskHibaRetrievalStack', // CloudFormation
   'Task timed out after 900.00 seconds', // Lambda
 ]);
 

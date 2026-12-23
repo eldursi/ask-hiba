@@ -1,6 +1,6 @@
 // Architecture test: the backend half of the /query and /feedback wire contract in
 // contracts/query-response.contract.json. src and frontend share no types, so each side asserts its
-// runtime lists against that file; the client half is frontend/packages/backstage-plugin-rag/test/chat/contract.test.ts.
+// runtime lists against that file; the client half is frontend/packages/backstage-plugin-ask-hiba/test/chat/contract.test.ts.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { APP_ERROR_KINDS } from '../../src/core/errors/errors.js';

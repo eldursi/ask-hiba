@@ -75,12 +75,12 @@ In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hn
 | `sts:AssumeRole` | `arn:aws:iam::<ACCOUNT_ID>:role/cdk-<Q>-file-publishing-role-<ACCOUNT_ID>-eu-west-1` | both | Uploads the Lambda code and the templates. |
 | `sts:AssumeRole` | `arn:aws:iam::<ACCOUNT_ID>:role/cdk-<Q>-lookup-role-<ACCOUNT_ID>-eu-west-1` | both | CDK reads the deployed template through it when it cannot use the deploy role. |
 | `bedrock:GetInferenceProfile` | The `modelArn` profile, and the `nonAnswerCheckModelArn` profile when it is set | `deployment:review` | The check that the model profile points only to EU Regions. |
-| `cloudformation:DescribeStacks` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/RagIngestionStack/*` and `.../stack/RagRetrievalStack/*` | `deployment:review` | Finds out if the stacks exist. The right is required: without it, the cost tag check and the index mode check only warn, so the review passes while the cost tag is inactive. |
-| `cloudformation:ListStackResources` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/RagIngestionStack/*` | `deployment:review` | Finds the vector index, so the job can read its mode. Without it, every review after the first deploy fails with `vector index mode could not be read`. |
+| `cloudformation:DescribeStacks` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/AskHibaIngestionStack/*` and `.../stack/AskHibaRetrievalStack/*` | `deployment:review` | Finds out if the stacks exist. The right is required: without it, the cost tag check and the index mode check only warn, so the review passes while the cost tag is inactive. |
+| `cloudformation:ListStackResources` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/AskHibaIngestionStack/*` | `deployment:review` | Finds the vector index, so the job can read its mode. Without it, every review after the first deploy fails with `vector index mode could not be read`. |
 | `s3vectors:GetIndex` | `arn:aws:s3vectors:eu-west-1:<ACCOUNT_ID>:bucket/*/index/*` | `deployment:review` | Reads the index mode. Without it, a review after the first deploy fails. |
 | `ce:ListCostAllocationTags` | `*` (Region us-east-1) | `deployment:review` | Reads whether the cost tag is active. Without it, the cost tag check only warns. |
-| `cloudformation:ListStackResources` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/RagRetrievalStack/*` | both | Finds the query function, so the job can read back the grounding guardrail that it uses. In the review job a failure only warns; in the deploy job it fails the job. |
-| `lambda:GetFunctionConfiguration` | `arn:aws:lambda:eu-west-1:<ACCOUNT_ID>:function:RagRetrievalStack-*` | both | Reads `GUARDRAIL_ID` and `GUARDRAIL_VERSION` of the query function. |
+| `cloudformation:ListStackResources` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/AskHibaRetrievalStack/*` | both | Finds the query function, so the job can read back the grounding guardrail that it uses. In the review job a failure only warns; in the deploy job it fails the job. |
+| `lambda:GetFunctionConfiguration` | `arn:aws:lambda:eu-west-1:<ACCOUNT_ID>:function:AskHibaRetrievalStack-*` | both | Reads `GUARDRAIL_ID` and `GUARDRAIL_VERSION` of the query function. |
 | `bedrock:GetGuardrail` | `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:guardrail/*` | both | Reads the published grounding guardrail version and checks its tier. |
 
 The CDK bootstrap image-publishing role is not needed.
@@ -111,9 +111,9 @@ In order to create the 2 stacks, we push the repository to the company GitLab, m
    - You see a green job. The log shows the model Region check report and the diff, and the job has the artifact `deployment-review.json`.
    - The log also shows a line about the vector index mode. Before the first deploy it is a `WARN` (`no index yet`). After the first deploy it must be `PASS vector index mode is ENHANCED`. A `FAIL` stops the review. To see what to do, read [When a deploy step fails](when-a-step-fails.md).
    - The log also shows the cost tag check. Before the first deploy, an inactive cost tag is a `WARN`.
-   - The log also shows the grounding guardrail check. Before the first deploy it is a `WARN` (`no RagRetrievalStack yet (first deploy)`), because there is no guardrail to read yet.
+   - The log also shows the grounding guardrail check. Before the first deploy it is a `WARN` (`no AskHibaRetrievalStack yet (first deploy)`), because there is no guardrail to read yet.
 5. Read the whole diff in the job log.
-   - The diff names only `RagIngestionStack` and `RagRetrievalStack`, and every resource is an addition. In a new account nothing is replaced or destroyed. If anything is, stop and report.
+   - The diff names only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, and every resource is an addition. In a new account nothing is replaced or destroyed. If anything is, stop and report.
    - When the stacks exist already, follow [Deploy a new version to stacks that exist](change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) instead.
 6. Record a person's written approval of the diff for this pipeline. If an agent ran `deployment:review`, send the diff to the Owner and wait for a written yes: an agent must not approve a diff or click `deployment:production`.
    - The review artifact expires 1 day after the review job ran. Record approval and run the next step within that day; after that, run the review again and check the new diff.
@@ -122,8 +122,8 @@ In order to create the 2 stacks, we push the repository to the company GitLab, m
    The job is green, and each command prints `CREATE_COMPLETE`:
 
    ```bash
-   aws cloudformation describe-stacks --stack-name RagIngestionStack --region eu-west-1 --query "Stacks[0].StackStatus" --output text
-   aws cloudformation describe-stacks --stack-name RagRetrievalStack --region eu-west-1 --query "Stacks[0].StackStatus" --output text
+   aws cloudformation describe-stacks --stack-name AskHibaIngestionStack --region eu-west-1 --query "Stacks[0].StackStatus" --output text
+   aws cloudformation describe-stacks --stack-name AskHibaRetrievalStack --region eu-west-1 --query "Stacks[0].StackStatus" --output text
    ```
 
    - Once both stacks show `CREATE_COMPLETE`, continue to [3. Verify and go live](hand-over.md). [Change a running system](change-a-running-system.md) covers later deploys, adding sources and changing the model.

@@ -69,7 +69,7 @@ export const queryLambda = (template: Template): Fn => {
   const fns = Object.values(template.findResources('AWS::Lambda::Function')).filter(
     (fn) => (fn as Fn).Properties?.Environment?.Variables?.CONVERSATION_TABLE_NAME !== undefined,
   );
-  expect(fns, 'exactly one query Lambda in RagRetrievalStack').toHaveLength(1);
+  expect(fns, 'exactly one query Lambda in AskHibaRetrievalStack').toHaveLength(1);
   return fns[0] as Fn;
 };
 

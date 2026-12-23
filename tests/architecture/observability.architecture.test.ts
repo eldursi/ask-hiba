@@ -66,7 +66,7 @@ describe('architecture: observability - alarms + log retention', () => {
   describe('dashboard, audit metrics, alarms, tracing', () => {
     const auditGroupId = (): string => {
       const groups = retrievalT.findResources('AWS::Logs::LogGroup', {
-        Properties: { LogGroupName: '/rag/audit-retrieval' },
+        Properties: { LogGroupName: '/ask-hiba/audit-retrieval' },
       });
       expect(Object.keys(groups)).toHaveLength(1);
       return Object.keys(groups)[0]!;
@@ -126,7 +126,7 @@ describe('architecture: observability - alarms + log retention', () => {
     // Owner decision: 3 refused questions within 15 minutes page ops, however many were answered.
     it('alarms when 3 or more questions are refused within 15 minutes', () => {
       retrievalT.hasResourceProperties('AWS::CloudWatch::Alarm', {
-        Namespace: 'RagSystem/Query',
+        Namespace: 'AskHiba/Query',
         MetricName: 'Refused',
         Statistic: 'Sum',
         Period: 900,
@@ -171,7 +171,7 @@ describe('architecture: observability - alarms + log retention', () => {
         expect(filter?.FilterPattern, metricName).toBe(pattern);
         retrievalT.hasResourceProperties('AWS::CloudWatch::Alarm', {
           MetricName: metricName,
-          Namespace: 'RagSystem/Query',
+          Namespace: 'AskHiba/Query',
           Statistic: 'Sum',
           Period: 300,
           Threshold: 1,

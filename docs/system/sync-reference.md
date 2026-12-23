@@ -15,8 +15,8 @@ Both machines have fixed names in the AWS console, and the sync parts exist only
 
 | Part | Exact name |
 |---|---|
-| ImportSource in the console | `RagIngestionStack-import-source` |
-| IndexSource in the console | `RagIngestionStack-index-source` |
+| ImportSource in the console | `AskHibaIngestionStack-import-source` |
+| IndexSource in the console | `AskHibaIngestionStack-index-source` |
 | Key of the source lock | `lock#<source>` |
 | Owner of the lock during an import | `import#<execution name>` |
 | Owner of the lock during indexing | `index#<run name>` |
@@ -72,7 +72,7 @@ The 2 importer Lambdas read the source lock in DynamoDB and write the corpus and
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph LR
-        subgraph ing["RagIngestionStack - owns the Corpus"]
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             direction LR
             BUCK["S3 corpus bucket - gitlab/, confluence/ indexed, ingestion-state/ 1 state file per project or space, not indexed - versioned, old versions expire"]
             FRESH["DynamoDB SystemStateTable - Source lock and source records, Spend stop, counters"]

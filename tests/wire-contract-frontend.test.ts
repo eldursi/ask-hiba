@@ -21,7 +21,7 @@ const serverResponseFields = (): Set<string> => {
 
 /** Field names the browser client reads off the parsed body. */
 const clientReadFields = (): string[] => {
-  const src = readFileSync(repoPath(join('frontend/packages/backstage-plugin-rag/src/chat/client.ts')), 'utf8');
+  const src = readFileSync(repoPath(join('frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts')), 'utf8');
   const names = [...new Set([...src.matchAll(/\bbody\.(\w+)/g)].map((m) => m[1]!))];
   expect(names.length, 'no `body.<field>` reads found - client.ts changed shape').toBeGreaterThan(5);
   return names.sort();

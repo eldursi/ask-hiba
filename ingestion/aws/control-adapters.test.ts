@@ -106,7 +106,9 @@ describe('transient errors', () => {
 describe('freshness metric', () => {
   it('a metric is 1 count per source', async () => {
     const cloudwatch = new FakeMetrics();
-    expect(await publishFreshness(cloudwatch, 'RagIngestion/Sync', 'LastCompleteSyncUpdated', 'gitlab')).toBe(true);
+    expect(await publishFreshness(cloudwatch, 'AskHiba/Ingestion/Sync', 'LastCompleteSyncUpdated', 'gitlab')).toBe(
+      true,
+    );
     expect(cloudwatch.calls).toHaveLength(1);
   });
 
@@ -114,7 +116,7 @@ describe('freshness metric', () => {
     const logs = quietLogs();
     const failed = await publishFreshness(
       new FakeMetrics(connection('ECONNRESET')),
-      'RagIngestion/Sync',
+      'AskHiba/Ingestion/Sync',
       'LastCompleteSyncUpdated',
       'gitlab',
     );

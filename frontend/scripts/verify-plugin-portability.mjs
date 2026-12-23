@@ -13,8 +13,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const frontendDir = join(fileURLToPath(new URL('../packages/backstage-plugin-rag/', import.meta.url)));
-const backendDir = join(fileURLToPath(new URL('../packages/backstage-plugin-rag-backend/', import.meta.url)));
+const frontendDir = join(fileURLToPath(new URL('../packages/backstage-plugin-ask-hiba/', import.meta.url)));
+const backendDir = join(fileURLToPath(new URL('../packages/backstage-plugin-ask-hiba-backend/', import.meta.url)));
 const failures = [];
 const note = (m) => console.log(`  ${m}`);
 

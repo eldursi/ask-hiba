@@ -1,11 +1,11 @@
 # frontend/ - Backstage plugins rules
 
-Own pnpm workspace (`pnpm-workspace.yaml`) holding the 2 Backstage plugins. Package overview and commands → `README.md`. Chat design and copy → `../docs/system/chat-widget.md`, `../docs/system/chat-messages.md`. Host install → `packages/backstage-plugin-rag/README.md`.
+Own pnpm workspace (`pnpm-workspace.yaml`) holding the 2 Backstage plugins. Package overview and commands → `README.md`. Chat design and copy → `../docs/system/chat-widget.md`, `../docs/system/chat-messages.md`. Host install → `packages/backstage-plugin-ask-hiba/README.md`.
 
 ## Rules
 
-- **View-model boundary:** Keep components render-only; put every wording and severity decision in `packages/backstage-plugin-rag/src/chat/answer-view-model.ts` (`toAnswerView`, `toErrorView`).
-- **Wire field filtering:** Keep `RagClient` (`packages/backstage-plugin-rag/src/chat/client.ts`) non-rejecting and filter responses in `toRagAnswer` to only the fields the chat renders or sends back.
+- **View-model boundary:** Keep components render-only; put every wording and severity decision in `packages/backstage-plugin-ask-hiba/src/chat/answer-view-model.ts` (`toAnswerView`, `toErrorView`).
+- **Wire field filtering:** Keep `RagClient` (`packages/backstage-plugin-ask-hiba/src/chat/client.ts`) non-rejecting and filter responses in `toRagAnswer` to only the fields the chat renders or sends back.
 - **Shared wire contract:** Update `../contracts/query-response.contract.json` only together with `../tests/architecture/query-response-contract.architecture.test.ts` (requires an ADR per root rule 9).
 - **Test typechecking:** Package `typecheck` checks tests via `tsconfig.test.json`.
 - **Theme styling:** Style components with `makeStyles` and the Material UI v4 theme in `src/components/`; do not add CSS files, CSS custom properties or hard-coded colours. `Notice` (`noticeColors`) draws the warning and error boxes, and `test/Notice.test.tsx` checks their contrast; `citationNumberColors` (`CitationList`) does the same for the source numbers in `test/CitationList.test.tsx`.

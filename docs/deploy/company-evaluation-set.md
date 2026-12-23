@@ -14,14 +14,14 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 |---|---|
 | `bedrock:InvokeModel` | the Haiku 4.5 inference profile that drafts the candidates (see step 2), and its model in each EU Region that the profile routes to |
 | `s3:ListBucket` and `s3:GetObject` | the corpus bucket |
-| `logs:FilterLogEvents` | `/rag/audit-retrieval` |
+| `logs:FilterLogEvents` | `/ask-hiba/audit-retrieval` |
 
 `RAG_BASE_URL` is the API URL that [3. Verify and go live](hand-over.md#set-the-names-that-the-checks-use) reads.
 
 1. Copy the indexed pages to your machine. Confluence pages are HTML, and the `eval:draft` command in step 2 reads their text.
 
    ```bash
-   CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+   CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name AskHibaIngestionStack \
      --query "StackResources[?ResourceType=='AWS::S3::Bucket' && contains(LogicalResourceId,'CorpusBucket')].PhysicalResourceId" --output text)
    aws s3 sync "s3://$CORPUS_BUCKET/gitlab/" ./company-corpus/gitlab/ --region eu-west-1
    aws s3 sync "s3://$CORPUS_BUCKET/confluence/" ./company-corpus/confluence/ --region eu-west-1
@@ -70,7 +70,7 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 5. Run the Evaluation and score it. Both commands use the company files.
 
    ```bash
-   RAG_BASE_URL="$RAG_BASE_URL" RAG_AUDIT_LOG_GROUP=/rag/audit-retrieval EVAL_OBSERVATIONS_OUT=run.json \
+   RAG_BASE_URL="$RAG_BASE_URL" RAG_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval EVAL_OBSERVATIONS_OUT=run.json \
      pnpm run eval:live
    pnpm run eval:score --observations run.json
    ```
@@ -88,12 +88,12 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 
 In order to score each answer with the AgentCore Eval judges, we run the cases against the API and send each answer to AgentCore. We have run the Eval judges against AWS only on fixture data. Do this run after a person has approved the company set in "Build the set and score a first run". It is the first run that goes from the question to a judged score. The run uses the company files when `eval/company/` exists, and the sample files otherwise.
 
-Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the answer and the passages go to AgentCore in eu-west-1. You need `pnpm install` done, and in your own AWS identity `logs:FilterLogEvents` on `/rag/audit-retrieval` and `bedrock-agentcore:Evaluate`, which the person with AWS admin rights grants. Check the remaining Daily question cap first, as for the first run.
+Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the answer and the passages go to AgentCore in eu-west-1. You need `pnpm install` done, and in your own AWS identity `logs:FilterLogEvents` on `/ask-hiba/audit-retrieval` and `bedrock-agentcore:Evaluate`, which the person with AWS admin rights grants. Check the remaining Daily question cap first, as for the first run.
 
 1. Run the cases against the API, then score the observations with the Eval judges.
 
    ```bash
-   RAG_BASE_URL="$RAG_BASE_URL" RAG_AUDIT_LOG_GROUP=/rag/audit-retrieval EVAL_OBSERVATIONS_OUT=judged-run.json \
+   RAG_BASE_URL="$RAG_BASE_URL" RAG_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval EVAL_OBSERVATIONS_OUT=judged-run.json \
      pnpm run eval:live
    pnpm run eval:score --observations judged-run.json --judge agentcore
    ```

@@ -91,6 +91,7 @@ nav:
       - 1. Prepare the deploy: deploy/prepare.md
       - 2. Deploy through GitLab CI: deploy/deploy.md
       - 3. Verify and go live: deploy/hand-over.md
+      - Rebuild under the service name: deploy/rename-cutover.md
       - Change a running system: deploy/change-a-running-system.md
       - When a deploy step fails: deploy/when-a-step-fails.md
       - To do in the production account: deploy/todo.md
@@ -137,6 +138,8 @@ nav:
           - 0025 Ingestion runs on Node.js: adr/0025-ingestion-runs-on-nodejs.md
           - 0026 1 state file per project or space: adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md
           - 0027 A stale index still answers: adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md
+          - 0028 Names and endpoint discovery: adr/0028-aws-names-and-endpoint-discovery-use-ask-hiba.md
+          - 0029 Documentation through the query API: adr/0029-documentation-is-served-from-s3-through-the-query-api.md
 
 validation:
   nav:

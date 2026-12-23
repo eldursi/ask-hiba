@@ -1,6 +1,6 @@
 // QueryApiConstruct: the /query edge - 2 Bedrock guardrails (built by query-guardrails.ts), the query
 // Lambda (the composed app), and an API Gateway REST API. The API has no authentication: Backstage is the
-// intended route, not an enforced boundary. Built once, by RagRetrievalStack.
+// intended route, not an enforced boundary. Built once, by AskHibaRetrievalStack.
 import { Duration } from 'aws-cdk-lib';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { Runtime, Tracing } from 'aws-cdk-lib/aws-lambda';
@@ -17,6 +17,7 @@ import { PolicyStatement, Effect } from 'aws-cdk-lib/aws-iam';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { ILogGroup } from 'aws-cdk-lib/aws-logs';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
+import { StringParameter, ParameterTier } from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
 import { LAST_COMPLETE_SYNC_PK_PREFIX, SPEND_STOP_KEY } from '../../contracts/runtime-constants.js';
@@ -64,7 +65,8 @@ const ERROR_ALARM_THRESHOLD = 5;
 const DURATION_ALARM_SHARE_OF_TIMEOUT = 0.8;
 
 export interface QueryApiConstructProps {
-  // The operator settings, parsed once from context by RagRetrievalStack (contracts/query-settings.ts).
+  readonly docsSite?: boolean;
+  // The operator settings, parsed once from context by AskHibaRetrievalStack (contracts/query-settings.ts).
   // `modelArn` and `nonAnswerCheckModelArn` are the ARNs the Lambda calls: the stack's tagged copies.
   // Unset modelArn: MODEL_ARN is omitted and the query Lambda fails at cold start, not at Bedrock.
   readonly settings: QueryContext;
@@ -208,17 +210,24 @@ export class QueryApiConstruct extends Construct {
 
     // Public REST API. Authentication is deferred; shared limits bound cost and load.
     const api = new RestApi(this, 'QueryApi', {
-      // CloudWatch keys API metrics on ApiName, so the name stays: a rename changes its metrics.
-      restApiName: scopedName(this, 'rag-query-api'),
+      // CloudWatch keys API metrics on ApiName; a rename starts a new metric series.
+      restApiName: scopedName(this, 'ask-hiba-query-api'),
       // REGIONAL ends the caller's TLS in eu-west-1, inside the EU. The security policy is set
       // below on the L1 resource.
       endpointTypes: [EndpointType.REGIONAL],
+      binaryMediaTypes: props.docsSite ? ['*/*'] : undefined,
       // Stage throttle sized to the Lambda slots, before the paid Bedrock calls. X-Ray is on.
       deployOptions: {
         stageName: 'prod',
         throttlingRateLimit: STAGE_THROTTLE_RATE,
         throttlingBurstLimit: STAGE_THROTTLE_BURST,
         tracingEnabled: true,
+        methodOptions: props.docsSite
+          ? {
+              '/docs/GET': { throttlingRateLimit: 50, throttlingBurstLimit: 100 },
+              '/docs/{proxy+}/GET': { throttlingRateLimit: 50, throttlingBurstLimit: 100 },
+            }
+          : undefined,
       },
       // The stack does not set the account-wide API Gateway logging role.
       cloudWatchRole: false,
@@ -235,6 +244,11 @@ export class QueryApiConstruct extends Construct {
       endpointTypes: ['REGIONAL'],
       securityPolicy: cfnApi.securityPolicy,
       endpointAccessMode: cfnApi.endpointAccessMode,
+    });
+    new StringParameter(this, 'QueryApiUrl', {
+      parameterName: scopedName(this, '/ask-hiba/query-api-url'),
+      stringValue: api.url,
+      tier: ParameterTier.STANDARD,
     });
     this.api = api;
     this.queryFn = queryFn;
@@ -258,7 +272,7 @@ export class QueryApiConstruct extends Construct {
       ? {
           allowOrigins: [...settings.allowedOrigins],
           allowMethods: ['POST', 'OPTIONS'],
-          // x-rag-session-id: the conversation header.
+          // x-ask-hiba-session-id: the conversation header.
           allowHeaders: [...Cors.DEFAULT_HEADERS, SESSION_HEADER],
         }
       : undefined;

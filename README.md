@@ -26,7 +26,7 @@ Follow [Developer getting started](docs/developer-getting-started.md) for machin
 - A dev account: the first time, [set up a new dev account](docs/new-dev-account.md); after that, [update the dev account](docs/deploy-dev-from-a-laptop.md). `./scripts/deploy-dev.sh` is the only laptop deploy path.
 - [Release checks](docs/release-checks.md), with the points that must be checked before Users get access.
 - [Alarms](docs/RUNBOOK.md) for what each alarm means, and [operations procedures](docs/operations.md) for the Spend stop, a sync by hand, rollback and teardown.
-- [Backstage install](frontend/packages/backstage-plugin-rag/README.md).
+- [Backstage install](frontend/packages/backstage-plugin-ask-hiba/README.md).
 - [When you change something](docs/when-you-change-something.md) for where a change goes and which pages and checks to update with it.
 
 Stacks deploy to eu-west-1 only. Every deploy must name the answer model, as an `eu.` inference profile. The setting is `modelArn`.

@@ -119,7 +119,7 @@ export const createQueryGuardrails = (
   const blockedInputMessaging = 'This request cannot be processed.';
   const blockedOutputsMessaging = "I couldn't find a grounded answer in the docs.";
   const groundingPolicy = {
-    name: scopedName(scope, 'rag-grounding-guardrail'),
+    name: scopedName(scope, 'ask-hiba-grounding-guardrail'),
     blockedInputMessaging,
     blockedOutputsMessaging,
     contextualGroundingPolicyConfig: {
@@ -208,7 +208,7 @@ export const createQueryGuardrails = (
   // stays the single check in the Answer policy. Versioned like the grounding guardrail.
   const ioGuardrail = new CfnGuardrail(scope, 'InputOutputGuardrail', {
     ...crossRegionConfig,
-    name: scopedName(scope, 'rag-input-output-guardrail'),
+    name: scopedName(scope, 'ask-hiba-input-output-guardrail'),
     blockedInputMessaging: IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE,
     blockedOutputsMessaging: ioBlockedOutputMessage,
     contentPolicyConfig: {

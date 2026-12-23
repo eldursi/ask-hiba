@@ -245,7 +245,7 @@ describe('production deployment configuration', () => {
   });
 
   it('rejects an accidental legacy or optional stack before AWS identity is consulted', () => {
-    expect(() => parseDeploymentConfig({ ...valid, targetStacks: ['RagStack', 'RagRetrievalStack'] })).toThrow(
+    expect(() => parseDeploymentConfig({ ...valid, targetStacks: ['RagStack', 'AskHibaRetrievalStack'] })).toThrow(
       'targetStacks must be exactly',
     );
   });
@@ -372,4 +372,11 @@ describe('production deployment configuration', () => {
       expect(messageOf({ confluenceSpaces: [] })).toBe('Confluence text-source scope is not configured');
     });
   });
+});
+
+it('accepts a reviewed docsSite flag and emits it for production synth', () => {
+  const withDocs = (docsSite: unknown) => ({ ...valid, context: { ...valid.context, docsSite } });
+  expect(contextArguments(parseDeploymentConfig(withDocs(true)))).toContain('docsSite=true');
+  expect(contextArguments(parseDeploymentConfig(withDocs(false)))).toContain('docsSite=false');
+  expect(() => parseDeploymentConfig(withDocs('true'))).toThrow(/docsSite/);
 });

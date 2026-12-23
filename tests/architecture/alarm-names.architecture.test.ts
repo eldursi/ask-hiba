@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { synthStacks } from '../support/synth.js';
 
 const EXPECTED = [
-  // RagIngestionStack
+  // AskHibaIngestionStack
   'ConfluenceImportDurationAlarm',
   'ConfluenceImportErrorsAlarm',
   'ConfluenceImportHeldBackAlarm',
@@ -25,7 +25,7 @@ const EXPECTED = [
   'IndexSourceSourceFreshnessAlarmgitlab',
   'IndexSourceTimedOutExecutionsAlarm',
   'S3VectorsKbKbIngestionFailureAlarm',
-  // RagRetrievalStack
+  // AskHibaRetrievalStack
   'CostControlBudgetWatcherUnrecognisedAlarm',
   'CostControlBudgetWatcherErrorsAlarm',
   'CostControlSpendStopSetAlarm',

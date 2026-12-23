@@ -172,7 +172,7 @@ You edit only one file, `deployment/production.json`, and never put a token in i
   "environment": "prod",
   "expectedAccountId": "<ACCOUNT_ID>",
   "region": "eu-west-1",
-  "targetStacks": ["RagIngestionStack", "RagRetrievalStack"],
+  "targetStacks": ["AskHibaIngestionStack", "AskHibaRetrievalStack"],
   "context": {
     "embeddingModelArn": "arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0",
     "rerankerModelArn": "arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0",
@@ -243,7 +243,7 @@ The last command prints `Deployment configuration is structurally valid (sha256 
 
 ## What we deploy
 
-In order to run HIBA, GitLab CI deploys 2 stacks (`RagIngestionStack` for sync and storage, `RagRetrievalStack` for the `REGIONAL` TLS 1.2/1.3 question API and answering) to `eu-west-1` ([AWS resources](../system/aws-resources.md)).
+In order to run HIBA, GitLab CI deploys 2 stacks (`AskHibaIngestionStack` for sync and storage, `AskHibaRetrievalStack` for the `REGIONAL` TLS 1.2/1.3 question API and answering) to `eu-west-1` ([AWS resources](../system/aws-resources.md)).
 
 ??? note "Custom resources and account-wide settings shown in the review"
 

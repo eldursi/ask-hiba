@@ -9,7 +9,7 @@ In order to say who does what, we name the system and each role around it. One p
 <a id="hiba"></a>
 ??? note "HIBA: the name of the system, as Users see it"
 
-    Employees open the HIBA chat inside Backstage, and each reply is an Answer or a Refusal. Code identifiers and AWS resource names use `ask-hiba` and `Rag*`, not HIBA.
+    Employees open the HIBA chat inside Backstage, and each reply is an Answer or a Refusal. Code identifiers and AWS resource names use `ask-hiba` and `AskHiba*`, not HIBA.
 
 <a id="user"></a>
 ??? note "User: an employee who asks Questions"

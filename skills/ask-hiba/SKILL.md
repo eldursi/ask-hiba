@@ -19,7 +19,7 @@ Base URL: the environment variable `ASK_THE_DOCS_URL`, the API's base URL ending
    BODY=$(python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1]}))' "$QUESTION")
    curl -sS -w '\nHTTP %{http_code}\n' -X POST "${BASE}query" \
      -H 'Content-Type: application/json' \
-     ${SESSION_ID:+-H "x-rag-session-id: $SESSION_ID"} \
+     ${SESSION_ID:+-H "x-ask-hiba-session-id: $SESSION_ID"} \
      --data "$BODY"
    ```
 

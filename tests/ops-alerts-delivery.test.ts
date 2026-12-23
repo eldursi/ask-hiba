@@ -31,7 +31,7 @@ describe('OpsAlerts topic policy', () => {
       confluenceSpaces: 'ENG',
     };
     const app = buildApp(context, testOutdir());
-    const full = Template.fromStack(app.node.findChild('RagIngestionStack') as Stack);
+    const full = Template.fromStack(app.node.findChild('AskHibaIngestionStack') as Stack);
     expect(synthIngestion(context).findResources('AWS::SNS::TopicPolicy')).toEqual(
       full.findResources('AWS::SNS::TopicPolicy'),
     );

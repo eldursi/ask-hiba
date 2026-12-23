@@ -962,7 +962,7 @@
     "path": "bruno/ask-hiba/Query - identifier.bru",
     "type": "file",
     "summary": "Asks about an exact error code as a follow-up in the same conversation.",
-    "details": "Sends the saved session id in the x-rag-session-id header when the first request captured one. It tests lookup of an exact identifier, AUTH-4031.",
+    "details": "Sends the saved session id in the x-ask-hiba-session-id header when the first request captured one. It tests lookup of an exact identifier, AUTH-4031.",
     "key": []
   },
   {
@@ -1053,7 +1053,7 @@
     "path": "infra/app.ts",
     "type": "file",
     "summary": "CDK entry point that builds the stacks.",
-    "details": "buildApp creates RagIngestionStack and RagRetrievalStack, and RagDocsStack only with --context docsStack=true. Every stack is pinned to eu-west-1, and synth makes no AWS call. It also runs the production guard.",
+    "details": "buildApp creates AskHibaIngestionStack and AskHibaRetrievalStack. docsSite=true adds docs to retrieval. Both stacks use eu-west-1, and synth makes no AWS call.",
     "key": ["buildApp"]
   },
   {
@@ -1097,7 +1097,7 @@
   {
     "path": "infra/ingestion-stack.ts",
     "type": "file",
-    "summary": "The ingestion CDK stack (RagIngestionStack): the corpus, the knowledge base and the sync machines.",
+    "summary": "The ingestion CDK stack (AskHibaIngestionStack): the corpus, the knowledge base and the sync machines.",
     "details": "Creates the Corpus S3 bucket, the S3 Vectors knowledge base, one importer Lambda per source, the system state DynamoDB table, the ops alert SNS topic and the import workflow and the index workflow Step Functions machines. It passes the table, sources, topic and index ARNs to the retrieval stack.",
     "key": ["IngestionStack", "buildIngestionStack"]
   },
@@ -1162,16 +1162,9 @@
   {
     "path": "infra/retrieval-stack.ts",
     "type": "file",
-    "summary": "The retrieval CDK stack (RagRetrievalStack): the query API and everything around answering.",
+    "summary": "The retrieval CDK stack (AskHibaRetrievalStack): the query API and everything around answering.",
     "details": "Creates the /query and /feedback REST API and the query Lambda, the 2 guardrails, the cost guard, the audit log, the conversation and feedback tables, the dashboard and the alarms. It depends on the ingestion stack only through its props.",
     "key": ["RetrievalStack", "buildRetrievalStack", "RetrievalStackProps"]
-  },
-  {
-    "path": "infra/docs-stack.ts",
-    "type": "file",
-    "summary": "The optional docs hosting stack (RagDocsStack) for the built documentation site.",
-    "details": "Wraps StaticSiteConstruct to serve the site/ folder from a private S3 bucket through CloudFront. It exists only with --context docsStack=true, and synth fails when no site/ build exists.",
-    "key": ["buildDocsStack", "DOCS_SITE_PATH"]
   },
   {
     "path": "infra/constructs/",
@@ -1420,11 +1413,11 @@
     "key": ["SourceMock"]
   },
   {
-    "path": "infra/constructs/static-site-construct.ts",
+    "path": "infra/constructs/docs-site-construct.ts",
     "type": "file",
-    "summary": "A private S3 bucket behind CloudFront that serves a pre-built static site.",
-    "details": "Only CloudFront can read the bucket, through Origin Access Control. A bucket upload step puts the built files in place and clears the CloudFront cache. The docs stack uses it.",
-    "key": ["StaticSiteConstruct"]
+    "summary": "Serves optional documentation from private S3 through the query API.",
+    "details": "Uploads the built site, redirects the entry URL, maps object keys through a GetObject-only role and publishes the docs URL parameter.",
+    "key": ["DocsSiteConstruct", "DOCS_SITE_PATH"]
   },
   {
     "path": "infra/constructs/sync-steps.ts",
@@ -2601,536 +2594,536 @@
     "path": "frontend/packages/",
     "type": "folder",
     "summary": "Holds the 2 Backstage plugins.",
-    "details": "The browser plugin is backstage-plugin-rag. The server plugin is backstage-plugin-rag-backend. Backstage loads both.",
+    "details": "The browser plugin is backstage-plugin-ask-hiba. The server plugin is backstage-plugin-ask-hiba-backend. Backstage loads both.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/",
     "type": "folder",
     "summary": "The Backstage server plugin: checks the sign-in, limits questions and forwards them to the query API.",
     "details": "Backstage loads it in its backend. It receives POST requests from the browser plugin and calls the query API with the session ID on a follow-up.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/config.d.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/config.d.ts",
     "type": "file",
     "summary": "Declares backend plugin configuration.",
     "details": "Lists the required API base URL and optional upstream timeout.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/package.json",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/package.json",
     "type": "file",
     "summary": "Manifest of the server plugin package.",
-    "details": "Names the package @internal/plugin-rag-backend, marks it a backend plugin and lists express and the Backstage backend API as dependencies.",
+    "details": "Names the package @internal/plugin-ask-hiba-backend, marks it a backend plugin and lists express and the Backstage backend API as dependencies.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/src/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/",
     "type": "folder",
     "summary": "Source code of the server plugin.",
     "details": "Holds the plugin registration, the package entry and the router that forwards requests.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/src/index.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/index.ts",
     "type": "file",
     "summary": "Entry of the server plugin package.",
     "details": "It exports the plugin as the default export, so a host adds it with backend.add.",
     "key": ["default"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/src/plugin.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/plugin.ts",
     "type": "file",
-    "summary": "Registers the rag backend plugin with Backstage.",
+    "summary": "Registers the ask-hiba backend plugin with Backstage.",
     "details": "On start it builds the router from the Backstage auth, user info, config and logger services and mounts it on the plugin's HTTP path.",
     "key": ["ragPlugin"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
     "type": "file",
     "summary": "Forwards signed-in requests to the AWS API.",
     "details": "Checks the Backstage user credential, forwards the session ID, enforces shared capacity and handles retries and upstream failures.",
     "key": ["createRouter"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/src/limiter.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/limiter.ts",
     "type": "file",
     "summary": "Limits query requests in flight per backend process.",
     "details": "Admits up to 18 requests and keeps aborted or timed-out slots until the Lambda can finish.",
     "key": ["createQueryLimiter", "busy"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/test/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/test/",
     "type": "folder",
     "summary": "Tests of the server plugin.",
     "details": "Holds a wiring test that starts a Backstage backend and a large router test that covers forwarding, errors, limits and logging.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/test/plugin.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/test/plugin.test.ts",
     "type": "file",
     "summary": "Starts a Backstage test backend with the plugin and checks sign-in on both routes.",
     "details": "On /query and /feedback a user credential gets 200, no credential gets 401 and a service credential gets 403.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/test/limiter.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/test/limiter.test.ts",
     "type": "file",
     "summary": "Checks shared capacity and slot release.",
     "details": "Covers capacity, repeated requests, delayed release and idempotency.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/test/router.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/test/router.test.ts",
     "type": "file",
     "summary": "Tests the router: forwarding, sign-in, errors, retries, timeout, logging and limits.",
     "details": "Test names cover session header forwarding, 401 and 403 refusals, pass-through of API errors, one retry on a gateway 500, 502 and 504 plugin errors, local user-hash logging, concurrent requests from 1 user and the total 18 limit.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/tsconfig.json",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/tsconfig.json",
     "type": "file",
     "summary": "Compiler settings to build the server plugin.",
     "details": "Extends the shared base, writes to dist and reads src.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/tsconfig.test.json",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/tsconfig.test.json",
     "type": "file",
     "summary": "Compiler settings to typecheck source and tests of the server plugin.",
     "details": "Extends the build settings, includes the test folder and emits nothing.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag-backend/vitest.config.mts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba-backend/vitest.config.mts",
     "type": "file",
     "summary": "Test runner settings for the server plugin.",
     "details": "Runs the tests in a Node environment from the test folder.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/",
     "type": "folder",
     "summary": "The Backstage browser plugin: a floating HIBA button and chat panel.",
-    "details": "Backstage hosts it on every page. It sends questions through the server plugin at /api/rag and draws answers, sources and feedback buttons.",
+    "details": "Backstage hosts it on every page. It sends questions through the server plugin at /api/ask-hiba and draws answers, sources and feedback buttons.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/README.md",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/README.md",
     "type": "file",
     "summary": "Explains installation of both Backstage plugins.",
     "details": "Covers packaging, host configuration, sign-in, shared capacity, checks and troubleshooting.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/app-config.rag.example.yaml",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/app-config.ask-hiba.example.yaml",
     "type": "file",
     "summary": "Example Backstage config for the rag settings.",
     "details": "Shows the API URL placeholder and the optional timeout to merge into the host config. It is not runnable as is.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/package.json",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/package.json",
     "type": "file",
     "summary": "Manifest of the browser plugin package.",
-    "details": "Names the package @internal/plugin-rag, lists Material UI v4, react-markdown and the Backstage plugin API, and sets React 18 as a peer.",
+    "details": "Names the package @internal/plugin-ask-hiba, lists Material UI v4, react-markdown and the Backstage plugin API, and sets React 18 as a peer.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/",
     "type": "folder",
     "summary": "Source code of the browser plugin.",
     "details": "Holds the plugin entry, the widget components, the code that builds the API client from Backstage services and the chat code.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/",
     "type": "folder",
     "summary": "The chat's code that draws nothing: API client, wire types, display rules, hooks and conversation model.",
     "details": "It does not depend on Material UI or React components. The components in the parent folder draw what it decides.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/answer-view-model.ts",
     "type": "file",
     "summary": "Decides every visible word and display choice for answers and errors.",
     "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the severity (warning or error), title and message of each error kind, the feedback category labels and the check that a source address is a web link.",
     "key": ["toAnswerView", "toErrorView", "toIndexView", "COMPOSER", "errorSeverity", "errorTitle", "ragErrorMessage"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts",
     "type": "file",
     "summary": "The API client: sends questions and feedback and never throws.",
     "details": "It posts /query and /feedback, checks the response shape, keeps only the fields the chat uses and turns network failures, aborts, 401 and 403, and busy statuses into error values.",
     "key": ["RagClient", "RagClientOptions", "RagQueryOptions"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/citation-linker.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/citation-linker.ts",
     "type": "file",
     "summary": "Links [n] markers in an answer to their sources.",
     "details": "A remark plugin that works on the parsed Markdown tree, so code and existing links keep their [n]. A marker links only when its source has a web link.",
     "key": ["citationLinker", "MARKER_ATTRIBUTE"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/conversation.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/conversation.ts",
     "type": "file",
     "summary": "The conversation model: the questions and answers and the current session id.",
     "details": "Pure functions add a question and answer and decide whether the session continues. The server keeps the memory; the browser keeps only the ids and shown questions and answers in memory.",
     "key": ["addTurn", "NEW_CONVERSATION", "RagConversation"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/errors.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/errors.ts",
     "type": "file",
     "summary": "The 35 second deadline, the abort reasons and the error kinds made by the client.",
     "details": "Defines the timeout and cancel reasons and the error kinds the client produces itself, including busy for a gateway answer with no body. The wording for them is in answer-view-model.ts.",
     "key": ["RAG_QUERY_TIMEOUT_MS", "RAG_ERROR_KIND"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/hooks.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/hooks.ts",
     "type": "file",
     "summary": "React hooks for one request, a whole conversation and feedback.",
     "details": "useRagQuery adds the deadline, Stop and unmount abort and drops outdated answers. useRagConversation keeps the questions and answers, the question in flight and the session id. useRagFeedback posts a thumbs-up or report.",
     "key": ["useRagQuery", "useRagConversation", "useRagFeedback"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/submit-key.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/submit-key.ts",
     "type": "file",
     "summary": "Rule for which key press sends a question.",
     "details": "Enter or Cmd/Ctrl+Enter sends, Shift+Enter adds a line, and Enter while an input method confirms text does nothing.",
     "key": ["isSubmitKey"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/types.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/types.ts",
     "type": "file",
     "summary": "Wire types and fixed lists shared by the chat.",
     "details": "Defines the answer, citation, index status, error kinds, feedback input and the exact guardrail refusal text. The severity, title and message of each error kind are in answer-view-model.ts.",
     "key": ["RagAnswer", "RagResult", "RAG_BACKEND_ERROR_KINDS", "GUARDRAIL_BLOCK_TEXT"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/",
     "type": "folder",
     "summary": "The chat components, built on Material UI v4 and the host theme.",
     "details": "Each component is 1 file. Colours, spacing and fonts come from the Backstage theme through makeStyles. These files hold the only code that imports Material UI.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/RagChatWidget.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/RagChatWidget.tsx",
     "type": "file",
     "summary": "The floating HIBA button and the right-hand panel.",
     "details": "A Material UI button sits bottom-right and opens a 420 px side drawer (full width on small screens) with a header, a New conversation button once the chat holds a question and its reply, a close button, the thread and the question box. It owns the conversation hook and the API client. The panel stays mounted when closed.",
     "key": ["RagChatWidget"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/AnswerView.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/AnswerView.tsx",
     "type": "file",
     "summary": "Draws one answer or refusal.",
     "details": "An answer shows Markdown with numbered source links, the source list, index warnings, a copy button, feedback buttons and the data age. It draws no images, because an image would load from any address without a click. A refusal shows a warning box instead, with the feedback buttons.",
     "key": ["AnswerView"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/CitationList.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/CitationList.tsx",
     "type": "file",
     "summary": "Draws the numbered source chips of an answer.",
     "details": "Each chip shows the source number in a circle and the title as a link when the address is a web link, then the updated date.",
     "key": ["CitationList", "citationNumberColors"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Composer.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/Composer.tsx",
     "type": "file",
     "summary": "The question box with the Ask and Stop button.",
     "details": "The box grows up to 6 rows. While a request runs it is read-only and Stop replaces Ask. A failed question returns to the box. Enter sends and Shift+Enter adds a line.",
     "key": ["Composer"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/CopyButton.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/CopyButton.tsx",
     "type": "file",
     "summary": "The copy answer button.",
     "details": "Copies the answer text, shows Copied or Copy failed and announces the result to screen readers.",
     "key": ["CopyButton"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/FeedbackControl.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/FeedbackControl.tsx",
     "type": "file",
     "summary": "Thumbs-up and report-a-problem buttons under an answer.",
     "details": "Thumbs-up sends at once. Thumbs-down opens a form with 4 optional category chips and a labelled comment box, then shows Thanks or an error. It gets the API client itself and manages keyboard focus.",
     "key": ["FeedbackControl"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/IndexStatus.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/IndexStatus.tsx",
     "type": "file",
     "summary": "The index age line and the index warnings.",
     "details": "The age line shows a dot that is amber when the index is stale or partial. Each warning is a warning box that screen readers read as a status.",
     "key": ["IndexAge", "IndexWarnings"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Notice.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/Notice.tsx",
     "type": "file",
     "summary": "The coloured box for a refusal, a warning or an error.",
     "details": "Takes the severity warning or error and colours the box from the host theme with the formula of Material UI v4's Alert. A test checks the text at 4.5:1 in the default light and dark themes.",
     "key": ["Notice", "noticeColors"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Thread.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/Thread.tsx",
     "type": "file",
     "summary": "The thread of questions and answers.",
     "details": "Shows the empty state, each turn, the pending question with a spinner and Thinking text, and a hidden status line that announces each new turn. It scrolls to the bottom while a request runs and to the top of the new turn when the answer arrives.",
     "key": ["Thread"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/visuallyHidden.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/visuallyHidden.ts",
     "type": "file",
     "summary": "Shared style that hides text from the eye but not from screen readers.",
     "details": "Used by the hidden labels and status lines in the thread, the question box and the copy button.",
     "key": ["visuallyHidden"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/backstage/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/backstage/",
     "type": "folder",
     "summary": "Code that uses Backstage services.",
     "details": "Holds the hook that builds the API client from Backstage services, the only code that touches Backstage utility APIs.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/backstage/useRagClient.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/backstage/useRagClient.ts",
     "type": "file",
     "summary": "Builds the API client from Backstage services.",
     "details": "The base URL comes from discoveryApi for the rag plugin. Requests use fetchApi, which carries the user's sign-in token.",
     "key": ["useRagClient", "RAG_PLUGIN_ID"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/index.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/index.ts",
     "type": "file",
     "summary": "Entry of the browser plugin package.",
     "details": "It exports the plugin and the RagChatWidget component for the host app.",
     "key": ["ragPlugin", "RagChatWidget"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/plugin.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/plugin.ts",
     "type": "file",
     "summary": "Registers the classic Backstage plugin rag and its widget extension.",
     "details": "The widget loads lazily, so the chat code downloads only when needed. The host mounts it once at the app root.",
     "key": ["ragPlugin", "RagChatWidget"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/",
     "type": "folder",
     "summary": "Tests of the browser plugin.",
     "details": "Covers the widget, the chat behaviour, the notice colours, the contract with the backend, the plugin entry and the client hook. The chat code tests are in the chat subfolder.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/RagChatWidget.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/RagChatWidget.test.tsx",
     "type": "file",
     "summary": "Tests the widget: open, close, focus and New conversation.",
     "details": "Checks the button names its panel, focus moves to the question box, Esc returns focus, closing keeps the answer, Backstage 401 and 403 show Access refused, and New conversation clears the thread.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/Notice.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/Notice.test.tsx",
     "type": "file",
     "summary": "Tests the notice colours.",
     "details": "Checks the warning and error text is at least 4.5:1 on its background in the default light and dark themes.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/CitationList.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/CitationList.test.tsx",
     "type": "file",
     "summary": "Tests the citation number colours.",
     "details": "Checks the number text is at least 4.5:1 on its disc in the default light and dark themes.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat-ui/",
     "type": "folder",
     "summary": "Tests the chat end to end, one file per feature.",
     "details": "Files cover answers and citations, errors and warnings, the question box and keyboard, feedback, and the conversation (announcements, copy, scrolling, follow-ups, New conversation). helpers.tsx holds the shared mount and canned answers.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/answers-and-citations.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat-ui/answers-and-citations.test.tsx",
     "type": "file",
     "summary": "Tests answers, refusals, marker links and sources.",
     "details": "Tests answers, refusals, marker links and sources.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/errors-and-warnings.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat-ui/errors-and-warnings.test.tsx",
     "type": "file",
     "summary": "Tests timeouts, Stop, index age and error severity.",
     "details": "Tests timeouts, Stop, index age and error severity.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/composer-and-keyboard.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat-ui/composer-and-keyboard.test.tsx",
     "type": "file",
     "summary": "Tests the question box and its keyboard and focus rules.",
     "details": "Tests the question box and its keyboard and focus rules.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/feedback.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat-ui/feedback.test.tsx",
     "type": "file",
     "summary": "Tests thumbs-up and the report form.",
     "details": "Tests thumbs-up and the report form.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/conversation.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat-ui/conversation.test.tsx",
     "type": "file",
     "summary": "Tests announcements, copy, scrolling, follow-ups and New conversation.",
     "details": "Tests announcements, copy, scrolling, follow-ups and New conversation.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/helpers.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat-ui/helpers.tsx",
     "type": "file",
     "summary": "Shared helpers for the chat UI tests.",
     "details": "Mounts the widget with fake Backstage APIs and holds the canned answers and request helpers.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/backstage-fakes.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/backstage-fakes.tsx",
     "type": "file",
     "summary": "Test helpers that fake Backstage APIs.",
     "details": "Wraps components in fake discovery and fetch services and a Material UI theme so widget tests run without a host.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/",
     "type": "folder",
     "summary": "Tests of the chat code.",
     "details": "Covers the client, display rules, hooks, abort handling, the conversation model and the answer safety rules.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/abort.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/abort.test.ts",
     "type": "file",
     "summary": "Tests that aborts pass through the client with the right kind.",
     "details": "Checks the signal reaches fetch, an aborted request sends nothing, timeouts and cancels get different kinds and nothing rejects.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/discovery-abort.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/discovery-abort.test.ts",
     "type": "file",
     "summary": "Tests that a stalled API address lookup ends at once on Stop or timeout.",
     "details": "Checks the client settles as cancelled or timed out while the lookup is pending, sends no request when the lookup answers late, and leaves no unhandled rejection. Feedback gets the same checks.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/answer-safety.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/answer-safety.test.tsx",
     "type": "file",
     "summary": "Tests that answer text cannot pass for a citation marker, and that errors and copy stay safe.",
     "details": "Checks a written link titled Source 1 is no marker, a link that is not http(s) is plain text, a network failure shows fixed wording, and the copy button starts no timer after unmount.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/answer-view-model.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/answer-view-model.test.ts",
     "type": "file",
     "summary": "Tests the display rules: answers, markers, refusals, errors and the index line.",
     "details": "Covers [n] marker linking in many Markdown cases, refusal and guardrail titles, error titles and copy for each severity, and the age wording.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/client.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/client.test.ts",
     "type": "file",
     "summary": "Tests the API client.",
     "details": "Covers success, refusal, 400 and 502 errors, network failure, response clean-up, bodiless 401, 403 and busy statuses, the index field and the session header.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/contract.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/contract.test.ts",
     "type": "file",
     "summary": "Checks the client half of the shared contract file.",
     "details": "Confirms the feedback categories, guardrail text, index fields and error kinds match the contract, every kind has a severity and heading, and an unknown kind does not throw.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/conversation.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/conversation.test.ts",
     "type": "file",
     "summary": "Tests the conversation model.",
     "details": "Checks the order of questions and answers and that the session continues after an answer or refusal, clears after an answer without one and survives an error.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/submit-key.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/submit-key.test.ts",
     "type": "file",
     "summary": "Tests the send-key rule.",
     "details": "Checks Enter, Cmd/Ctrl+Enter, Shift+Enter, input-method confirmation and other keys.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/useRagConversation.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/useRagConversation.test.tsx",
     "type": "file",
     "summary": "Tests the conversation hook.",
     "details": "Checks the session is sent back, New conversation starts fresh and a reset drops a late answer.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/useRagQuery.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/useRagQuery.test.tsx",
     "type": "file",
     "summary": "Tests the request and feedback hooks.",
     "details": "Covers the deadline, cancel, unmount abort, newest question wins and feedback abort on unmount.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/contract.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/contract.test.tsx",
     "type": "file",
     "summary": "Checks the plugin against the shared response contract.",
     "details": "Confirms the fixture has the contract index fields, the error kinds exist and a contract-shaped response draws the source and age line. A renamed field removes the age line.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/fixtures/",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/fixtures/",
     "type": "folder",
     "summary": "Sample data for tests.",
     "details": "Holds one example answer from the query API.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/fixtures/query-response.json",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/fixtures/query-response.json",
     "type": "file",
     "summary": "An example successful /query answer.",
     "details": "Holds an answer with one citation, a fresh index status, a trace id and extra fields the client ignores. Contract and chat tests use it.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/plugin.test.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/plugin.test.ts",
     "type": "file",
     "summary": "Checks the plugin entry exports.",
     "details": "Confirms the plugin id is rag and only the plugin and the widget are exported.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/setup.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/setup.ts",
     "type": "file",
     "summary": "Test setup file.",
     "details": "Loads the jest-dom matchers into vitest.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/useRagClient.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/useRagClient.test.tsx",
     "type": "file",
-    "summary": "Checks the client hook sends to the rag backend plugin.",
+    "summary": "Checks the client hook sends to the ask-hiba backend plugin.",
     "details": "Confirms /query and /feedback go through fetchApi to the discovered base URL.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/tsconfig.json",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/tsconfig.json",
     "type": "file",
     "summary": "Compiler settings to build the browser plugin.",
     "details": "Extends the shared base, uses the React JSX transform, writes to dist and reads src.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/tsconfig.test.json",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/tsconfig.test.json",
     "type": "file",
     "summary": "Compiler settings to typecheck source and tests of the browser plugin.",
     "details": "Extends the build settings, includes the test folder and emits nothing.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/vitest.config.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/vitest.config.ts",
     "type": "file",
     "summary": "Test runner settings for the browser plugin.",
     "details": "Runs tests in jsdom (a fake browser) with the automatic JSX transform and a setup file.",
@@ -3943,11 +3936,11 @@
     "path": "tests/serving-route-contract.test.ts",
     "type": "file",
     "summary": "Checks that the Lambda dispatches on a path the API actually serves and that CORS allows the client's headers.",
-    "details": "The /feedback literal is read from entry.ts and must exist on the API, and it must differ from /query. The /query OPTIONS route must allow the x-rag-session-id header.",
+    "details": "The /feedback literal is read from entry.ts and must exist on the API, and it must differ from /query. The /query OPTIONS route must allow the x-ask-hiba-session-id header.",
     "key": [
       "the feedback path exists on the API",
       "feedback and query are different paths",
-      "allows the conversation header x-rag-session-id"
+      "allows the conversation header x-ask-hiba-session-id"
     ]
   },
   {
@@ -3982,13 +3975,9 @@
   {
     "path": "tests/static-stacks.test.ts",
     "type": "file",
-    "summary": "Checks that only the 2 target stacks synthesize, and the docs stack needs an explicit flag.",
-    "details": "A stray site folder must not change the synth. docsStack=true adds RagDocsStack only, and a flag with no build folder fails with a clear message.",
-    "key": [
-      "synth is identical with or without build folders",
-      "docsStack=true adds RagDocsStack only",
-      "a plain synth has only the 2 target stacks"
-    ]
+    "summary": "Checks optional docs hosting in the retrieval API.",
+    "details": "The docsSite flag retains 2 stacks, uses private S3 integrations with method throttles, handles binary responses, and publishes scoped endpoint parameters.",
+    "key": []
   },
   {
     "path": "tests/support/",
@@ -5695,6 +5684,48 @@
     "type": "file",
     "summary": "Checks session ID hashing for audit records.",
     "details": "Pins a known SHA-256 hash and verifies that different IDs produce different audit values.",
+    "key": []
+  },
+  {
+    "path": "docs/adr/0028-aws-names-and-endpoint-discovery-use-ask-hiba.md",
+    "type": "file",
+    "summary": "AWS names and endpoint discovery use ask-hiba.",
+    "details": "Defines service-prefixed stacks, resource names, headers, metrics, host configuration and endpoint parameters.",
+    "key": []
+  },
+  {
+    "path": "docs/adr/0029-documentation-is-served-from-s3-through-the-query-api.md",
+    "type": "file",
+    "summary": "Documentation is served from S3 through the query API.",
+    "details": "Defines regional public docs hosting, private S3 reads, binary response handling, method throttles and CI assets.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/rename-cutover.md",
+    "type": "file",
+    "summary": "Production rebuild and dev rehearsal for the service rename.",
+    "details": "Lists inventory, retained-resource choices, deletion order, the approved deploy route, verification and recovery limits.",
+    "key": []
+  },
+  {
+    "path": "scripts/check-docs.mjs",
+    "type": "file",
+    "summary": "Compares deployed docs with their local build.",
+    "details": "Checks redirects, statuses, media types, binary bytes and missing-object responses.",
+    "key": []
+  },
+  {
+    "path": "tests/docs-ci-artifact.test.ts",
+    "type": "file",
+    "summary": "Checks site artifact transfer through production CI.",
+    "details": "Verifies that documentation publishes site assets and review republishes them for deploy.",
+    "key": []
+  },
+  {
+    "path": "tests/docs-site-check.test.ts",
+    "type": "file",
+    "summary": "Checks the deployed-docs verifier against a local HTTP fixture.",
+    "details": "Verifies nested paths, image and font bytes, media types and rejection of corrupted content.",
     "key": []
   }
 ]

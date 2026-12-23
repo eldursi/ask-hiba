@@ -93,8 +93,8 @@ The retrieval stack never reads the Corpus bucket or the importer internals, and
 
 | What | Exact name |
 |---|---|
-| The 2 stacks | `infra/ingestion-stack.ts` (`RagIngestionStack`), `infra/retrieval-stack.ts` (`RagRetrievalStack`); the 5 values: `RetrievalStackProps` |
-| Docs stack | `infra/docs-stack.ts` (`RagDocsStack`), `--context docsStack=true` |
+| The 2 stacks | `infra/ingestion-stack.ts` (`AskHibaIngestionStack`), `infra/retrieval-stack.ts` (`AskHibaRetrievalStack`); the 5 values: `RetrievalStackProps` |
+| Documentation hosting | `infra/constructs/docs-site-construct.ts`, in retrieval with `--context docsSite=true` |
 | Region assertion | `infra/app.ts`, `infra/region.ts` `assertEuWest1`, `infra/config.ts` |
 
 ## What each folder owns
@@ -343,13 +343,13 @@ In order to find the code behind a glossary term, look up the term in the table 
 | Importer call | The `CallImporter` state, which runs inside the separate execution that the Map state `ImportProjectsOrSpaces` starts for each project or space |
 | Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
 | Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` |
-| Session id | `sessionId` in the response, header `x-rag-session-id`; audit hashing in `src/modules/serving/session-hash.ts`; audit field `sessionHash` |
+| Session id | `sessionId` in the response, header `x-ask-hiba-session-id`; audit hashing in `src/modules/serving/session-hash.ts`; audit field `sessionHash` |
 | Guardrail | `InputOutputGuardrail`, sent in the `Converse` call by `ConverseGeneration` |
-| Audit record | Log group `/rag/audit-retrieval`; `toAuditRecord`; types `Step` and `RetrievedSource`; fields `steps`, `retrievedSources`, `indexReadError` |
+| Audit record | Log group `/ask-hiba/audit-retrieval`; `toAuditRecord`; types `Step` and `RetrievedSource`; fields `steps`, `retrievedSources`, `indexReadError` |
 | Trace id | `traceId` in the `/query` response and in `POST /feedback` |
 | Feedback | `POST /feedback` (`src/modules/serving/feedback-handler.ts`); the Pipe `FeedbackNotify` |
-| Backstage backend | `frontend/packages/backstage-plugin-rag-backend` ([Chat widget](chat-widget.md)) |
-| Chat UI | The answer view-model, `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` |
+| Backstage backend | `frontend/packages/backstage-plugin-ask-hiba-backend` ([Chat widget](chat-widget.md)) |
+| Chat UI | The answer view-model, `frontend/packages/backstage-plugin-ask-hiba/src/chat/answer-view-model.ts` |
 | Budget watcher | `infra/lambdas/budget-watcher/` |
 | Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/`; scorer `eval/score-cli.ts`; [CI pipeline](../ci-pipeline.md) |
 

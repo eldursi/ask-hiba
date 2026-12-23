@@ -154,8 +154,8 @@ const assertCostTag = (config: DeploymentConfig): void => {
 // deployed before the Standard tier still has the old guardrail and the reviewed change is what fixes it; the deploy step
 // (assertGroundingGuardrail) is the one that fails. A first deploy has no guardrail to read yet.
 export const reportGroundingGuardrail = async (config: DeploymentConfig): Promise<void> => {
-  if (!stackExists('RagRetrievalStack', config.region)) {
-    console.log('WARN grounding guardrail: no RagRetrievalStack yet (first deploy); the deploy step reads it back');
+  if (!stackExists('AskHibaRetrievalStack', config.region)) {
+    console.log('WARN grounding guardrail: no AskHibaRetrievalStack yet (first deploy); the deploy step reads it back');
     return;
   }
   const problems = await liveGuardrailProblems(config.region, config.context.groundingThreshold);
@@ -183,7 +183,7 @@ export const indexModeVerdict = (mode: string | undefined, exists: boolean, read
   if (mode === undefined) {
     return {
       level: 'fail',
-      message: `vector index mode could not be read${readError ? `: ${readError}` : ' (no index found in RagIngestionStack)'}. Check that the deploy role may call s3vectors:GetIndex, then run deploy:review again`,
+      message: `vector index mode could not be read${readError ? `: ${readError}` : ' (no index found in AskHibaIngestionStack)'}. Check that the deploy role may call s3vectors:GetIndex, then run deploy:review again`,
     };
   }
   return {
@@ -200,7 +200,7 @@ const vectorIndexArn = (region: string): string | undefined => {
         'cloudformation',
         'list-stack-resources',
         '--stack-name',
-        'RagIngestionStack',
+        'AskHibaIngestionStack',
         '--region',
         region,
         '--query',
@@ -228,7 +228,7 @@ const assertIndexMode = async (config: DeploymentConfig): Promise<void> => {
       readError = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     }
   }
-  const verdict = indexModeVerdict(mode, stackExists('RagIngestionStack', config.region), readError);
+  const verdict = indexModeVerdict(mode, stackExists('AskHibaIngestionStack', config.region), readError);
   if (verdict.level === 'fail') throw new Error(verdict.message);
   console.log(`${verdict.level.toUpperCase()} ${verdict.message}`);
 };

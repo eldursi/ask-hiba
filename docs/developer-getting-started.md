@@ -50,8 +50,8 @@ The repository root and `frontend/` are independent pnpm install roots, each wit
     flowchart TD
       P["pnpm install roots"] --> R["package.json<br/>backend src/ and CDK infra/"]
       P --> F["frontend/package.json<br/>the 2 Backstage plugins"]
-      F --> BF["backstage-plugin-rag<br/>frontend plugin"]
-      F --> BB["backstage-plugin-rag-backend<br/>backend plugin"]
+      F --> BF["backstage-plugin-ask-hiba<br/>frontend plugin"]
+      F --> BB["backstage-plugin-ask-hiba-backend<br/>backend plugin"]
     ```
 
 | Concern | Choice | Declared in |

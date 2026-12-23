@@ -40,7 +40,7 @@ describe('the Lambda dispatches on a path the API actually serves', () => {
 // A trusted browser page sends the conversation header. Without it in the /query pre-deploy checks,
 // the browser blocks every follow-up before it leaves.
 describe('the /query CORS OPTIONS route allows the headers the client sends', () => {
-  it('allows the conversation header x-rag-session-id', () => {
+  it('allows the conversation header x-ask-hiba-session-id', () => {
     const template = synthRetrieval(PRODUCTION_CONTEXT);
     const options = Object.values(
       template.findResources('AWS::ApiGateway::Method', { Properties: { HttpMethod: 'OPTIONS' } }),

@@ -5,8 +5,8 @@ import { synthIngestion } from './support/synth.js';
 
 const template = synthIngestion({ gitlabProjects: 'team/a', confluenceSpaces: 'ENG' });
 const MACHINES = [
-  { id: 'ImportSource', name: 'RagIngestionStack-import-source' },
-  { id: 'IndexSource', name: 'RagIngestionStack-index-source' },
+  { id: 'ImportSource', name: 'AskHibaIngestionStack-import-source' },
+  { id: 'IndexSource', name: 'AskHibaIngestionStack-index-source' },
 ] as const;
 
 const resourceStarting = (type: string, prefix: string) => {

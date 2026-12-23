@@ -18,7 +18,7 @@ import {
 } from './config.js';
 import { parseQuerySetting, type GuardrailTier, type QuerySettingKey } from '../contracts/query-settings.js';
 
-export const PRODUCTION_STACKS = ['RagIngestionStack', 'RagRetrievalStack'] as const;
+export const PRODUCTION_STACKS = ['AskHibaIngestionStack', 'AskHibaRetrievalStack'] as const;
 const PLACEHOLDER_ACCOUNT_ID = '000000000000';
 // A system-defined (`eu.`) profile or a tagged application inference profile. Destination regions
 // are not visible in either ARN; the deploy-time model Region check resolves them.
@@ -31,11 +31,12 @@ export interface DeploymentConfig {
   readonly environment: 'prod';
   readonly expectedAccountId: string;
   readonly region: typeof ENV.region;
-  readonly targetStacks: readonly ['RagIngestionStack', 'RagRetrievalStack'];
+  readonly targetStacks: readonly ['AskHibaIngestionStack', 'AskHibaRetrievalStack'];
   readonly context: {
     readonly modelArn: string;
     // Optional cheaper model for the yes/no non-answer check; unset = reuse modelArn.
     readonly nonAnswerCheckModelArn?: string;
+    readonly docsSite?: boolean;
     readonly dailyCap: number;
     readonly allowedOrigins: readonly string[];
     readonly gitlabProjects: readonly string[];
@@ -146,6 +147,7 @@ interface ContextKey {
 const CONTEXT_KEYS: readonly ContextKey[] = [
   { key: 'modelArn', required: true, parse: modelProfileArn },
   { key: 'nonAnswerCheckModelArn', parse: modelProfileArn },
+  { key: 'docsSite', parse: boolean },
   { key: 'dailyCap', required: true, parse: setting('dailyCap', number) },
   {
     key: 'allowedOrigins',

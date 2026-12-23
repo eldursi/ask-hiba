@@ -22,12 +22,12 @@ const SET = {
 
 let root: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'rag-eval-runner-'));
+  root = mkdtempSync(join(tmpdir(), 'ask-hiba-eval-runner-'));
   writeFileSync(join(root, 'evaluation_set.json'), JSON.stringify(SET));
   writeFileSync(join(root, 'pass_marks.json'), JSON.stringify({ factual: 1, refusal: 1 }));
   vi.stubEnv('LAMBDA_TASK_ROOT', root);
   vi.stubEnv('RAG_BASE_URL', 'https://api.test/prod');
-  vi.stubEnv('AUDIT_LOG_GROUP', '/rag/audit-retrieval');
+  vi.stubEnv('AUDIT_LOG_GROUP', '/ask-hiba/audit-retrieval');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

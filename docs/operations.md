@@ -11,23 +11,23 @@ The production account is deployed through the [deployment guide](deployer-guide
 Every operational command below assumes the same shell. We record no account ids or URLs here, so we read them from the outputs of our own stacks, and we work in the AWS Region eu-west-1 (Ireland):
 
 ```bash
-export AWS_PROFILE=<your ask-hiba profile>   # deploy only Rag* stacks
+export AWS_PROFILE=<your ask-hiba profile>   # deploy only AskHiba* stacks
 export AWS_REGION=eu-west-1 AWS_DEFAULT_REGION=eu-west-1
 ```
 
 In a dev branch copy the stacks and the audit log group carry the suffix of the branch. Set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows. In production and in a copy without a suffix, these lines give the fixed names:
 
 ```bash
-INGESTION_STACK=${INGESTION_STACK:-RagIngestionStack}
-RETRIEVAL_STACK=${RETRIEVAL_STACK:-RagRetrievalStack}
-AUDIT_LOG_GROUP=${AUDIT_LOG_GROUP:-/rag/audit-retrieval}
+INGESTION_STACK=${INGESTION_STACK:-AskHibaIngestionStack}
+RETRIEVAL_STACK=${RETRIEVAL_STACK:-AskHibaRetrievalStack}
+AUDIT_LOG_GROUP=${AUDIT_LOG_GROUP:-/ask-hiba/audit-retrieval}
 ```
 
 The write actions in the procedures below are not on the read-only Owner AWS role, and which role runs them is open ([Status and risks](system/status-and-risks.md#operations), row 5.6).
 
 ## Diagnose a user report
 
-In order to find out what happened behind a user report, we read its audit record. The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/rag/audit-retrieval` for 30 days. To link a user report to its record, we search by `traceId`.
+In order to find out what happened behind a user report, we read its audit record. The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/ask-hiba/audit-retrieval` for 30 days. To link a user report to its record, we search by `traceId`.
 
 When a record is missing, it matters which kind of request it was, because the kinds behave differently when the audit write fails:
 
@@ -42,7 +42,7 @@ The API entry ignores an audit failure on purpose, so that a flood of malformed 
 
 ### Audit record queries
 
-Run these CloudWatch Logs Insights queries against the audit log group (`$AUDIT_LOG_GROUP`, `/rag/audit-retrieval` in production) in `eu-west-1` (`logs:StartQuery`, `logs:GetQueryResults`; the Owner's AWS role holds both):
+Run these CloudWatch Logs Insights queries against the audit log group (`$AUDIT_LOG_GROUP`, `/ask-hiba/audit-retrieval` in production) in `eu-west-1` (`logs:StartQuery`, `logs:GetQueryResults`; the Owner's AWS role holds both):
 
 - Find top senders by `sourceIp` (cap or throttle alarms):
 
@@ -112,7 +112,7 @@ The audit record of a question asked in a conversation shows whether the questio
 
 1. Take the `sessionId` that the user's browser received.
 2. Hash it: `printf '%s' '<session id>' | shasum -a 256`.
-3. Search `/rag/audit-retrieval` for that hash.
+3. Search `/ask-hiba/audit-retrieval` for that hash.
 
 The record then says what happened to the question and its answer:
 
@@ -175,7 +175,7 @@ Set Region `eu-west-1` first ([Before you run a command](#before-you-run-a-comma
 We have not checked this list action by action on a deployed stack.
 
 1. Disable the schedule of each source (the first part of the block below).
-2. List the ImportSource and IndexSource runs that are in progress (`RagIngestionStack-import-source`, `RagIngestionStack-index-source`).
+2. List the ImportSource and IndexSource runs that are in progress (`AskHibaIngestionStack-import-source`, `AskHibaIngestionStack-index-source`).
 3. Stop each run with `stop-execution`. Disabling the schedule does not stop a run in flight.
 4. List the runs that ImportSource started for each project or space, and stop any that still run. When ImportSource stops, Step Functions stops these runs too, so this step is a check ([AWS docs: Troubleshooting issues in Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/troubleshooting.html)).
 5. Stop the Knowledge Base ingestion job of a stopped IndexSource run (`aws bedrock-agent stop-ingestion-job`).
@@ -360,7 +360,7 @@ A manual `start-ingestion-job` does not lock the source, and the importer's lock
 
    ```bash
    KB_ID=$(aws bedrock-agent list-knowledge-bases \
-     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#RagIngestionStack}'].knowledgeBaseId" --output text)
+     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#AskHibaIngestionStack}'].knowledgeBaseId" --output text)
    DS_ID=$(aws bedrock-agent list-data-sources --knowledge-base-id "$KB_ID" \
      --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
    JOB_ID=$(aws bedrock-agent start-ingestion-job --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
@@ -480,12 +480,12 @@ In order to undo a bad deploy, we roll back the answering stack only. The corpus
 
 | Situation | Action | Time | Caveat |
 |---|---|---|---|
-| Bad `/query` behaviour | Redeploy `RagRetrievalStack` at the previous commit, or set `modelArn` (or another context value) back to its old value | The deployment time varies | Production uses reviewed GitLab CI; dev uses the laptop script. |
+| Bad `/query` behaviour | Redeploy `AskHibaRetrievalStack` at the previous commit, or set `modelArn` (or another context value) back to its old value | The deployment time varies | Production uses reviewed GitLab CI; dev uses the laptop script. |
 | Corpus and ingestion state | Fix the source, then start a sync again. Do not redeploy the previous revision. | The next sync | There is no 1-step rollback for the corpus. `RETAIN` on a table is not a backup. |
 
 ### Roll back in dev
 
-In dev we redeploy only `RagRetrievalStack` from the last good commit with the laptop script, as [Roll back a bad deploy](deploy-dev-from-a-laptop.md#roll-back-a-bad-deploy) describes step by step.
+In dev we redeploy only `AskHibaRetrievalStack` from the last good commit with the laptop script, as [Roll back a bad deploy](deploy-dev-from-a-laptop.md#roll-back-a-bad-deploy) describes step by step.
 
 ### Roll back in production
 
@@ -503,7 +503,7 @@ The CI jobs deploy both stacks at the reviewed revision, so in production we rol
 3. On the protected-branch pipeline, run `deployment:review`, read the diff, record written approval, then run `deployment:production`, as [Deploy a new version to stacks that exist](deploy/change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) describes.
 4. Ask one question that an indexed page answers, as the last steps of the same section describe.
 
-No old API endpoint exists to roll back to. When the API URL changes, we update `rag.apiBaseUrl` in the Backstage host config, as `frontend/packages/backstage-plugin-rag/README.md` describes.
+No old API endpoint exists to roll back to. When the API URL changes, we update `askHiba.apiBaseUrl` in the Backstage host config, as `frontend/packages/backstage-plugin-ask-hiba/README.md` describes.
 
 For the corpus and the ingestion state, the next sync brings the S3 objects and the sync state up to date with the source. If we doubt the integrity of the corpus, we set the [Spend stop](#spend-stop) first, because it blocks every answer. Then we investigate, and answering stays closed until we clear the Spend stop on purpose. We test the snapshot and rebuild procedure that we plan to rely on.
 
@@ -540,7 +540,7 @@ We have not run steps 1 to 3 on a deployed stack, so if a step gives a result th
      --query 'ContinuousBackupsDescription.PointInTimeRecoveryDescription.[PointInTimeRecoveryStatus,EarliestRestorableDateTime,LatestRestorableDateTime]'
    ```
 
-   For `FeedbackTable`, query `RagRetrievalStack` with `contains(LogicalResourceId,'FeedbackTable')`. Expect `ENABLED`.
+   For `FeedbackTable`, query `AskHibaRetrievalStack` with `contains(LogicalResourceId,'FeedbackTable')`. Expect `ENABLED`.
 
 2. Restore to a **new** table (DynamoDB PITR cannot overwrite a table in place):
 
@@ -576,9 +576,9 @@ Some settings of the Knowledge Base and the index can be set only once, so chang
 
 ### Replace the Knowledge Base in production
 
-In production the dev procedure fails, because the protections work as designed. `RagIngestionStack` deploys with termination protection on, so `cdk destroy` is refused until we disable the protection. Every stateful resource also has the removal policy `RETAIN`, so a destroy or a replacement orphans these resources instead of deleting them. An orphaned resource stays in AWS but belongs to no stack.
+In production the dev procedure fails, because the protections work as designed. `AskHibaIngestionStack` deploys with termination protection on, so `cdk destroy` is refused until we disable the protection. Every stateful resource also has the removal policy `RETAIN`, so a destroy or a replacement orphans these resources instead of deleting them. An orphaned resource stays in AWS but belongs to no stack.
 
-The Knowledge Base is the only retained resource of this stack with a fixed name (`ask-hiba-docs`). A retained Knowledge Base with that name is exactly what causes `409 AlreadyExists`, so "deploy fresh" hits the same error that the procedure tries to avoid. The corpus bucket, the vector bucket and the index use names that CloudFormation generates, so they do not collide. The retained audit log group `/rag/audit-retrieval` of `RagRetrievalStack` also has a fixed name.
+The Knowledge Base is the only retained resource of this stack with a fixed name (`ask-hiba-docs`). A retained Knowledge Base with that name is exactly what causes `409 AlreadyExists`, so "deploy fresh" hits the same error that the procedure tries to avoid. The corpus bucket, the vector bucket and the index use names that CloudFormation generates, so they do not collide. The retained audit log group `/ask-hiba/audit-retrieval` of `AskHibaRetrievalStack` also has a fixed name.
 
 Before this sequence, we identify the resources and their contents and confirm a tested backup and recovery plan. The Owner must authorise deletion, and we stop if the contents or the recovery plan are unknown. The replacement needs a maintenance window and a manual cleanup:
 
@@ -601,9 +601,8 @@ The deletion removes some resources with each stack and retains others:
 
 | Stack | Deleted with the stack | Retained (`RETAIN`) |
 |---|---|---|
-| `RagRetrievalStack` | The API, the query Lambda, the guardrails, the Pipe and the alarms | `ConversationTable`, `FeedbackTable`, the log group `/rag/audit-retrieval`, and with `invocationLogging=on` the log group `/rag/bedrock-invocations` and its KMS key |
-| `RagIngestionStack` | The sync machines, the schedules, the Lambdas, the queues, the `OpsAlerts` topic, the alarms and the log groups of the Lambdas | The corpus bucket, SystemStateTable (CDK id `FreshnessTable`), the secrets `GitlabToken` and `ConfluenceToken`, the vector bucket, the vector index, the Knowledge Base with its data sources and its role |
-| `RagDocsStack` (only when context `docsStack=true` deployed it) | The distribution | The docs bucket |
+| `AskHibaRetrievalStack` | The API, the query Lambda, the guardrails, the Pipe, the alarms and endpoint SSM parameters | `ConversationTable`, `FeedbackTable`, the log group `/ask-hiba/audit-retrieval`, and with `invocationLogging=on` the log group `/ask-hiba/bedrock-invocations` and its KMS key; the docs bucket with `docsSite=true` |
+| `AskHibaIngestionStack` | The sync machines, the schedules, the Lambdas, the queues, the `OpsAlerts` topic, the alarms and the log groups of the Lambdas | The corpus bucket, SystemStateTable (CDK id `FreshnessTable`), the secrets `GitlabToken` and `ConfluenceToken`, the vector bucket, the vector index, the Knowledge Base with its data sources and its role |
 
 Retained resources keep costing money and keep their data, which includes personal data in the audit log and the feedback table ([Personal data and retention](system/data-flow-inventory.md)). Delete them by hand only when the Owner approves, because `RETAIN` is not a backup.
 
@@ -612,31 +611,31 @@ Retained resources keep costing money and keep their data, which includes person
 3. Turn off termination protection on each stack that exists:
 
    ```bash
-   for STACK in RagRetrievalStack RagIngestionStack RagDocsStack; do
+   for STACK in AskHibaRetrievalStack AskHibaIngestionStack; do
      aws cloudformation update-termination-protection --no-enable-termination-protection \
        --stack-name "$STACK" --region eu-west-1
    done
    ```
 
    A stack that does not exist returns an error: skip it.
-4. Delete `RagRetrievalStack` first, because it imports values from `RagIngestionStack`, then `RagIngestionStack`, then `RagDocsStack` if it exists. Wait for each delete to finish:
+4. Delete `AskHibaRetrievalStack` first, because it imports values from `AskHibaIngestionStack`, then `AskHibaIngestionStack`. Wait for each delete to finish:
 
    ```bash
-   aws cloudformation delete-stack --stack-name RagRetrievalStack --region eu-west-1
-   aws cloudformation wait stack-delete-complete --stack-name RagRetrievalStack --region eu-west-1
-   aws cloudformation delete-stack --stack-name RagIngestionStack --region eu-west-1
-   aws cloudformation wait stack-delete-complete --stack-name RagIngestionStack --region eu-west-1
+   aws cloudformation delete-stack --stack-name AskHibaRetrievalStack --region eu-west-1
+   aws cloudformation wait stack-delete-complete --stack-name AskHibaRetrievalStack --region eu-west-1
+   aws cloudformation delete-stack --stack-name AskHibaIngestionStack --region eu-west-1
+   aws cloudformation wait stack-delete-complete --stack-name AskHibaIngestionStack --region eu-west-1
    ```
 
    If a stack ends in `DELETE_FAILED`, open its CloudFormation Events tab, which names the resource that blocked it, and report it.
 5. Check that the stacks are gone and list what stays:
 
    ```bash
-   aws cloudformation describe-stacks --region eu-west-1 --query "Stacks[?starts_with(StackName,'Rag')].StackName"
+   aws cloudformation describe-stacks --region eu-west-1 --query "Stacks[?starts_with(StackName,'AskHiba')].StackName"
    aws bedrock-agent list-knowledge-bases --region eu-west-1 --query "knowledgeBaseSummaries[?name=='ask-hiba-docs']"
    aws s3vectors list-vector-buckets --region eu-west-1
    aws dynamodb list-tables --region eu-west-1
-   aws logs describe-log-groups --region eu-west-1 --log-group-name-prefix /rag/
+   aws logs describe-log-groups --region eu-west-1 --log-group-name-prefix /ask-hiba/
    ```
 
 6. Delete a retained resource only after the Owner approves it. Delete the data sources before the index, because deleting a data source removes its vectors from the index:
@@ -645,7 +644,7 @@ Retained resources keep costing money and keep their data, which includes person
    3. The corpus bucket keeps old versions, so remove every object version and delete marker (the console action "Empty" does it), then `aws s3api delete-bucket`.
    4. `aws dynamodb delete-table --table-name <name>` for SystemStateTable, `FeedbackTable` and `ConversationTable`.
    5. `aws secretsmanager delete-secret --secret-id <name> --recovery-window-in-days 7` for `GitlabToken` and `ConfluenceToken`.
-   6. `aws logs delete-log-group --log-group-name /rag/audit-retrieval`, and the same for `/rag/bedrock-invocations` if it exists. Then `aws kms schedule-key-deletion --key-id <id> --pending-window-in-days 7` for the invocation log key.
+   6. `aws logs delete-log-group --log-group-name /ask-hiba/audit-retrieval`, and the same for `/ask-hiba/bedrock-invocations` if it exists. Then `aws kms schedule-key-deletion --key-id <id> --pending-window-in-days 7` for the invocation log key.
    7. Delete the Knowledge Base role in IAM and the docs bucket if they exist.
 
 Leave the `CDKToolkit` stack, because every later deploy to the account needs it. Never delete a stack whose name does not start with `Rag`.
@@ -655,7 +654,7 @@ Leave the `CDKToolkit` stack, because every later deploy to the account needs it
 The Non-answer check is the model call after the Grounding check that tests whether the reply actually answers the question (refusing when the reply only says the documents hold no answer). In order to review the Non-answer check 30 days after go-live, the Owner needs a count from the audit log. The count holds numbers only, no question text.
 
 1. Take the go-live date, the day Users got access, and do the count 30 days after it. The audit log keeps records for 30 days, so do not wait longer than that.
-2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
+2. Run this query in CloudWatch Logs Insights on the log group `/ask-hiba/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
 
    ```text
    filter outcome = 'answered' or (outcome = 'refused' and @message like /"type":"non-answer-check"/)
@@ -675,7 +674,7 @@ In order to find the questions the system could not answer, the Owner runs a Clo
 
 1. Open CloudWatch, Logs Insights, "Queries", and choose "RAG unanswered questions (run for 7 days)".
 2. Set the time range to the last 7 days. A saved query keeps no time range, so you must set it.
-3. Run it. It selects the log group `/rag/audit-retrieval` itself.
+3. Run it. It selects the log group `/ask-hiba/audit-retrieval` itself.
 
 Each row is one question, in lower case and trimmed. `asks` is how many times people asked it, and `lastAsked` is the latest time. The rows are refused questions with a `no-evidence` step (no cited passage) or a `non-answer-check` step (the Non-answer check judged that the reply did not answer the question). The step can follow session or rewrite steps, and refusals with a `guardrail-intervened/*` step are not in the list.
 
@@ -733,7 +732,7 @@ In order to remove the dev stacks cleanly without hitting `DELETE_FAILED` on the
    aws logs delete-log-group --log-group-name <NAME>
    ```
 
-6. Confirm the teardown is complete: `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')].StackName"` lists no stack of your copy, `aws s3vectors list-vector-buckets` prints an empty `vectorBuckets` list, and the loop of step 5 prints only log groups of other copies, or nothing.
+6. Confirm the teardown is complete: `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'AskHiba')].StackName"` lists no stack of your copy, `aws s3vectors list-vector-buckets` prints an empty `vectorBuckets` list, and the loop of step 5 prints only log groups of other copies, or nothing.
 
 ??? note "Why the vector index must be deleted before cdk destroy"
 

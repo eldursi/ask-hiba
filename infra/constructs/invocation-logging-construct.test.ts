@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { synthRetrieval } from '../../tests/support/synth.js';
 
-const LOG_GROUP = '/rag/bedrock-invocations';
+const LOG_GROUP = '/ask-hiba/bedrock-invocations';
 
 const retrieval = (context: Record<string, unknown> = {}): Template => synthRetrieval(context);
 

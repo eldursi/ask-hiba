@@ -2,7 +2,7 @@
 
 In order to show what the system runs on and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each. We read the resources from the CDK code, not from a deployed account. To see how these services fit together, read the [AWS architecture](architecture.md) overview, and to see what each stack owns, read its [stacks section](architecture.md#the-ingestion-and-retrieval-stacks).
 
-The names in this page are the production names. A dev branch copy puts its suffix after the base name of every fixed name, for example `RagIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `rag-query-api-<suffix>` and `/rag/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
+The names in this page are the production names. A dev branch copy puts its suffix after the base name of every fixed name, for example `AskHibaIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `ask-hiba-query-api-<suffix>` and `/ask-hiba/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
 
 ## Amazon Bedrock Knowledge Bases
 
@@ -48,8 +48,8 @@ Each version description names the tier and a fingerprint of its policy. The fin
 
 | Name | Resources | Detail |
 |---|---|---|
-| Grounding guardrail | `GroundingGuardrail` (a custom resource, name `rag-grounding-guardrail`) and `GuardrailVersion` | 1 `contextualGroundingPolicyConfig` filter `{ type: 'GROUNDING', threshold, action: 'BLOCK', enabled: true }`; threshold from context `groundingThreshold`; the query Lambda calls it through `ApplyGuardrail` |
-| Input-output guardrail | `InputOutputGuardrail` (name `rag-input-output-guardrail`) and `InputOutputGuardrailVersion` | The 6 masked types of personal data; the query Lambda passes the guardrail id and version to each answer `Converse` call |
+| Grounding guardrail | `GroundingGuardrail` (a custom resource, name `ask-hiba-grounding-guardrail`) and `GuardrailVersion` | 1 `contextualGroundingPolicyConfig` filter `{ type: 'GROUNDING', threshold, action: 'BLOCK', enabled: true }`; threshold from context `groundingThreshold`; the query Lambda calls it through `ApplyGuardrail` |
+| Input-output guardrail | `InputOutputGuardrail` (name `ask-hiba-input-output-guardrail`) and `InputOutputGuardrailVersion` | The 6 masked types of personal data; the query Lambda passes the guardrail id and version to each answer `Converse` call |
 | Tier setting | Context `guardrailTier` | `crossRegionConfig` with `eu.guardrail.v1:0` |
 
 ## Amazon Bedrock runtime APIs
@@ -71,9 +71,9 @@ We keep the documents, the state files and the docs site in S3.
 
 | Logical ID | Stack | Purpose |
 |---|---|---|
-| `CorpusBucket` | `RagIngestionStack` | The Corpus bucket. `gitlab/` and `confluence/` hold the indexed documents, and `ingestion-state/` holds the state files (`<source>/<project or space>.json`). S3-managed encryption, all public access blocked, SSL enforced. Versioned; old versions expire after 30 days. Auto-delete in dev only |
-| `SeedCorpus` | `RagIngestionStack`, conditional | A bucket deployment of `sample-corpus/` to `gitlab/meridian/handbook`, in dev only and only while no GitLab project is configured |
-| `Site/Bucket` | `RagDocsStack` | Private origin bucket for the docs site |
+| `CorpusBucket` | `AskHibaIngestionStack` | The Corpus bucket. `gitlab/` and `confluence/` hold the indexed documents, and `ingestion-state/` holds the state files (`<source>/<project or space>.json`). S3-managed encryption, all public access blocked, SSL enforced. Versioned; old versions expire after 30 days. Auto-delete in dev only |
+| `SeedCorpus` | `AskHibaIngestionStack`, conditional | A bucket deployment of `sample-corpus/` to `gitlab/meridian/handbook`, in dev only and only while no GitLab project is configured |
+| `DocsSite/Bucket` | `AskHibaRetrievalStack` | Private documentation bucket, read by API Gateway with `docsSite=true` |
 
 ## Amazon S3 Vectors
 
@@ -85,9 +85,9 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 
 | Logical ID | Stack | Purpose |
 |---|---|---|
-| `FreshnessTable`, the system state table | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
-| `FeedbackTable` | `RagRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
-| `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. |
+| `FreshnessTable`, the system state table | `AskHibaIngestionStack`, imported by `AskHibaRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
+| `FeedbackTable` | `AskHibaRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
+| `ConversationTable` | `AskHibaRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. |
 
 The system state table has 4 kinds of key:
 
@@ -128,8 +128,8 @@ CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API G
 | Item | Value |
 |---|---|
 | Construct | `QueryApi/QueryApi` |
-| REST API name and stage | `rag-query-api`, stage `prod` |
-| Session header allowed on OPTIONS | `x-rag-session-id` |
+| REST API name and stage | `ask-hiba-query-api`, stage `prod` |
+| Session header allowed on OPTIONS | `x-ask-hiba-session-id` |
 | Source mock API | `SourceMock/Api` |
 | Decision | [the API access ADR](../adr/0020-api-authentication-is-deferred.md) |
 
@@ -139,11 +139,11 @@ Logs hold the audit trail, the operational logs of every Lambda and sync machine
 
 | Item | Names |
 |---|---|
-| Audit log | `/rag/audit-retrieval` (`RagRetrievalStack`) |
+| Audit log | `/ask-hiba/audit-retrieval` (`AskHibaRetrievalStack`) |
 | Operational groups | Log groups with a retention of 1 month |
 | Knowledge Base log delivery | `KbLogs` (log group), `KbLogSource` (`AWS::Logs::DeliverySource`, `logType: APPLICATION_LOGS`, named `<stackName>-kb-logs`), `KbLogDest` (`AWS::Logs::DeliveryDestination`), `KbLogDelivery` (`AWS::Logs::Delivery`) |
-| Ingestion failure metric | `KbIngestionFailures` (`AWS::Logs::MetricFilter` on `$.event.resource_statistics.number_of_resources_failed`), namespace `RagIngestion`, metric `KbDocumentIngestionFailures` |
-| Invocation logging | Log group `/rag/bedrock-invocations` (context `invocationLogging=on`) |
+| Ingestion failure metric | `KbIngestionFailures` (`AWS::Logs::MetricFilter` on `$.event.resource_statistics.number_of_resources_failed`), namespace `AskHiba/Ingestion`, metric `KbDocumentIngestionFailures` |
+| Invocation logging | Log group `/ask-hiba/bedrock-invocations` (context `invocationLogging=on`) |
 | Retention | To see the retention of each group, read [Personal data and retention](data-flow-inventory.md) |
 
 ## Amazon CloudWatch alarms and dashboard
@@ -156,7 +156,7 @@ We use 2 topics. One carries operational alerts for both stacks, and one carries
 
 | Logical ID | Purpose |
 |---|---|
-| `OpsAlerts` (display name `rag-ops-alerts`) | The ops topic. Context `opsAlertEmail` creates an email subscription, which AWS asks the Owner to confirm. The production value in the repository cannot receive mail. The Pipe `FeedbackNotify` also publishes thumbs-down emails here, 1 per report, with `"report": "thumbs-down"` in the body. `RagIngestionStack` owns the topic and its resource policy, which allows CloudWatch alarms, Budgets and Cost Anomaly Detection to publish. The Budgets and Cost Anomaly Detection statements apply to this account only |
+| `OpsAlerts` (display name `ask-hiba-ops-alerts`) | The ops topic. Context `opsAlertEmail` creates an email subscription, which AWS asks the Owner to confirm. The production value in the repository cannot receive mail. The Pipe `FeedbackNotify` also publishes thumbs-down emails here, 1 per report, with `"report": "thumbs-down"` in the body. `AskHibaIngestionStack` owns the topic and its resource policy, which allows CloudWatch alarms, Budgets and Cost Anomaly Detection to publish. The Budgets and Cost Anomaly Detection statements apply to this account only |
 | `CostControl/BudgetAlarmTopic` | Budgets to the Budget watcher; its resource policy allows `budgets.amazonaws.com` to publish |
 
 ## Amazon SQS
@@ -201,9 +201,9 @@ To see the whole sync from schedule to finished index, read [The ingestion path,
 
 | Item | Names |
 |---|---|
-| ImportSource | `ImportSource/Machine`; name `RagIngestionStack-import-source` |
+| ImportSource | `ImportSource/Machine`; name `AskHibaIngestionStack-import-source` |
 | Per-project or per-space child execution | Starts at `CallImporter` |
-| IndexSource | `IndexSource/Machine`; name `RagIngestionStack-index-source` |
+| IndexSource | `IndexSource/Machine`; name `AskHibaIngestionStack-index-source` |
 | Redrive denial | `SyncNoRedrive` |
 | Execution logs | level `ERROR` |
 | Ownership inspection policy | `IndexSourceOwnershipInspection` |
@@ -230,16 +230,20 @@ We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scop
 | Tag filter | `project=ask-hiba` | `costFilters: { TagKeyValue: ['user:project$ask-hiba'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>` |
 | Decision | | [the cost layers ADR](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
-## Amazon CloudFront
+## Documentation hosting and endpoint parameters
 
-CloudFront serves the docs site, and only the docs stack uses it. The distribution reads the private bucket through origin access control, with no public bucket. Viewers are redirected to HTTPS, and the default root object is `index.html`. Each deploy uploads the site and invalidates `/*`, and the distribution domain is a stack output.
+With documentation enabled, API Gateway reads the private documentation bucket through a role restricted to `s3:GetObject` on that bucket. `GET /docs` redirects to `GET /docs/index.html`, and `GET /docs/{proxy+}` reads the corresponding object key. S3 supplies the Content-Type. S3 403 and 404 responses return 404, while server failures return 500.
+
+Each docs method has a throttle target of 50 requests per second and a burst of 100. Query and feedback keep 3 and 10. All methods share account-level API Gateway capacity, and throttles are best effort. Binary responses use `*/*` media matching to cover browser Accept headers. There is no edge cache or Lambda for object reads.
+
+SSM Parameter Store holds the query API URL and the optional docs URL as standard String parameters. The [configuration reference](../deploy/configuration-reference.md#endpoint-discovery) gives their names and values.
 
 ## AWS IAM
 
 The stacks use roles and inline policies throughout, and the code documents each notable scoping choice in its file. The main scopes are these:
 
 - The Knowledge Base service role trusts Bedrock only for this account (`aws:SourceAccount`) and only for Knowledge Base ARNs (`ArnLike aws:SourceArn` on `knowledge-base/*`), which guards against the confused deputy problem.
-- Each sync machine's execution role trusts Step Functions only for this account and only for that 1 machine, by its fixed name (`stateMachine:RagIngestionStack-import-source` or `stateMachine:RagIngestionStack-index-source`), for the same reason.
+- Each sync machine's execution role trusts Step Functions only for this account and only for that 1 machine, by its fixed name (`stateMachine:AskHibaIngestionStack-import-source` or `stateMachine:AskHibaIngestionStack-index-source`), for the same reason.
 - Only the opt-in invocation logging custom resource may pass a role (`iam:PassRole` on the delivery role ARN only, with no `iam:PassedToService` condition), and only its own Bedrock delivery role. The default stacks pass no role.
 - S3 grants are per prefix. Each importer gets only its own prefix (`gitlab/*` or `confluence/*`) and state files (`ingestion-state/<source>/*`), and only the actions it calls (`s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`), plus a bucket listing (`s3:ListBucket`) so that a missing key returns 404.
 - The API Gateway methods have no Lambda permission for the console's test button, so API Gateway invokes the query Lambda only from the deployed stage.
@@ -268,7 +272,7 @@ The system uses 3 model roles: an embedding model, a reranker and a generation m
 |---|---|---|
 | Embedding | Context `embeddingModelArn`; `amazon.titan-embed-text-v2:0` in dev (`cdk.json`) and in `deployment/production.json` | 1024 dimensions. Only an eu-west-1 foundation-model ARN is accepted. A change replaces the Knowledge Base. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) |
 | Reranker | Context `rerankerModelArn`; no code default | The code reranks only when set; a foundation-model ARN in eu-central-1. The [configuration reference](../deploy/configuration-reference.md) gives the model that the deploys set |
-| Generation | The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it | The dev deploy script passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=ask-hiba`. It runs `Converse`, the Non-answer check and the rewrite |
+| Generation | The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it | The dev deploy script passes it as `--context modelArn`. `AskHibaRetrievalStack` copies it into a tagged profile, so spend carries `project=ask-hiba`. It runs `Converse`, the Non-answer check and the rewrite |
 
 ## Outside services
 
@@ -278,7 +282,7 @@ The system talks to 2 source systems, and to Backstage as the host of the chat.
 |---|---|---|
 | GitLab (gitlab.com, or self-managed through `gitlabBaseUrl`) | Twice-daily import of employee-readable Markdown into `gitlab/`. The client uses the built-in `fetch` | An access token in the secret `GitlabToken`; the Lambda reads `GITLAB_TOKEN_SECRET_ARN`. Scope and role are in [Sources and tokens](../sources-and-tokens.md) |
 | Atlassian Confluence Cloud | Twice-daily import of the configured spaces: pages as rendered HTML into `confluence/` | The secret `ConfluenceToken`; the Lambda reads `CONFLUENCE_SECRET_ARN`. The format is in [Put the tokens into their secrets](../deploy/hand-over.md#put-the-tokens-into-their-secrets) |
-| Backstage | Hosts the 2 plugins: the frontend widget and the backend plugin that forwards to the API ([Chat widget](chat-widget.md)) | Host `app-config.yaml`: `rag.apiBaseUrl` (the `QueryApiEndpoint` output, required), `rag.timeoutMs` (optional, 35000); see the plugin README |
+| Backstage | Hosts the 2 plugins: the frontend widget and the backend plugin that forwards to the API ([Chat widget](chat-widget.md)) | Host `app-config.yaml`: `askHiba.apiBaseUrl` (the `QueryApiEndpoint` output, required), `askHiba.timeoutMs` (optional, 35000); see the plugin README |
 
 ## Sharing the AWS account
 

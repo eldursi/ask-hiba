@@ -206,7 +206,7 @@ In order to report sync failures, failed runs send 1 email (`"RAG sync: import f
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 220, "nodeSpacing": 25, "rankSpacing": 30, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph LR
-        subgraph ing["RagIngestionStack - owns the Corpus"]
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             direction LR
             LGL["Lambda - GitLab importer, scope run plus GitLab adapter, 15 min"]
             LCF["Lambda - Confluence importer, scope run plus Confluence adapter, 15 min"]

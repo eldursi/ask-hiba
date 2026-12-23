@@ -59,10 +59,10 @@ const aws = (args: string[]): string =>
   execFileSync('aws', [...args, '--output', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /** GUARDRAIL_ID and GUARDRAIL_VERSION of the query Lambda (the function with CONVERSATION_TABLE_NAME)
- * in the retrieval stack (default RagRetrievalStack; a dev branch copy passes its own name), found through the stack's resources. */
+ * in the retrieval stack (default AskHibaRetrievalStack; a dev branch copy passes its own name), found through the stack's resources. */
 export const queryLambdaGuardrail = (
   region: string,
-  stackName = 'RagRetrievalStack',
+  stackName = 'AskHibaRetrievalStack',
 ): { id: string; version: string } => {
   const names = JSON.parse(
     aws([
@@ -101,7 +101,7 @@ export const queryLambdaGuardrail = (
 export const liveGuardrailProblems = (
   region: string,
   expectedThreshold: number,
-  stackName = 'RagRetrievalStack',
+  stackName = 'AskHibaRetrievalStack',
 ): Promise<string[]> => {
   return readBackProblems(async () => {
     const { id, version } = queryLambdaGuardrail(region, stackName);
@@ -115,7 +115,7 @@ export const liveGuardrailProblems = (
 export const assertGroundingGuardrail = async (
   region: string,
   expectedThreshold: number,
-  stackName = 'RagRetrievalStack',
+  stackName = 'AskHibaRetrievalStack',
 ): Promise<void> => {
   const problems = await liveGuardrailProblems(region, expectedThreshold, stackName);
   if (problems.length > 0) {

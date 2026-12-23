@@ -16,10 +16,10 @@ In order to deploy a newer revision of the repository, or a changed `deployment/
    - Stop and report when the diff replaces or destroys anything the change did not intend, above all the Knowledge Base, a data source, the vector index, a table or a bucket. The [release checks](../release-checks.md) name the 2 replacements to look for first: API-1, the REST API, and FB-1, the feedback table.
 4. Record written approval of the diff, then run `deployment:production`, as in steps 6 and 7 of [Run the deploy](deploy.md#run-the-deploy).
    - The job is green and both stacks show `UPDATE_COMPLETE`. The job reads the grounding guardrail back and fails if it is wrong.
-5. Read the API URL with the command below. It must equal the value of `rag.apiBaseUrl` in the Backstage `app-config.yaml`, without the last `/`. If it differs, the Backstage owner from [item 10](prepare.md#decisions-and-values-to-settle) updates `rag.apiBaseUrl`, as the Backstage plugin guide describes. The guide is `frontend/packages/backstage-plugin-rag/README.md`.
+5. Read the API URL with the command below. It must equal the value of `askHiba.apiBaseUrl` in the Backstage `app-config.yaml`, without the last `/`. If it differs, the Backstage owner from [item 10](prepare.md#decisions-and-values-to-settle) updates `askHiba.apiBaseUrl`, as the Backstage plugin guide describes. The guide is `frontend/packages/backstage-plugin-ask-hiba/README.md`.
 
    ```bash
-   aws cloudformation describe-stacks --region eu-west-1 --stack-name RagRetrievalStack \
+   aws cloudformation describe-stacks --region eu-west-1 --stack-name AskHibaRetrievalStack \
      --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text
    ```
 
@@ -48,6 +48,6 @@ In order to move the answer model to another model, we change `modelArn` in `dep
 1. Check that the new model works in the account, with steps 2 and 3 of "Check the AWS account" in [1. Prepare](prepare.md#check-the-aws-account). Those steps check the model access and an `eu.` system inference profile in the state `ACTIVE`. We have used only Claude Haiku 4.5, so we do not know whether another model answers well. Step 6 runs the [Evaluation](../glossary.md#evaluation), our set of questions with expected answers, to measure it.
 2. On a new branch, set `modelArn` to the new profile ARN. The parser accepts only an inference-profile or application-inference-profile ARN in eu-west-1, and it refuses the ARN of a system profile that does not start with `eu.`. Run `pnpm run deploy:validate --config deployment/production.json`. If it refuses, the message names the key.
 3. Add the new profile ARN to `bedrock:GetInferenceProfile` on the CI identity, in the table of [The AWS identity](deploy.md#the-aws-identity). Without it, the model Region check of `deployment:review` fails.
-4. Deploy as [Deploy a new version to stacks that exist](#deploy-a-new-version-to-stacks-that-exist) describes. The diff replaces the generation profile of `RagRetrievalStack` with a new one. Its name holds a hash of the source ARN of the model profile. The model Region check in the review log must list only EU Regions, and it refuses any other Region.
+4. Deploy as [Deploy a new version to stacks that exist](#deploy-a-new-version-to-stacks-that-exist) describes. The diff replaces the generation profile of `AskHibaRetrievalStack` with a new one. Its name holds a hash of the source ARN of the model profile. The model Region check in the review log must list only EU Regions, and it refuses any other Region.
 5. After the deploy, run "Check that the model profile has the cost tag" and the quick check in [3. Verify and go live](hand-over.md#check-that-the-model-profile-has-the-cost-tag). The first command must print the new profile ARN.
 6. Run the Evaluation and calibrate `groundingThreshold`, as steps 5 and 7 of [Company evaluation set](company-evaluation-set.md) describe, and record the result in writing.

@@ -1,0 +1,15 @@
+# Merge this file into the destination Backstage app's production configuration. It is not a
+# runnable configuration: every replace-me value is deliberately non-routable. Never copy the
+# `dangerously-allow-unauthenticated` credential mode into a production host.
+#
+# Default route: the browser calls the ask-hiba backend plugin (@internal/plugin-ask-hiba-backend)
+# at /api/ask-hiba with the user's Backstage sign-in, and the backend plugin forwards to the RAG API.
+# Backstage is the intended route, not an enforced boundary.
+backend:
+  auth:
+    dangerouslyDisableDefaultAuthPolicy: false
+
+askHiba:
+  # Read by the backend plugin only; it never reaches the browser. QueryApiEndpoint from the
+  # reviewed AskHibaRetrievalStack deployment, with the /prod stage.
+  apiBaseUrl: https://replace-me.execute-api.eu-west-1.amazonaws.com/prod

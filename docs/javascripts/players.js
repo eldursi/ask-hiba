@@ -521,7 +521,7 @@
     ],
   };
   const REQ = `POST /query
-x-rag-session-id: <the sessionId of the last answer, on a follow-up>
+x-ask-hiba-session-id: <the sessionId of the last answer, on a follow-up>
 content-type: application/json
 
 {"text":"How do I rotate the payments API key?"}`;
@@ -531,7 +531,7 @@ content-type: application/json
       title: 'The employee sends a question',
       what: 'The chat widget in Backstage sends the text of the question to the Backstage backend. On a follow-up it also sends the session id of the last answer. While it waits it shows 3 moving dots, and the Ask button becomes Stop.',
       data: '{"text":"How do I rotate the payments API key?"}',
-      code: '`frontend/packages/backstage-plugin-rag/src/chat/client.ts` `RagClient.query`; `conversation.ts` `addTurn`',
+      code: '`frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts` `RagClient.query`; `conversation.ts` `addTurn`',
       stops:
         '`RagClient` returns an error value and never throws. The question goes back into the box so the employee can send it again.',
     },
@@ -541,7 +541,7 @@ content-type: application/json
       title: 'The Backstage backend adds identity and limits',
       what: 'The backend plugin checks the Backstage sign-in and forwards the question and session ID on a follow-up. It handles at most 18 unanswered questions in total per backend process.',
       data: REQ,
-      code: '`frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`; `frontend/packages/backstage-plugin-rag-backend/src/limiter.ts` `createQueryLimiter`',
+      code: '`frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts` `createRouter`; `frontend/packages/backstage-plugin-ask-hiba-backend/src/limiter.ts` `createQueryLimiter`',
       stops: 'Over a limit: 429. API unreachable: 502. No answer in 35 seconds: 504.',
     },
     apigw: {
@@ -678,7 +678,7 @@ content-type: application/json
       title: 'The answer reaches the chat',
       what: 'The response travels back through API Gateway and the backend plugin, which pass the status and body through unchanged. The widget draws the Markdown text with clickable citation numbers, a chip per source with its edit date, a copy button, thumbs up and down, and "Docs last refreshed …" with a green dot.',
       data: '200 OK\n{"answer":"Rotate the key with the `rotate-key` job [1]…",\n "citations":[{"title":"Key rotation runbook","sourceUri":"https://gitlab…","modifiedAt":1765690000}],\n "index":{"updatedAt":"2026-12-14T03:41:00Z","stale":false,"partial":false},\n "refused":false,"traceId":"7f3a…","sessionId":"…"}',
-      code: '`frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` `toAnswerView`',
+      code: '`frontend/packages/backstage-plugin-ask-hiba/src/chat/answer-view-model.ts` `toAnswerView`',
       stops: '',
     },
   };
@@ -729,7 +729,7 @@ content-type: application/json
         'A follow-up sends the session id of the last answer. The system loads the last 6 questions and answers, rewrites the question so it stands on its own, and searches with the rewrite. The answer prompt also holds passages that earlier answers cited.',
       steps: [
         clone(S.ui, {
-          what: 'The widget sends the question with the header `x-rag-session-id`, the session id that came back with the last answer.',
+          what: 'The widget sends the question with the header `x-ask-hiba-session-id`, the session id that came back with the last answer.',
         }),
         S.be,
         S.apigw,
@@ -1195,7 +1195,7 @@ content-type: application/json
         h: 78,
         t: 'Import workflow (ImportSource)',
         s: 'AWS Step Functions · 1 run per source',
-        s2: 'RagIngestionStack-import-source',
+        s2: 'AskHibaIngestionStack-import-source',
         c: 'green',
       },
       {
@@ -1256,7 +1256,7 @@ content-type: application/json
         h: 78,
         t: 'Index workflow (IndexSource)',
         s: 'AWS Step Functions · start, wait, finalise',
-        s2: 'RagIngestionStack-index-source',
+        s2: 'AskHibaIngestionStack-index-source',
         c: 'green',
       },
       {
@@ -1384,7 +1384,7 @@ content-type: application/json
     sched: {
       n: ['sched'],
       title: 'The schedule starts the sync',
-      what: 'Amazon EventBridge Scheduler starts 1 run of the import workflow, the state machine `RagIngestionStack-import-source` (AWS Step Functions), per source at 03:00 and 12:00 UTC. In dev both schedules are turned off, and a person starts each sync by hand.',
+      what: 'Amazon EventBridge Scheduler starts 1 run of the import workflow, the state machine `AskHibaIngestionStack-import-source` (AWS Step Functions), per source at 03:00 and 12:00 UTC. In dev both schedules are turned off, and a person starts each sync by hand.',
       data: '{"source":"gitlab"}',
       code: '`infra/constructs/import-machine.ts` (`Schedule`); `infra/constructs/sync-timing.ts` `SYNC_SCHEDULE_EXPRESSION`, `SYNC_TIMING`',
     },
@@ -1454,7 +1454,7 @@ content-type: application/json
       n: ['cons', 'idx'],
       e: ['sqs>cons', 'cons>idx'],
       title: 'The consumer starts the index workflow',
-      what: 'A Lambda reads the message and starts 1 run of the index workflow, the state machine `RagIngestionStack-index-source` (AWS Step Functions), named `<source>-<import id>`. A duplicate message with the same input starts nothing new. After 5 failed tries the message goes to a dead-letter queue (a side queue that keeps failed messages for a person to inspect).',
+      what: 'A Lambda reads the message and starts 1 run of the index workflow, the state machine `AskHibaIngestionStack-index-source` (AWS Step Functions), named `<source>-<import id>`. A duplicate message with the same input starts nothing new. After 5 failed tries the message goes to a dead-letter queue (a side queue that keeps failed messages for a person to inspect).',
       code: '`ingestion/handlers/index-consumer.ts`',
     },
     takeover: {

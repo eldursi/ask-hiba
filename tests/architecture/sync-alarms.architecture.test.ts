@@ -92,7 +92,7 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
       JSON.stringify(p.Properties.PolicyDocument).includes('cloudwatch:PutMetricData'),
     );
     expect(grants.map(([id]) => id)).toEqual([expect.stringMatching(/^IndexSourceFinaliseFn/)]);
-    expect(JSON.stringify(grants[0]![1])).toContain('"cloudwatch:namespace":"RagIngestion/Sync"');
+    expect(JSON.stringify(grants[0]![1])).toContain('"cloudwatch:namespace":"AskHiba/Ingestion/Sync"');
   });
 
   // 3b. The alarm that catches every silent cause, including a succeeded-but-incomplete run.

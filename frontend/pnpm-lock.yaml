@@ -204,7 +204,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@25.9.13)(jsdom@25.0.1(supports-color@7.2.0))(vite@8.4.1(@types/node@25.9.13)(yaml@2.9.1))
 
-  packages/backstage-plugin-rag:
+  packages/backstage-plugin-ask-hiba:
     dependencies:
       '@backstage/core-plugin-api':
         specifier: 1.12.6
@@ -253,7 +253,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@25.9.13)(jsdom@25.0.1(supports-color@7.2.0))(vite@8.4.1(@types/node@25.9.13)(yaml@2.9.1))
 
-  packages/backstage-plugin-rag-backend:
+  packages/backstage-plugin-ask-hiba-backend:
     dependencies:
       '@backstage/backend-plugin-api':
         specifier: 1.9.1
@@ -4744,7 +4744,7 @@ snapshots:
       p-limit: 3.1.0
       path-to-regexp: 8.4.2
       pg: 8.23.1
-      pg-connection-string: 2.6.2
+      pg-connection-string: 2.14.1
       pg-format: 1.0.4
       rate-limit-redis: 4.3.1(express-rate-limit@8.7.6(express@4.22.3(supports-color@7.2.0))(supports-color@7.2.0))
       raw-body: 2.5.3
@@ -4833,7 +4833,7 @@ snapshots:
       lodash: 4.18.1
       mysql2: 3.27.0(@types/node@24.19.4)
       pg: 8.23.1
-      pg-connection-string: 2.6.2
+      pg-connection-string: 2.14.1
       testcontainers: 11.14.0(bare-buffer@3.7.4)(supports-color@7.2.0)
       text-extensions: 2.4.0
       yn: 4.0.0

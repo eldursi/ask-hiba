@@ -12,7 +12,7 @@ import { outdirs, synth } from '../../tests/support/bundled-synth.js';
 // The bundled files go through a temp folder (`ingestionFunction`), and `afterBundling` copies them. CDK bundles
 // inside the Lambda constructor, so the folder is dead after that call and must be removed, also when the bundling fails.
 describe('the temp folder of the bundled files does not outlive the synth', () => {
-  const staged = (root: string) => readdirSync(root).filter((n) => n.startsWith('rag-ingestion-bundle-')).length;
+  const staged = (root: string) => readdirSync(root).filter((n) => n.startsWith('ask-hiba-ingestion-bundle-')).length;
 
   it('leaves no rag-ingestion-bundle folder after a synth', () => {
     const root = mkdtempSync(join(tmpdir(), 'rag-m2-'));

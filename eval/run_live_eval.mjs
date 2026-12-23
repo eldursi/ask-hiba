@@ -13,7 +13,7 @@
 // run can consume most of the day; once the cap is gone the remaining cases come back 429, which
 // is reported as INCONCLUSIVE, never as a retrieval regression.
 //
-// Usage:  RAG_BASE_URL=".../prod/" [RAG_AUDIT_LOG_GROUP=/rag/audit-retrieval] \
+// Usage:  RAG_BASE_URL=".../prod/" [RAG_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval] \
 //         [EVAL_OBSERVATIONS_OUT=run.json] node eval/run_live_eval.mjs
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

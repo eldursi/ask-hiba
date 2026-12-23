@@ -26,3 +26,22 @@ describe('QueryApiConstruct', () => {
     expect(JSON.stringify(policies)).not.toContain('bedrock:GetInferenceProfile');
   });
 });
+
+it('publishes the query URL as a standard String parameter and keeps the endpoint output', () => {
+  const apiId = Object.keys(template.findResources('AWS::ApiGateway::RestApi'))[0]!;
+  const stageId = Object.keys(template.findResources('AWS::ApiGateway::Stage'))[0]!;
+  const parameters = Object.values(template.findResources('AWS::SSM::Parameter'));
+  expect(parameters).toHaveLength(1);
+  expect(parameters[0].Properties).toMatchObject({
+    Name: '/ask-hiba/query-api-url',
+    Type: 'String',
+    Tier: 'Standard',
+  });
+  const value = JSON.stringify(parameters[0].Properties.Value);
+  expect(value).toContain(apiId);
+  expect(value).toContain(stageId);
+  expect(
+    template.toJSON().Outputs[Object.keys(template.toJSON().Outputs).find((id) => id.startsWith('QueryApiEndpoint'))!]
+      .Value,
+  ).toEqual(parameters[0].Properties.Value);
+});

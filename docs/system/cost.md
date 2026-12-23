@@ -52,7 +52,7 @@ In order to show where the cost limits fall short, we list each gap and what we 
 |---|---|---|
 | Rejected requests still cost a little | A request rejected at the entry (origin, content type or JSON) reads nothing and writes a best-effort audit event. A request stopped inside the answer path first reads the source records. | Caller fairness is open work |
 | Failed requests use the Daily question cap | Generation, grounding, the timeout and the audit write all run after the counter increment, so 3 failed retries use 3 units of the Daily question cap (inferred). Nothing reports it. | Design, Medium: a refund, or counting only answered requests |
-| The cost tag is not active | Both budgets filter on the `project` cost-allocation tag. Without the active tag they match nothing, so they never notify and never set the Spend stop. The daily question cap still bounds the spend. The pre-deploy checks of the dev deploy script include a check for the active tag. They WARN on a first deploy, when no stack exists yet, and FAIL once `RagIngestionStack` or `RagRetrievalStack` exists. `pnpm run deploy:review` applies the same rule and refuses to write the review. Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. | Design, Medium: a person checks the tagged model spend |
+| The cost tag is not active | Both budgets filter on the `project` cost-allocation tag. Without the active tag they match nothing, so they never notify and never set the Spend stop. The daily question cap still bounds the spend. The pre-deploy checks of the dev deploy script include a check for the active tag. They WARN on a first deploy, when no stack exists yet, and FAIL once `AskHibaIngestionStack` or `AskHibaRetrievalStack` exists. `pnpm run deploy:review` applies the same rule and refuses to write the review. Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. | Design, Medium: a person checks the tagged model spend |
 | Budget data lags | AWS updates Budgets data "up to three times a day ... typically 8-12 hours after the previous update". So spend can pass the limit before the Spend stop is set, and a budget alert arrives after the money is spent. The daily question cap is the real-time limit and bounds the overrun. Nothing reports it. | Low |
 | AWS changes the wording of the Budgets message | The Budget watcher accepts a message that holds "AWS Budget Notification", the account id and a budget name, taken from a "Budget Name:" line or a "for budget:" sentence. The format of the message is not a documented AWS contract, and no message from the Owner's own account has been checked. When AWS changes the wording, the Budget watcher cannot identify the message, so it declines and logs `budget-notification-not-engaged` with `RAG_BUDGET_WATCHER_UNRECOGNISED`. The monthly budget then does not set the Spend stop until a person sets it by hand (which role does this is open, row 5.6 in [Status and risks](status-and-risks.md#operations)). `CostControlBudgetWatcherUnrecognisedAlarm` reports the first such line. Probe: R3 with a message that lacks "AWS Budget Notification", or with a message that has no budget name. | Test missing, Low: a captured real Budgets message as the test fixture |
 | The Budget watcher fails | An error, or a missing permission on the `spend-stop` item of SystemStateTable, stops it. The Spend stop is then not set on a budget breach until a person sets it by hand (which role does this is open, row 5.6 in [Status and risks](status-and-risks.md#operations)), and the daily question cap still bounds the spend. `CostControlBudgetWatcherErrorsAlarm` reports the first error in 5 minutes. | Test missing, Low: no probe makes the Budget watcher fail on purpose |
@@ -119,7 +119,7 @@ We multiply the sizes above by the prices at the end of the page, in USD.
 | Non-answer check | 9,750 × 1.10 / 1 M + 8 × 5.50 / 1 M | 0.010769 | 0.010769 |
 | `QueryVectors` | 1 × 0.0025 / 1,000 | 0.000003 | 0.000003 |
 | Lambda | 0.5 GB × 25 s (timeout) × 0.0000166667 + 1 request | 0.000209 | 0.000209 |
-| API Gateway | 1 × 3.50 / 1 M | 0.000004 | 0.000004 |
+| API Gateway (question only) | 1 × 3.50 / 1 M | 0.000004 | 0.000004 |
 | DynamoDB, cost guard | 1 read unit + 1 write unit | 0.000001 | 0.000001 |
 | Audit record | 1,764 bytes (the audit record of a refusal) × 0.57 / GB | 0.000001 | 0.000001 |
 | Total the budget sees | | 0.0441 | 0.1803 |
@@ -182,3 +182,9 @@ The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`
     | CloudWatch Logs ingestion (Standard) | 0.57 | GB |
     | CloudWatch Logs storage | 0.03 | GB-month |
     | Step Functions Standard | 0.000025 | state transition |
+
+## Documentation requests
+
+The documentation site uses the regional REST API and S3. Each asset request incurs an API Gateway request charge and an S3 GET charge, plus applicable data transfer and storage. At the REST request rate in the pricing table, 10,000 documentation requests add 0.035 USD for API Gateway before S3 and transfer charges. Documentation requests do not call Bedrock or consume the Daily question cap. There is no edge cache; method throttles target request load and do not set a hard spending cap.
+
+Standard endpoint parameters have no additional storage or default-throughput access charge. Higher-throughput Parameter Store access has separate charges.

@@ -15,7 +15,7 @@ import type { QueryAuditEvent, QueryAuditOutcome } from '../../src/modules/inter
 import { scopedName } from '../deployment-name.js';
 import type { AppError } from '../../src/core/errors/errors.js';
 
-export const QUERY_METRICS_NAMESPACE = 'RagSystem/Query';
+export const QUERY_METRICS_NAMESPACE = 'AskHiba/Query';
 
 export { REFUSAL_ALARM_SETTINGS, parseRefusalAlarmSetting } from '../config.js';
 // Bedrock throttles per 5-minute period before ops is paged. Not calibrated: [VERIFY] after the

@@ -13,7 +13,7 @@ import syncProtocol from '../../contracts/sync-protocol.contract.json' with { ty
 import { SEND_RETRY } from './sync-timing.js';
 
 // The freshness heartbeat: FinaliseResult publishes it after a commit; the freshness alarm watches its silence.
-export const SYNC_METRIC_NAMESPACE = 'RagIngestion/Sync';
+export const SYNC_METRIC_NAMESPACE = 'AskHiba/Ingestion/Sync';
 export const LAST_COMPLETE_SYNC_METRIC_NAME = 'LastCompleteSyncUpdated';
 export interface SyncBranch {
   readonly name: string;

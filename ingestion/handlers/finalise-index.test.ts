@@ -35,7 +35,7 @@ const CLEAN: IngestionJobResult = {
   Status: 'COMPLETE',
   Statistics: { NumberOfDocumentsFailed: 0 },
 };
-const METRIC = { namespace: 'RagIngestion/Sync', name: 'LastCompleteSyncUpdated' };
+const METRIC = { namespace: 'AskHiba/Ingestion/Sync', name: 'LastCompleteSyncUpdated' };
 
 const noInspection = (): never => {
   throw new Error('this outcome needs no Bedrock inspection');
@@ -174,7 +174,7 @@ describe('outcome table', () => {
     expect(table.get('source#gitlab')?.jobId).toBe('job-1');
     expect(metrics.calls).toEqual([
       {
-        Namespace: 'RagIngestion/Sync',
+        Namespace: 'AskHiba/Ingestion/Sync',
         MetricData: [
           {
             MetricName: 'LastCompleteSyncUpdated',

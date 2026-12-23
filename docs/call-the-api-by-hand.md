@@ -6,7 +6,7 @@ In order to check a deploy, or to read the raw response to a question or to feed
 
 Before running the collection, make sure you have:
 
-- A deployed `RagRetrievalStack` (dev or production). For a dev branch copy, read `$RETRIEVAL_STACK` of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) wherever this page says `RagRetrievalStack`; set it to `RagRetrievalStack` for production.
+- A deployed `AskHibaRetrievalStack` (dev or production). For a dev branch copy, read `$RETRIEVAL_STACK` of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) wherever this page says `AskHibaRetrievalStack`; set it to `AskHibaRetrievalStack` for production.
 - The [Bruno](https://www.usebruno.com/) desktop app or `@usebruno/cli`.
 - The `QueryApiEndpoint` URL (with its trailing slash), which the command in [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) reads with `cloudformation:DescribeStacks`.
 
@@ -32,7 +32,7 @@ In order to run the same requests from a terminal, follow these steps.
 
 In order to check production, we can run the same collection against it.
 
-1. Copy `environments/template.bru` to `environments/prod.bru`. Set `baseUrl` to the `QueryApiEndpoint` output of `RagRetrievalStack`, with the trailing slash. Do not commit the copy.
+1. Copy `environments/template.bru` to `environments/prod.bru`. Set `baseUrl` to the `QueryApiEndpoint` output of `AskHibaRetrievalStack`, with the trailing slash. Do not commit the copy.
 2. From the `bruno/ask-hiba` folder, run `bru run --env prod`.
 3. Confirm `Query - out of corpus`, `Query - empty text`, `Feedback - thumbs up` and `Query - prompt attack blocked` pass. The run counts 4 questions against the [Daily question cap](deploy/configuration-reference.md), and `Feedback - thumbs down` sends an email to `opsAlertEmail`.
 4. `Query - grounded question` and `Query - identifier` ask about the dev sample documents, so they can fail on company documents.
@@ -45,7 +45,7 @@ In order to see what each request checks and what it costs, read the table below
 | --- | --- | --- | --- |
 | 1 | `Query - grounded question` | A normal question gets status 200, `refused: false`, at least 1 citation, a `traceId` (the id linking the reply to its audit record) and the `index` fields showing index age. The body has no `trace` field, because diagnostic steps go only to the audit record. Captures `sessionId` for request 3. | yes |
 | 2 | `Query - out of corpus` | A question the docs cannot answer gets status 200, `refused: true` and no citations. | yes |
-| 3 | `Query - identifier` | A question with an error code gets status 200. Hybrid search uses both the meaning of the question and its exact words to find the identifier. It is a follow-up that sends request 1's `sessionId` in `x-rag-session-id`. | yes |
+| 3 | `Query - identifier` | A question with an error code gets status 200. Hybrid search uses both the meaning of the question and its exact words to find the identifier. It is a follow-up that sends request 1's `sessionId` in `x-ask-hiba-session-id`. | yes |
 | 4 | `Query - empty text` | A body with empty text gets 400 with the error code `request/malformed` from the query Lambda, before any question is answered. | no |
 | 5 | `Feedback - thumbs up` | `POST /feedback` accepts the `traceId` from request 1 and answers `ok: true`. | no |
 | 8 | `Query - prompt attack blocked` | The input guardrail blocks a prompt-attack question: status 200, `refused: true`, no citations, and the sentence "I can't help with this request." | yes |
@@ -55,4 +55,4 @@ Requests 1, 2, 3 and 8 spend 4 questions per run. Request 4 sends empty text on 
 
 ## The session id header
 
-In order to continue a conversation on a follow-up question, send the `sessionId` returned by an earlier reply in `x-rag-session-id` (request 3 sends request 1's `sessionId`). If the API cannot continue that `sessionId`, it starts a new conversation and still returns 200.
+In order to continue a conversation on a follow-up question, send the `sessionId` returned by an earlier reply in `x-ask-hiba-session-id` (request 3 sends request 1's `sessionId`). If the API cannot continue that `sessionId`, it starts a new conversation and still returns 200.

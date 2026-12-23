@@ -1,5 +1,5 @@
 // Architecture test: the ImportSource machine and its wiring into
-// RagIngestionStack, run in the ASL simulator. 1 execution per source; this is the 1 home for its paths.
+// AskHibaIngestionStack, run in the ASL simulator. 1 execution per source; this is the 1 home for its paths.
 // The project-or-space child: import-batch-steps.test.ts. IndexSource: index-machine.test.ts.
 // The schedules: architecture/sync-cadence.
 import { describe, it, expect } from 'vitest';
@@ -615,7 +615,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
 
 // Step Functions has no resource-based policy, so only identity policies can start a machine: the
 // test reads every StartExecution grant in the stack.
-describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
+describe('ImportSource and IndexSource wired into AskHibaIngestionStack', () => {
   const wired = synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' });
   const machineId = (prefix: string) =>
     Object.keys(wired.findResources('AWS::StepFunctions::StateMachine')).find((id) => id.startsWith(prefix))!;

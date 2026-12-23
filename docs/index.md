@@ -42,11 +42,11 @@ Pick what you are here to do and follow its pages in order.
 The [AWS architecture](system/architecture.md) explains where each part runs and shows every AWS service on the question and sync paths, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Refer to the glossary whenever a domain term comes up.
 
 <div class="hiba-mini-arch">
-  <div class="hiba-arch-box"><strong>RagIngestionStack</strong><span>GitLab and Confluence to S3 and Knowledge Base</span></div>
+  <div class="hiba-arch-box"><strong>AskHibaIngestionStack</strong><span>GitLab and Confluence to S3 and Knowledge Base</span></div>
   <span class="hiba-arch-arrow" aria-hidden="true">→</span>
   <div class="hiba-arch-box"><strong>S3 Vectors</strong><span>Semantic chunks and hybrid search</span></div>
   <span class="hiba-arch-arrow" aria-hidden="true">→</span>
-  <div class="hiba-arch-box"><strong>RagRetrievalStack</strong><span>Query Lambda, Answer policy and audit</span></div>
+  <div class="hiba-arch-box"><strong>AskHibaRetrievalStack</strong><span>Query Lambda, Answer policy and audit</span></div>
 </div>
 
 <div class="hiba-actions" markdown>
@@ -103,7 +103,7 @@ In order to find a page that is not in your journey, use the menu, search, or th
     - Start here: [Developer getting started](developer-getting-started.md), [AWS architecture](system/architecture.md), [Glossary](glossary.md)
     - Use HIBA: [Ask a question](system/journey-employee.md), [Chat messages and when they show](system/chat-messages.md), [Publish, change or remove a page](system/journey-content-owner.md), [Query the API directly](call-the-api-by-hand.md)
     - How it works: [Importing and indexing](system/importing-and-indexing.md), [Answering](system/answering.md), [Cost](system/cost.md), [Chat widget](system/chat-widget.md), [AWS resources](system/aws-resources.md), [Sync reference](system/sync-reference.md), [Question path reference](system/question-path-reference.md)
-    - Deploy: [Deployment guide](deployer-guide.md), [1. Prepare the deploy](deploy/prepare.md), [2. Deploy through GitLab CI](deploy/deploy.md), [3. Verify and go live](deploy/hand-over.md), [Change a running system](deploy/change-a-running-system.md), [When a deploy step fails](deploy/when-a-step-fails.md), [To do in the production account](deploy/todo.md), [Configuration reference](deploy/configuration-reference.md), [Configure sources and tokens](sources-and-tokens.md), [Release checks](release-checks.md), [Build the company evaluation set](deploy/company-evaluation-set.md), [GitLab CI pipeline](ci-pipeline.md)
+    - Deploy: [Deployment guide](deployer-guide.md), [1. Prepare the deploy](deploy/prepare.md), [2. Deploy through GitLab CI](deploy/deploy.md), [3. Verify and go live](deploy/hand-over.md), [Change a running system](deploy/change-a-running-system.md), [Rebuild under the service name](deploy/rename-cutover.md), [When a deploy step fails](deploy/when-a-step-fails.md), [To do in the production account](deploy/todo.md), [Configuration reference](deploy/configuration-reference.md), [Configure sources and tokens](sources-and-tokens.md), [Release checks](release-checks.md), [Build the company evaluation set](deploy/company-evaluation-set.md), [GitLab CI pipeline](ci-pipeline.md)
     - Develop: [Code tour](system/code-tour.md), [Repo explorer](system/repo-explorer.html), [Code](system/code.md), [Set up a new dev account](new-dev-account.md), [Update the dev account](deploy-dev-from-a-laptop.md), [When you change something](when-you-change-something.md), [Probe recipes](probe-recipes.md), [Writing style](writing-style.md), [ADR template](adr/template.md)
     - Operate: [Alarms](RUNBOOK.md), [Operations](operations.md), [Failure modes](system/failure-modes.md), [Failure modes: document path](system/failure-modes-document-path.md), [Failure modes: question path](system/failure-modes-question-path.md), [Personal data and retention](system/data-flow-inventory.md)
     - Decide: [Status, risks and owner actions](system/status-and-risks.md), [Requirements](system/requirements.md), [ADRs](adr/index.md)
@@ -114,7 +114,7 @@ In order to read the pages that are not on the site, open them in your clone or 
 
 | Page | What it answers |
 |---|---|
-| `frontend/packages/backstage-plugin-rag/README.md` | How to install the chat widget and its backend plugin in Backstage |
+| `frontend/packages/backstage-plugin-ask-hiba/README.md` | How to install the chat widget and its backend plugin in Backstage |
 | `frontend/README.md` | Which packages the frontend has and how to build them |
 | `ingestion/README.md` | What the importers do, the front-matter contract, allowlists, how to add a source and tests |
 | `eval/README.md` | What the Evaluation scores, how to run `eval:live`, `eval:score` and `eval:draft`, and required IAM rights |

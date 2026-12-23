@@ -51,7 +51,7 @@ Without a reranker model, retrieval returns a fixed number of passages and no Re
 
 ### The ingestion and retrieval stacks
 
-In order to deploy ingestion and answering separately, we build 2 stacks, ingestion and retrieval, with a one-way dependency from retrieval to ingestion. The optional docs stack, which holds the documentation site, is built only when the CDK context asks for it.
+In order to deploy ingestion and answering separately, we build 2 stacks, ingestion and retrieval, with a one-way dependency from retrieval to ingestion. The retrieval stack also serves optional documentation from a private S3 bucket through the REST API.
 
 The ingestion stack builds the index: the corpus bucket, the system state table, the S3 vector bucket and index, the Knowledge Base with 1 data source per indexed prefix, the importers and the 2 Step Functions state machines, `ImportSource` and `IndexSource`. The retrieval stack serves questions: the REST API, the query Lambda with its Bedrock guardrails, the conversation, feedback and audit stores, the budgets, the Budget watcher and the alarms. [AWS resources](../system/aws-resources.md) lists every resource with its stack, and [AWS architecture](../system/architecture.md) shows how a sync runs.
 
@@ -93,10 +93,10 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
 
 | What | Where |
 | --- | --- |
-| Stack wiring | `infra/app.ts`: `RagIngestionStack`, `RagRetrievalStack`; dependency `RagRetrievalStack` → `RagIngestionStack` |
+| Stack wiring | `infra/app.ts`: `AskHibaIngestionStack`, `AskHibaRetrievalStack`; dependency `AskHibaRetrievalStack` → `AskHibaIngestionStack` |
 | Ingestion stack | `infra/ingestion-stack.ts` |
 | Retrieval stack | `infra/retrieval-stack.ts` |
-| Docs stack switch | `RagDocsStack` needs `--context docsStack=true` |
+| Documentation switch | `AskHibaRetrievalStack` includes `DocsSiteConstruct` with `--context docsSite=true` |
 | Knowledge Base type and storage | `VECTOR`, `S3_VECTORS` |
 | Native Knowledge Base and data sources | `CfnKnowledgeBase`, `CfnDataSource` in `infra/constructs/s3-vectors-kb-construct.ts`; AGENTS.md rule 12 |
 | The one custom resource next to them | `TextSearchConfig` in `infra/constructs/s3-vectors-kb-construct.ts` |

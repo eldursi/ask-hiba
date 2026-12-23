@@ -132,7 +132,7 @@ export class CostControlConstruct extends Construct {
     const watcherEvent = {
       topic: props.opsTopic,
       logGroup: watcherLogs,
-      metricNamespace: scopedName(this, 'RagCostControl'),
+      metricNamespace: scopedName(this, 'AskHiba/CostControl'),
       period: Duration.minutes(1),
       defaultValue: 0,
     };

@@ -25,7 +25,7 @@ script:pre-request {
   // request captured a sessionId.
   const sessionId = bru.getVar("sessionId");
   if (sessionId) {
-    req.setHeader("x-rag-session-id", sessionId);
+    req.setHeader("x-ask-hiba-session-id", sessionId);
   }
 }
 
@@ -37,6 +37,6 @@ docs {
   Proves a question with an identifier (an error code) gets a 200, an answer or a refusal. Hybrid search finds
   the identifier; there is no exact lookup.
   When "Query - grounded question" ran first, this request is a follow-up: it sends that answer's sessionId
-  in the x-rag-session-id header. A session the API cannot continue starts a new one and still
+  in the x-ask-hiba-session-id header. A session the API cannot continue starts a new one and still
   answers 200, so the assertions do not change.
 }

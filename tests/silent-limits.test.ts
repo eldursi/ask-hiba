@@ -67,7 +67,7 @@ describe('deployed-shape limits', () => {
 });
 
 describe('a grounding threshold of zero is refused, not merely discouraged', () => {
-  it('refuses a disabling threshold through RagRetrievalStack, not just through the parser', () => {
+  it('refuses a disabling threshold through AskHibaRetrievalStack, not just through the parser', () => {
     expect(() => synthRetrieval({ ...SOURCES, groundingThreshold: '0' })).toThrow(/0, 1/);
   });
 });

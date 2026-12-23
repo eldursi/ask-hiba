@@ -65,7 +65,7 @@ describe('evaluation files shipped in the runner bundle', () => {
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
   const evalDir = (companyFiles: boolean): string => {
-    const dir = mkdtempSync(join(tmpdir(), 'rag-eval-'));
+    const dir = mkdtempSync(join(tmpdir(), 'ask-hiba-eval-'));
     dirs.push(dir);
     for (const name of ['evaluation_set.json', 'pass_marks.json']) writeFileSync(join(dir, name), '{}');
     if (companyFiles) {

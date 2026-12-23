@@ -3,8 +3,9 @@
   "environment": "prod",
   "expectedAccountId": "000000000000",
   "region": "eu-west-1",
-  "targetStacks": ["RagIngestionStack", "RagRetrievalStack"],
+  "targetStacks": ["AskHibaIngestionStack", "AskHibaRetrievalStack"],
   "context": {
+    "docsSite": true,
     "embeddingModelArn": "arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0",
     "modelArn": "arn:aws:bedrock:eu-west-1:000000000000:inference-profile/replace-me",
     "rerankerModelArn": "arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0",

@@ -77,7 +77,7 @@ describe('bruno collection', () => {
     };
     expect(isIgnored('bruno/ask-hiba/environments/prod.bru')).toBe(true);
     expect(isIgnored('company-corpus/sample.md')).toBe(true);
-    expect(isIgnored('frontend/packages/backstage-plugin-rag/internal-plugin-rag-0.1.0.tgz')).toBe(true);
+    expect(isIgnored('frontend/packages/backstage-plugin-ask-hiba/internal-plugin-ask-hiba-0.1.0.tgz')).toBe(true);
     expect(isIgnored('bruno/ask-hiba/environments/dev.bru')).toBe(false);
     expect(isIgnored('bruno/ask-hiba/environments/template.bru')).toBe(false);
   });

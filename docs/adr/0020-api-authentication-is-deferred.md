@@ -42,5 +42,5 @@ We considered a shared credential and user-bound session signing. We do not choo
 | Public API and capacity controls | `infra/constructs/query-api-construct.ts`; `tests/architecture/query-api.architecture.test.ts` |
 | Query settings | `contracts/query-settings.ts`; `tests/architecture/env-contract.architecture.test.ts` |
 | Response contract | `contracts/query-response.contract.json`; `tests/architecture/query-response-contract.architecture.test.ts` |
-| Backstage sign-in and shared capacity | `frontend/packages/backstage-plugin-rag-backend/src/plugin.ts`; `frontend/packages/backstage-plugin-rag-backend/src/router.ts`; `frontend/packages/backstage-plugin-rag-backend/src/limiter.ts` |
+| Backstage sign-in and shared capacity | `frontend/packages/backstage-plugin-ask-hiba-backend/src/plugin.ts`; `frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts`; `frontend/packages/backstage-plugin-ask-hiba-backend/src/limiter.ts` |
 | Audit policy and session hash | `src/modules/serving/query-handler.ts`; `src/modules/serving/session-hash.ts` |

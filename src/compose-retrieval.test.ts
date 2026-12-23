@@ -47,7 +47,7 @@ const ENV = {
   GUARDRAIL_VERSION: 'DRAFT',
   IO_GUARDRAIL_ID: 'gr-io',
   IO_GUARDRAIL_VERSION: '1',
-  AUDIT_LOG_GROUP: '/rag/audit',
+  AUDIT_LOG_GROUP: '/ask-hiba/audit',
   AUDIT_LOG_STREAM: 'stream-1',
   MODEL_ARN: 'arn:aws:bedrock:eu-west-1:000000000000:inference-profile/eu.x',
   VECTOR_INDEX_ARN: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/b/index/i',

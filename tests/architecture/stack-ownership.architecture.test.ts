@@ -1,5 +1,5 @@
-// Architecture test: the corpus, its index and the sync live in RagIngestionStack, serving resources in
-// RagRetrievalStack, and neither drifts into the other. The sync machines' paths are pinned in
+// Architecture test: the corpus, its index and the sync live in AskHibaIngestionStack, serving resources in
+// AskHibaRetrievalStack, and neither drifts into the other. The sync machines' paths are pinned in
 // architecture/sync-machines (ImportSource), index-machine.test.ts (IndexSource) and architecture/source-record.
 import { describe, it, expect } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
@@ -72,7 +72,7 @@ describe('architecture: stack ownership', () => {
 
   // IngestionStack owns the system state table (source records, locks, the Spend stop and counters) and
   // the importers. The table lives here so the sync machines can write the last complete sync without
-  // RagIngestionStack depending on RagRetrievalStack.
+  // AskHibaIngestionStack depending on AskHibaRetrievalStack.
   it('IngestionStack owns the system state table, the importers and the sync queues', () => {
     template.resourceCountIs('AWS::DynamoDB::Table', 1);
     template.hasResourceProperties('AWS::DynamoDB::Table', {
@@ -114,7 +114,7 @@ describe('architecture: stack ownership', () => {
       Enabled: true,
     });
     retrievalTemplate.hasResourceProperties('AWS::Logs::LogGroup', {
-      LogGroupName: '/rag/audit-retrieval',
+      LogGroupName: '/ask-hiba/audit-retrieval',
       RetentionInDays: 30,
     });
   });

@@ -48,9 +48,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=scripts/deployment-name.sh
 source "$ROOT/scripts/deployment-name.sh"
 resolve_deployment_suffix "$ROOT" || exit 1
-INGESTION_STACK="$(stack_name RagIngestionStack)"
-RETRIEVAL_STACK="$(stack_name RagRetrievalStack)"
-AUDIT_LOG_GROUP="/rag/audit-retrieval${DEPLOYMENT_SUFFIX:+-$DEPLOYMENT_SUFFIX}"
+INGESTION_STACK="$(stack_name AskHibaIngestionStack)"
+RETRIEVAL_STACK="$(stack_name AskHibaRetrievalStack)"
+AUDIT_LOG_GROUP="/ask-hiba/audit-retrieval${DEPLOYMENT_SUFFIX:+-$DEPLOYMENT_SUFFIX}"
 DAILY_CAP="?" # read from the query Lambda in stage 1
 OUT_OF_CORPUS_QUESTION="What is the capital of France?"
 
@@ -272,7 +272,7 @@ pause
 # ── 5 ───────────────────────────────────────────────────────────────────────
 stage "Alarms and their states"
 say "This step lists every ask-hiba alarm and whether it is OK or firing (ALARM)."
-if aws cloudwatch describe-alarms --region "$REGION" --alarm-name-prefix Rag --output json > "$WORK_DIR/alarms.json" 2>"$WORK_DIR/alarms.err"; then
+if aws cloudwatch describe-alarms --region "$REGION" --alarm-name-prefix AskHiba --output json > "$WORK_DIR/alarms.json" 2>"$WORK_DIR/alarms.err"; then
   ALARM_LINE="$(python3 -c '
 import json, re, sys
 d = json.load(open(sys.argv[1]))
@@ -290,7 +290,7 @@ print("%d|%d" % (len(rows), firing))
   if (( N_ALARMS > 0 )); then
     pass "Alarms listed" "$N_ALARMS alarms, $N_FIRING in ALARM (see docs/RUNBOOK.md for each)"
   else
-    fail "Alarms listed" "no alarm starts with Rag in $REGION"
+    fail "Alarms listed" "no alarm starts with AskHiba in $REGION"
   fi
 else
   fail "Alarms listed" "describe-alarms failed: $(head -c 200 "$WORK_DIR/alarms.err")"

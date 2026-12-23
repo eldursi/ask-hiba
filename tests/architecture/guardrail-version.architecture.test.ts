@@ -120,7 +120,7 @@ describe('architecture: guardrail tier, EU guardrail profile and input-output fi
     expect(calls.delete.action).toBe('deleteGuardrail');
     for (const call of [calls.create, calls.update]) {
       const params = call.parameters;
-      expect(params.name).toBe('rag-grounding-guardrail');
+      expect(params.name).toBe('ask-hiba-grounding-guardrail');
       expect(params.contextualGroundingPolicyConfig).toEqual({
         filtersConfig: [{ type: 'GROUNDING', threshold: 0.7, action: 'BLOCK', enabled: true }],
         tierConfig: { tierName: 'STANDARD' },

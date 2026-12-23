@@ -3,7 +3,7 @@
 !!! warning "Dev accounts only"
     A laptop deploys to a dev account only. Never deploy to the production account from a laptop: a production deploy starts at the [deployment guide](deployer-guide.md).
 
-In order to update a dev AWS account from a laptop, a developer or a coding agent deploys the new code, tests it and, when a deploy goes wrong, recovers the account. You use this after the first deploy, when the account already holds the 2 stacks, the ingestion stack, `RagIngestionStack`, and the answering stack, `RagRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
+In order to update a dev AWS account from a laptop, a developer or a coding agent deploys the new code, tests it and, when a deploy goes wrong, recovers the account. You use this after the first deploy, when the account already holds the 2 stacks, the ingestion stack, `AskHibaIngestionStack`, and the answering stack, `AskHibaRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
 
 Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and if a check fails, you stop at that step.
 
@@ -13,7 +13,7 @@ In order to keep a laptop from touching anything but the dev stacks, you follow 
 
 - The dev deploy script is the only deploy path. It runs CDK, the AWS tool that builds and deploys the stacks. Do not run `cdk deploy` or `pnpm run deploy:production` yourself.
 - Production deploys run only in GitLab CI. Do not set `GITLAB_CI`.
-- Deploy only `RagIngestionStack` and `RagRetrievalStack`, each with the suffix of your branch copy (see [One copy per branch](#one-copy-per-branch)). The script names them. Never use `--all`. The optional docs stack, which publishes the docs site to dev (see [Publish the docs site to dev](#publish-the-docs-site-to-dev)), is the one exception, and it also goes through the script.
+- Deploy only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, each with the suffix of your branch copy (see [One copy per branch](#one-copy-per-branch)). The script names them. Never use `--all`. The optional docs stack, which publishes the docs site to dev (see [Publish the docs site to dev](#publish-the-docs-site-to-dev)), is the one exception, and it also goes through the script.
 - Use a dev or sandbox account. Do not index company data in it.
 - The dev account also holds stacks of another project, and the copies of other branches. Deploy or destroy only the stacks of your own copy, whose names start with `Rag` and end with your suffix, and never touch the others. The other project's stacks are `IngestionStack`, `AgentStack`, `AuthStack`, `WebStack` and `DocsStack`.
 - Everything deploys to eu-west-1. The code refuses any other region.
@@ -22,7 +22,7 @@ In order to keep a laptop from touching anything but the dev stacks, you follow 
 
 In order to let several branches run side by side in 1 dev account, each git branch deploys its own copy of HIBA. A copy has its own stacks, Knowledge Base, vector index, buckets, tables, log groups, guardrails, API and alarms, so a deploy of 1 branch never updates or deletes another branch's copy.
 
-The script `./scripts/deploy-dev.sh` reads the current git branch and turns it into a short suffix of at most 20 characters: lower case letters, digits and single hyphens. When the branch name has other characters or is longer than 20 characters, the suffix ends in a 6-character hash of the full branch name, so `feat/x` and `feat-x` are different copies. The suffix goes after the base name of every fixed name: `RagIngestionStack-<suffix>`, `RagRetrievalStack-<suffix>`, `RagDocsStack-<suffix>`, the Knowledge Base `ask-hiba-docs-<suffix>`, the audit log group `/rag/audit-retrieval-<suffix>`, the query API `rag-query-api-<suffix>`, the 2 guardrails, the 2 sync machines `RagIngestionStack-<suffix>-import-source` and `RagIngestionStack-<suffix>-index-source`, and the CloudWatch metric namespaces (`RagIngestion-<suffix>` and the others), so the alarms of a copy see only the metrics of that copy. Resources that CloudFormation names itself (buckets, tables, roles, functions, secrets) already carry the stack name or a random part. Production has no suffix and keeps its names.
+The script `./scripts/deploy-dev.sh` reads the current git branch and turns it into a short suffix of at most 16 characters: lower case letters, digits and single hyphens. When the branch name has other characters or is longer than 16 characters, the suffix ends in a 6-character hash of the full branch name, so `feat/x` and `feat-x` are different copies. The suffix goes after the base name of every fixed name: `AskHibaIngestionStack-<suffix>`, `AskHibaRetrievalStack-<suffix>`, the Knowledge Base `ask-hiba-docs-<suffix>`, the audit log group `/ask-hiba/audit-retrieval-<suffix>`, the query API `ask-hiba-query-api-<suffix>`, the 2 guardrails, the 2 sync machines `AskHibaIngestionStack-<suffix>-import-source` and `AskHibaIngestionStack-<suffix>-index-source`, and the CloudWatch metric namespaces (`AskHiba/Ingestion-<suffix>` and the others), so the alarms of a copy see only the metrics of that copy. Resources that CloudFormation names itself (buckets, tables, roles, functions, secrets) already carry the stack name or a random part. Production has no suffix and keeps its names.
 
 You can override the name:
 
@@ -34,9 +34,9 @@ The script prints `Stacks:` and `Copy:` before the diff, so check the names ther
 ```bash
 SUFFIX=$(pnpm exec tsx infra/deployment-name.ts "${DEPLOYMENT_NAME:-$(git branch --show-current)}")
 [ "${DEPLOYMENT_NAME:-}" = none ] && SUFFIX=
-INGESTION_STACK=RagIngestionStack${SUFFIX:+-$SUFFIX}
-RETRIEVAL_STACK=RagRetrievalStack${SUFFIX:+-$SUFFIX}
-AUDIT_LOG_GROUP=/rag/audit-retrieval${SUFFIX:+-$SUFFIX}
+INGESTION_STACK=AskHibaIngestionStack${SUFFIX:+-$SUFFIX}
+RETRIEVAL_STACK=AskHibaRetrievalStack${SUFFIX:+-$SUFFIX}
+AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval${SUFFIX:+-$SUFFIX}
 ```
 
 What a copy shares and what it costs:
@@ -54,7 +54,7 @@ In order to deploy new code to an existing dev account, run the 7 steps below in
 
 Each deploy replaces the whole configuration because CDK does not remember earlier `--context` values. `./scripts/deploy-dev.sh` supplies only `env`, `modelArn`, `embeddingModelArn` (when `EMBEDDING_MODEL_ARN` is set), `opsAlertEmail` (from `OPS_ALERT_EMAIL`) and `nonAnswerCheckModelArn`. Pass all remaining settings in `$CTX` on every deploy, because omitting source settings deletes `ImportSource` and `IndexSource`.
 
-`RagRetrievalStack` requires `modelArn` on every deploy (otherwise the query Lambda fails at cold start with `missing required env var: MODEL_ARN`), which is why `./scripts/deploy-dev.sh` is the only laptop deploy path.
+`AskHibaRetrievalStack` requires `modelArn` on every deploy (otherwise the query Lambda fails at cold start with `missing required env var: MODEL_ARN`), which is why `./scripts/deploy-dev.sh` is the only laptop deploy path.
 
 The dev account also needs the AWS Marketplace agreement for the reranker model in `eu-central-1`, because `cdk.json` sets a reranker for every dev deploy. Item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) names the model and gives the one-time commands. Without the agreement, the Rerank step fails and every question returns a 502 error.
 
@@ -157,21 +157,21 @@ aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')
 aws stepfunctions list-state-machines --query "stateMachines[?starts_with(name,'$INGESTION_STACK-')].name" --output text
 ```
 
-The 2 stacks of your copy show `UPDATE_COMPLETE`, or `CREATE_COMPLETE` on a first deploy; the first command also lists the stacks of other copies. With a source set, the second command lists the ImportSource and IndexSource machines, which AWS names `$INGESTION_STACK-import-source` and `$INGESTION_STACK-index-source` (`RagIngestionStack-import-source` and `RagIngestionStack-index-source` without a suffix). Then run the steps in [Test a deployed account](#test-a-deployed-account).
+The 2 stacks of your copy show `UPDATE_COMPLETE`, or `CREATE_COMPLETE` on a first deploy; the first command also lists the stacks of other copies. With a source set, the second command lists the ImportSource and IndexSource machines, which AWS names `$INGESTION_STACK-import-source` and `$INGESTION_STACK-index-source` (`AskHibaIngestionStack-import-source` and `AskHibaIngestionStack-index-source` without a suffix). Then run the steps in [Test a deployed account](#test-a-deployed-account).
 
 ## Delete a copy
 
-In order to stop paying for a copy whose branch is merged or abandoned, tear down its stacks. Follow "Tear down the dev stacks" in the [operations procedures](operations.md#tear-down-the-dev-stacks) with the names of the copy: replace `RagIngestionStack` and `RagRetrievalStack` in its commands with `$INGESTION_STACK` and `$RETRIEVAL_STACK`, and add `--context deploymentName=$SUFFIX` to the `cdk destroy` command, so that CDK builds the stacks with the names of the copy. If the copy has a docs stack, destroy `RagDocsStack` with the same suffix. Check that every name you delete ends in your suffix. Never delete the stacks of another branch.
+In order to stop paying for a copy whose branch is merged or abandoned, tear down its stacks. Follow "Tear down the dev stacks" in the [operations procedures](operations.md#tear-down-the-dev-stacks) with the names of the copy: replace `AskHibaIngestionStack` and `AskHibaRetrievalStack` in its commands with `$INGESTION_STACK` and `$RETRIEVAL_STACK`, and add `--context deploymentName=$SUFFIX` to the `cdk destroy` command, so that CDK builds the stacks with the names of the copy. The retrieval stack owns its optional docs bucket. Check that every name you delete ends in your suffix. Never delete the stacks of another branch.
 
 ## When a deploy fails on an export in use
 
-In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by RagRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read. An example is the SystemStateTable, the DynamoDB table that holds the system state (CDK id `FreshnessTable`), after a key change. The full message is:
+In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read. An example is the SystemStateTable, the DynamoDB table that holds the system state (CDK id `FreshnessTable`), after a key change. The full message is:
 
 ```text
-Cannot update export RagIngestionStack:ExportsOutputRef<name> as it is in use by RagRetrievalStack
+Cannot update export AskHibaIngestionStack:ExportsOutputRef<name> as it is in use by AskHibaRetrievalStack
 ```
 
-CloudFormation refuses the change and rolls `RagIngestionStack` back, so nothing changes. Deploying the stacks in another order does not help, because `RagRetrievalStack` depends on `RagIngestionStack` and the ingestion stack always deploys first.
+CloudFormation refuses the change and rolls `AskHibaIngestionStack` back, so nothing changes. Deploying the stacks in another order does not help, because `AskHibaRetrievalStack` depends on `AskHibaIngestionStack` and the ingestion stack always deploys first.
 
 The recovery below is for dev only. In the production account, stop and report, as the [deployment guide](deployer-guide.md) describes.
 
@@ -185,7 +185,7 @@ The recovery below is for dev only. In the production account, stop and report, 
 
    The get-item command prints nothing when no Spend stop is set. If it prints an engaged item, set the Spend stop again after step 3, as "Spend stop" in the [operations procedures](operations.md#spend-stop) describes.
 
-2. Wait until `RagIngestionStack` finishes its rollback, then delete `RagRetrievalStack`, so that nothing reads the export any more. The delete also removes the query API, the conversation and feedback tables, and the `/rag/audit-retrieval` log group (with your suffix), while `RagIngestionStack` keeps the corpus and the Knowledge Base, the Bedrock Knowledge Base that builds the vector index.
+2. Wait until `AskHibaIngestionStack` finishes its rollback, then delete `AskHibaRetrievalStack`, so that nothing reads the export any more. The delete also removes the query API, the conversation and feedback tables, and the `/ask-hiba/audit-retrieval` log group (with your suffix), while `AskHibaIngestionStack` keeps the corpus and the Knowledge Base, the Bedrock Knowledge Base that builds the vector index.
 
    ```bash
    aws cloudformation wait stack-rollback-complete --stack-name "$INGESTION_STACK"
@@ -195,11 +195,11 @@ The recovery below is for dev only. In the production account, stop and report, 
 
 3. Run the steps from [Run the pre-deploy checks](#run-the-pre-deploy-checks) to [Check the result](#check-the-result) again with the same `$CTX`.
 
-   Both stacks show `UPDATE_COMPLETE` or `CREATE_COMPLETE`. The API URL is new, so read it again as in the [quick check](#quick-check), and update the Bruno `baseUrl` and any Backstage `rag.apiBaseUrl`.
+   Both stacks show `UPDATE_COMPLETE` or `CREATE_COMPLETE`. The API URL is new, so read it again as in the [quick check](#quick-check), and update the Bruno `baseUrl` and any Backstage `askHiba.apiBaseUrl`.
 
 ## Roll back a bad deploy
 
-When `/query` behaves badly after a deploy, you redeploy `RagRetrievalStack`, the answering stack, from the last good commit with the laptop script; in production we roll back with a revert commit through GitLab CI instead, and the corpus has no rollback in either account, as "Roll back" in the [operations procedures](operations.md#roll-back) describes.
+When `/query` behaves badly after a deploy, you redeploy `AskHibaRetrievalStack`, the answering stack, from the last good commit with the laptop script; in production we roll back with a revert commit through GitLab CI instead, and the corpus has no rollback in either account, as "Roll back" in the [operations procedures](operations.md#roll-back) describes.
 
 1. Find the last good commit and check it out.
 
@@ -209,11 +209,11 @@ When `/query` behaves badly after a deploy, you redeploy `RagRetrievalStack`, th
    pnpm install --frozen-lockfile
    ```
 
-2. Preview, then deploy only `RagRetrievalStack` with the same `$CTX`. `DEPLOY_STACKS` holds base names, and the script adds the suffix of your copy. The `--exclusively` flag tells CDK not to deploy `RagIngestionStack`, on which it depends.
+2. Preview, then deploy only `AskHibaRetrievalStack` with the same `$CTX`. `DEPLOY_STACKS` holds base names, and the script adds the suffix of your copy. The `--exclusively` flag tells CDK not to deploy `AskHibaIngestionStack`, on which it depends.
 
    ```bash
-   DEPLOY_STACKS=RagRetrievalStack ./scripts/deploy-dev.sh $CTX --exclusively
-   DEPLOY_STACKS=RagRetrievalStack ./scripts/deploy-dev.sh --deploy $CTX --exclusively
+   DEPLOY_STACKS=AskHibaRetrievalStack ./scripts/deploy-dev.sh $CTX --exclusively
+   DEPLOY_STACKS=AskHibaRetrievalStack ./scripts/deploy-dev.sh --deploy $CTX --exclusively
    ```
 
    If the deploy fails, stop and report the first error.
@@ -348,7 +348,7 @@ Each question the wizard sends uses one unit of the daily question cap that the 
 | 1 | Checks who you are signed in as and finds the API address (the `QueryApiEndpoint` output of the retrieval stack of your copy). | You are in account `EXPECTED_ACCOUNT_ID`, and the API address exists. |
 | 2 | Runs `pnpm run quick-check` against the API address, as in the [quick check](#quick-check): a grounded question, a question the docs cannot answer, an empty request and 1 thumbs-up feedback. | The quick check exits 0. The wizard shows its lines, and `refused: true` with 0 citations is the expected result for the question the docs cannot answer. |
 | 3 | Sends one question twice. It reads the daily counter in the system state table after each call. | Both calls got HTTP 200, and the counter moved as the code defines. The API does not remove duplicates: each call spends 1 question, even for the same question. |
-| 4 | Reads the audit log (`/rag/audit-retrieval`, with your suffix, the record kept of every question) for the 2 questions of stage 3. | Both records exist. It shows each record's `traceId`, `citedUris` and a short summary of `retrievedSources` (the passages the search found). |
+| 4 | Reads the audit log (`/ask-hiba/audit-retrieval`, with your suffix, the record kept of every question) for the 2 questions of stage 3. | Both records exist. It shows each record's `traceId`, `citedUris` and a short summary of `retrievedSources` (the passages the search found). |
 | 5 | Lists every alarm whose name starts with `Rag`, with its state; this includes the alarms of other copies. | The alarms exist. The table shows which alarms fire (`ALARM`). The [alarm runbook](RUNBOOK.md) says what each alarm means. |
 | 6 | Optional, asks y/N first. Starts 1 ImportSource run for GitLab and checks it every 10 seconds for up to 3 minutes. | ImportSource ended `SUCCEEDED`. The wizard prints the list of states the run went through. On a failure it also prints the error. |
 
@@ -356,26 +356,29 @@ Stages 1 to 5 only read from AWS, apart from the questions they spend and the 1 
 
 ## Publish the docs site to dev
 
-In order to read the docs site in the dev account, we publish it to a private S3 bucket behind CloudFront, the AWS content delivery service. The optional stack `RagDocsStack` does this. It exists only when the flag `docsStack=true` is set, never because a `site/` folder exists, so a plain `cdk synth` is unaffected. There is no stack for the chat, because the chat runs inside Backstage as a plugin. The docs site deploys to dev only, because the production deploy accepts only `RagIngestionStack` and `RagRetrievalStack`.
+In order to read documentation under the API address, the retrieval stack uploads the built site to a private S3 bucket and API Gateway reads its objects. The flag enables the docs routes; the presence of `site/` alone changes nothing. Production uses the same construct through its reviewed configuration.
 
-1. Build the site into `site/`. With the flag set and no `site/` folder, synth fails. The build needs the docs tools, which `python3 -m pip install -r requirements.txt` installs.
+1. Build the site. Synth with the flag fails when the build folder is absent.
 
    ```bash
    zensical build --strict
    ```
 
-2. Preview, then deploy only `RagDocsStack` through the dev script. Pass your `$CTX` as well, because the pre-deploy checks read `anomalyMonitorArn` from it.
+2. Preview, then deploy the retrieval stack through the dev script. Pass your `$CTX`, including any existing anomaly monitor configuration.
 
    ```bash
-   DEPLOY_STACKS=RagDocsStack ./scripts/deploy-dev.sh $CTX --context docsStack=true
-   DEPLOY_STACKS=RagDocsStack ./scripts/deploy-dev.sh --deploy $CTX --context docsStack=true
+   DEPLOY_STACKS=AskHibaRetrievalStack ./scripts/deploy-dev.sh $CTX --context docsSite=true
+   DEPLOY_STACKS=AskHibaRetrievalStack ./scripts/deploy-dev.sh --deploy $CTX --context docsSite=true
    ```
 
-3. Read the site URL.
+3. Read both endpoint parameters with the branch suffix calculated above.
 
    ```bash
-   aws cloudformation describe-stacks --region eu-west-1 --stack-name "RagDocsStack${SUFFIX:+-$SUFFIX}" \
-     --query "Stacks[0].Outputs[?contains(OutputKey,'Url')].OutputValue | [0]" --output text
+   aws ssm get-parameters --region eu-west-1 \
+     --names "/ask-hiba/query-api-url${SUFFIX:+-$SUFFIX}" "/ask-hiba/docs-url${SUFFIX:+-$SUFFIX}" \
+     --query 'Parameters[].[Name,Value]' --output table
    ```
 
-To remove the stack, run `pnpm exec cdk destroy RagDocsStack-<suffix> --context docsStack=true --context deploymentName=<suffix>`. Without a suffix, run `pnpm exec cdk destroy RagDocsStack --context docsStack=true`. In dev its bucket empties itself.
+4. Run `node scripts/check-docs.mjs --url <docs-url>` against the returned docs URL. It checks the redirect, every generated file's bytes, response media types, and missing-object handling. Open the URL in a browser and check nested navigation, search, images and fonts. Run the query quick check with the new session header as described above. These requests incur API Gateway and S3 charges.
+
+Re-supply `--context docsSite=true` on subsequent deploys to keep the routes. Omitting it removes the docs integration. In dev, removing the construct empties its bucket. Production retains the bucket for explicit cleanup.

@@ -1,0 +1,55 @@
+{
+  "name": "@internal/plugin-ask-hiba",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backstage frontend plugin: the 'HIBA' floating widget. Draws the chat with Material UI in the host's theme and calls the RAG API through the ask-hiba backend plugin (Backstage sign-in; the intended route, not an enforced boundary).",
+  "backstage": {
+    "role": "frontend-plugin"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "app-config.ask-hiba.example.yaml"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "pack:check": "pnpm pack --dry-run",
+    "prepack": "pnpm run build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@backstage/core-plugin-api": "^1.12.6",
+    "@material-ui/core": "^4.12.4",
+    "@material-ui/icons": "^4.11.3",
+    "react-markdown": "10.1.0"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "react-router-dom": "^6.30.2"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "jsdom": "^25.0.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

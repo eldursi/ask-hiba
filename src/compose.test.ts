@@ -20,7 +20,7 @@ const FULL_ENV = {
   GUARDRAIL_VERSION: 'DRAFT',
   IO_GUARDRAIL_ID: 'gr-io',
   IO_GUARDRAIL_VERSION: '1',
-  AUDIT_LOG_GROUP: '/rag/audit',
+  AUDIT_LOG_GROUP: '/ask-hiba/audit',
   AUDIT_LOG_STREAM: 'stream-1',
   MODEL_ARN: 'arn:aws:bedrock:eu-west-1:000000000000:inference-profile/eu.x',
   // The stacks always write these; the hybrid retriever needs them.

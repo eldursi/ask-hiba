@@ -9,12 +9,16 @@ import contract from '../contracts/query-response.contract.json' with { type: 'j
 import { repoPath } from './support/repo.js';
 import { queryLambda, synthRetrieval } from './support/synth.js';
 
-const router = readFileSync(repoPath('frontend/packages/backstage-plugin-rag-backend/src/router.ts'), 'utf8');
-const limiter = readFileSync(repoPath('frontend/packages/backstage-plugin-rag-backend/src/limiter.ts'), 'utf8');
-const client = readFileSync(repoPath('frontend/packages/backstage-plugin-rag/src/chat/client.ts'), 'utf8');
+const router = readFileSync(repoPath('frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts'), 'utf8');
+const limiter = readFileSync(repoPath('frontend/packages/backstage-plugin-ask-hiba-backend/src/limiter.ts'), 'utf8');
+const client = readFileSync(repoPath('frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts'), 'utf8');
 
 const literalOf = (src: string, name: string): string | undefined =>
   new RegExp(`const ${name}\\s*=\\s*'([^']+)'`).exec(src)?.[1];
+
+it('uses the ask-hiba session header', () => {
+  expect(SESSION_HEADER).toBe('x-ask-hiba-session-id');
+});
 
 describe('the Backstage plugins use the header names of contracts/http-headers.ts', () => {
   it.each([['SESSION_HEADER', SESSION_HEADER]])('router.ts %s', (name, home) => {

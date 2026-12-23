@@ -11,22 +11,20 @@ import { LIVE_DOCS, readDoc } from './support/live-docs.js';
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 describe('no document tells a HUMAN to skip the deploy approval prompt', () => {
-  // `never` applies IAM changes unseen. It is correct only for the static-site stack (no IAM) and in
-  // a CI job, where the protected manual job and the reviewed diff are the approval.
-  it('pairs --require-approval never only with a static site or a CI job', () => {
+  // `never` applies IAM changes unseen. Only protected CI uses it after approval of the reviewed diff.
+  it('pairs --require-approval never only with a CI job', () => {
     const offenders: string[] = [];
     for (const doc of LIVE_DOCS) {
       for (const line of readDoc(doc).split('\n')) {
         if (!line.includes('--require-approval never')) continue;
         if (line.trimStart().startsWith('>')) continue; // prose explaining WHY, not an instruction
-        if (/RagDocsStack/.test(line)) continue; // no IAM surface
         if (/\bstage:|\bscript:/.test(line)) continue; // a CI pipeline definition, not a human
         offenders.push(`${doc}: ${line.trim().slice(0, 100)}`);
       }
     }
     expect(
       offenders,
-      'Deploying RagIngestionStack/RagRetrievalStack must use --require-approval any-change, so ' +
+      'Deploying AskHibaIngestionStack/AskHibaRetrievalStack must use --require-approval any-change, so ' +
         'IAM and security-group changes are shown before they are applied.',
     ).toEqual([]);
   });
@@ -78,11 +76,11 @@ describe('no document shows the production gate being defeated', () => {
 });
 
 describe('no document tells a host to install the plugin from a registry', () => {
-  // @internal/plugin-rag is private and published nowhere, so a version range gives a registry 404;
+  // @internal/plugin-ask-hiba is private and published nowhere, so a version range gives a registry 404;
   // the install path is the packed tarball. The check reads `private`, so it stops once the package is published.
   it('shows a version range only if the package is publishable', () => {
     const pkg = JSON.parse(
-      readFileSync(new URL('../frontend/packages/backstage-plugin-rag/package.json', import.meta.url), 'utf8'),
+      readFileSync(new URL('../frontend/packages/backstage-plugin-ask-hiba/package.json', import.meta.url), 'utf8'),
     ) as { private?: boolean; name: string };
     if (pkg.private !== true) return; // publishable: a range is legitimate
 
@@ -110,9 +108,9 @@ describe('no package script offers a destructive CDK command without an explicit
     const scripts: Record<string, string> = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
     const offenders = Object.entries(scripts)
       .filter(([, body]) => /\bcdk\s+(destroy|bootstrap)\b/.test(body))
-      // A target is a named stack (Rag…), an aws:// bootstrap target, or an explicit --all the
+      // A target is a named stack (AskHiba…), an aws:// bootstrap target, or an explicit --all the
       // author opted into. Anything else acts on the whole app, or on ambient credentials.
-      .filter(([, body]) => !/(Rag[A-Za-z]*Stack|aws:\/\/|--all)/.test(body))
+      .filter(([, body]) => !/(AskHiba[A-Za-z]*Stack|aws:\/\/|--all)/.test(body))
       .map(([name, body]) => `${name}: ${body}`);
 
     expect(

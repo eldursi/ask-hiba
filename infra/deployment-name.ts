@@ -8,10 +8,10 @@ import { realpathSync } from 'node:fs';
 import type { IConstruct } from 'constructs';
 
 /**
- * The longest suffix. The tightest name is the application inference profile, `RagRetrievalStack-<suffix>-non-answer-check-<8 hex>`
- * in 64 characters: 18 + suffix + 18 + 8 leaves 20.
+ * The longest suffix. The tightest name is the application inference profile, `AskHibaRetrievalStack-<suffix>-non-answer-check-<8 hex>`
+ * in 64 characters: 22 + suffix + 18 + 8 leaves 16.
  */
-export const DEPLOYMENT_NAME_MAX = 20;
+export const DEPLOYMENT_NAME_MAX = 16;
 const HASH_LENGTH = 6;
 
 /**
@@ -46,7 +46,7 @@ export const deploymentSuffix = (scope: IConstruct): string | undefined =>
 export const scopedName = (scope: IConstruct, base: string, separator = '-'): string =>
   withSuffix(base, deploymentSuffix(scope), separator);
 
-/** The name of a stack of this app, for scripts: `stackNameFor('RagRetrievalStack', raw)`. */
+/** The name of a stack of this app, for scripts: `stackNameFor('AskHibaRetrievalStack', raw)`. */
 export const stackNameFor = (base: string, rawDeploymentName?: string): string =>
   withSuffix(base, parseDeploymentName(rawDeploymentName));
 

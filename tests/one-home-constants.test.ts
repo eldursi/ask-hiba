@@ -40,8 +40,8 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   ['infra/deployment-config.ts', "'eu-central-1'"],
   ['src/implementations/bedrock/client.ts', "'eu-central-1'"],
   // The header names: home contracts/http-headers.ts (the Backstage plugin, its own workspace, repeats them)
-  ['infra/constructs/query-api-construct.ts', "'x-rag-session-id'"],
-  ['src/implementations/serving/lambda-handler.ts', "'x-rag-session-id'"],
+  ['infra/constructs/query-api-construct.ts', "'x-ask-hiba-session-id'"],
+  ['src/implementations/serving/lambda-handler.ts', "'x-ask-hiba-session-id'"],
   // The corpus layout and the allowlist file names: home contracts/runtime-constants.ts. Infra writes the IAM
   // patterns and the bundle; ingestion writes the keys and reads the files.
   ['infra/config.ts', "'gitlab/'"],

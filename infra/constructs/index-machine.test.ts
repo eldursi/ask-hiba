@@ -460,7 +460,7 @@ describe('IndexSource: resources (synth)', () => {
           DATA_SOURCES: sourcesJson,
           SYSTEM_STATE_TABLE_NAME: Match.anyValue(),
           KNOWLEDGE_BASE_ID: 'KB12345678',
-          METRIC_NAMESPACE: 'RagIngestion/Sync',
+          METRIC_NAMESPACE: 'AskHiba/Ingestion/Sync',
           METRIC_NAME: 'LastCompleteSyncUpdated',
         },
       },
@@ -481,7 +481,7 @@ describe('IndexSource: resources (synth)', () => {
   it('only FinaliseResult publishes the metric, in the sync namespace; the machine role may only update the ownership records', () => {
     const metric = statements.filter((st) => [st.Action].flat().includes('cloudwatch:PutMetricData'));
     expect(metric).toEqual([
-      expect.objectContaining({ Condition: { StringEquals: { 'cloudwatch:namespace': 'RagIngestion/Sync' } } }),
+      expect.objectContaining({ Condition: { StringEquals: { 'cloudwatch:namespace': 'AskHiba/Ingestion/Sync' } } }),
     ]);
     expect(metric[0]!.roles).toMatch(/FinaliseFn/);
     const machine = statements.filter((st) => st.roles.includes('IndexSourceMachineRole'));

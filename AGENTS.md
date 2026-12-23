@@ -60,7 +60,7 @@ zensical build --strict   # docs/ internal links (tests/docs-site-links.test.ts 
 Frontend changes: `cd frontend && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check` (or `pnpm run check:all` from root once both workspaces and `requirements.txt` are installed).
 
 Deploy gotchas:
-- `RagDocsStack` requires `--context docsStack=true`. Chat runs only inside Backstage.
+- `AskHibaRetrievalStack` serves optional docs with `--context docsSite=true` and a built `site/` folder. Chat runs only inside Backstage.
 - Laptops deploy dev only via `./scripts/deploy-dev.sh` (preview without `--deploy`); production deploys only via GitLab CI behind manual approval.
 
 All pages: [docs home][home].

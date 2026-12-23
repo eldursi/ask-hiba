@@ -316,9 +316,9 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   });
 });
 
-// The caller continues a conversation with the `x-rag-session-id` header. The
+// The caller continues a conversation with the `x-ask-hiba-session-id` header. The
 // edge only carries it to the AnswerPath; a bad value is never a 4xx or a 5xx.
-describe('x-rag-session-id, the conversation header', () => {
+describe('x-ask-hiba-session-id, the conversation header', () => {
   const sessionSeenBy = async (
     headers: Record<string, string>,
   ): Promise<{ status: number; sessionId: string | undefined }> => {
@@ -333,15 +333,15 @@ describe('x-rag-session-id, the conversation header', () => {
   };
 
   it('carries the header, trimmed and in any case, to the answer path', async () => {
-    expect(await sessionSeenBy({ 'X-Rag-Session-Id': ' sess-1 ' })).toEqual({ status: 200, sessionId: 'sess-1' });
+    expect(await sessionSeenBy({ 'X-Ask-Hiba-Session-Id': ' sess-1 ' })).toEqual({ status: 200, sessionId: 'sess-1' });
   });
 
   it('treats an empty header as no session', async () => {
-    expect(await sessionSeenBy({ 'x-rag-session-id': '   ' })).toEqual({ status: 200, sessionId: undefined });
+    expect(await sessionSeenBy({ 'x-ask-hiba-session-id': '   ' })).toEqual({ status: 200, sessionId: undefined });
   });
 
   it('still answers 200 for a malformed session id: the Conversation starts a new session', async () => {
-    expect((await sessionSeenBy({ 'x-rag-session-id': 'not a valid id!' })).status).toBe(200);
+    expect((await sessionSeenBy({ 'x-ask-hiba-session-id': 'not a valid id!' })).status).toBe(200);
   });
 });
 
@@ -360,7 +360,7 @@ describe('the session header needs no caller identity', () => {
     expect(first.statusCode).toBe(200);
     expect(sessionId).toBe('sess-1');
     const second = await handler(
-      event(JSON.stringify({ text: 'and then?' }), { 'x-rag-session-id': sessionId }),
+      event(JSON.stringify({ text: 'and then?' }), { 'x-ask-hiba-session-id': sessionId }),
       LAMBDA_CONTEXT,
     );
     expect(second.statusCode).toBe(200);

@@ -57,8 +57,8 @@ describe('deploy guide: commands match the scripts', () => {
 
   it('names the toolchain check and the stacks', () => {
     expect(GUIDE).toContain('./scripts/toolchain-check.sh');
-    expect(GUIDE).toContain('RagIngestionStack');
-    expect(GUIDE).toContain('RagRetrievalStack');
+    expect(GUIDE).toContain('AskHibaIngestionStack');
+    expect(GUIDE).toContain('AskHibaRetrievalStack');
   });
 
   it('names the dailyCap setting', () => {

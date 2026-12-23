@@ -34,7 +34,7 @@ export interface IngestionFunctionProps
 // shell command. CDK bundles inside the constructor below, so the folder is dead right after it.
 export const ingestionFunction = (scope: Construct, id: string, props: IngestionFunctionProps): NodejsFunction => {
   const { entryFile, bundledFiles = {}, ...functionProps } = props;
-  const dir = mkdtempSync(join(tmpdir(), 'rag-ingestion-bundle-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ask-hiba-ingestion-bundle-'));
   try {
     for (const [name, text] of Object.entries(bundledFiles)) writeFileSync(join(dir, name), text, 'utf8');
     return new NodejsFunction(scope, id, {

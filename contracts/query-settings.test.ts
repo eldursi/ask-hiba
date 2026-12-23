@@ -20,7 +20,7 @@ const RESOURCES: QueryResources = {
   guardrailVersion: '3',
   ioGuardrailId: 'gr-io',
   ioGuardrailVersion: '1',
-  auditLogGroup: '/rag/audit',
+  auditLogGroup: '/ask-hiba/audit',
   auditLogStream: 'query',
   vectorIndexArn: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/b/index/i',
   embeddingModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0',

@@ -49,7 +49,7 @@ B = [(245, 108, ["5  Generate (ConverseGeneration)", "follow-up: Converse rewrit
      (367, 78, ["6  Answer policy: AnswerPolicy.finalise", "the 1 grounding check: ApplyGuardrail on",
                 "source, query and answer; optional", "Non-answer check (Converse)"]),
      (459, 47, ["7  Record the turn", "ConversationTable: put the turn"]),
-     (520, 62, ["8  Audit record", "CloudWatch Logs /rag/audit-retrieval,", "30 days; a failed write returns 502"])]
+     (520, 62, ["8  Audit record", "CloudWatch Logs /ask-hiba/audit-retrieval,", "30 days; a failed write returns 502"])]
 for y, h, lines in A:
     p.chip(525, y, 320, h, lines)
 for y, h, lines in B:
@@ -82,7 +82,7 @@ p.service("AmazonBedrock", 1264, 330, ["Amazon Bedrock runtime", "InvokeModel: e
                                        "profile, a copy of the eu. modelArn", "Rerank: eu-central-1, optional"], size=44)
 p.service("AmazonBedrockGuardrails", 1264, 450, ["Amazon Bedrock Guardrails", "input-output guardrail in Converse;",
                                                  "grounding guardrail via ApplyGuardrail"], size=44)
-p.service("AmazonCloudWatchLogs", 1264, 545, ["Amazon CloudWatch Logs", "/rag/audit-retrieval, 30 days"], size=44)
+p.service("AmazonCloudWatchLogs", 1264, 545, ["Amazon CloudWatch Logs", "/ask-hiba/audit-retrieval, 30 days"], size=44)
 p.arrow([(1220, 270), (1262, 270)], "data")
 p.arrow([(1220, 340), (1262, 340)], "data")
 p.arrow([(1220, 430), (1240, 430), (1240, 472), (1262, 472)], "data")

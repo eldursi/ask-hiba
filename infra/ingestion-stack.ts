@@ -1,4 +1,4 @@
-// IngestionStack, synthesized as `RagIngestionStack`: owns the Corpus - the Corpus bucket, the 2 source
+// IngestionStack, synthesized as `AskHibaIngestionStack`: owns the Corpus - the Corpus bucket, the 2 source
 // importers, the system state table, the S3 Vectors Knowledge Base and its data sources, and the 2 Step
 // Functions sync machines: ImportSource runs 1 execution per source (1 schedule each) and sends
 // 1 index request per usable import to SQS; IndexSource runs 1 ingestion job at a time per KB.
@@ -56,7 +56,7 @@ export class IngestionStack extends Stack {
     // One ops-alerts topic for the whole system, created here (the lower stack in the one-direction
     // dependency) and shared to RetrievalStack. A deployment-configured Owner email becomes
     // an SNS subscription; delivery still requires AWS's email confirmation.
-    const opsTopic = new Topic(this, 'OpsAlerts', { displayName: 'rag-ops-alerts' });
+    const opsTopic = new Topic(this, 'OpsAlerts', { displayName: 'ask-hiba-ops-alerts' });
     // The topic has its own policy for CloudWatch, Budgets and Cost Anomaly Detection, which replaces
     // the SNS default policy. CloudWatch alarms then publish only when this statement names them. On dev every alarm action failed with "CloudWatch Alarms is not authorized to perform: SNS:Publish".
     opsTopic.addToResourcePolicy(
@@ -335,8 +335,8 @@ const denyRedrive = (stack: Stack, machines: readonly StateMachine[]): void => {
 
 // Kept separate from buildApp() so tests can build ONLY this stack cheaply.
 export const buildIngestionStack = (app: App, isProd: boolean): IngestionStack => {
-  // The `Rag*` stack name avoids a collision in the shared dev account (see app.ts).
-  return new IngestionStack(app, scopedName(app, 'RagIngestionStack'), {
+  // The `AskHiba*` stack name avoids a collision in the shared dev account (see app.ts).
+  return new IngestionStack(app, scopedName(app, 'AskHibaIngestionStack'), {
     env: ENV,
     terminationProtection: isProd,
     removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
