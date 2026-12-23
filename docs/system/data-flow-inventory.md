@@ -14,7 +14,7 @@ In the diagram, a red border marks a store that holds personal data, and a blue 
       Q(["Question from the reader"]) --> L["Query Lambda, eu-west-1"]
       L --> A["Audit log: question and source IP, 30 days"]
       L --> B["Bedrock, EU Regions: prompt and answer, not stored by this repo"]
-      L --> RR["Bedrock Rerank, eu-central-1: question and passages, when rerankerModelArn is set (dev and production)"]
+      L --> RR["Bedrock Rerank, eu-central-1: question and passages, when rerankerModelArn is set"]
       L --> F["Feedback table: verdict and comment, no source IP, 30 days"]
       F --> E["Thumbs-down email to the alarm inbox: comment, kept by the inbox"]
       L --> C["Conversation table: last questions and answers, unreadable after 24 h, deleted later"]
@@ -34,7 +34,7 @@ EU residency means the data stays in the EU. For each call, the table below give
 | Both stacks (groups of AWS resources) | eu-west-1 | Always | The stack code refuses another Region at synth |
 | Model calls | Any EU Region of the `eu.` profile; not strictly eu-west-1 | Always: `eu.` inference profiles, or application profiles whose destination Regions the deploy check accepts | The synth check refuses a model ARN without an EU prefix, and the deploy check refuses a destination Region outside the EU |
 | Question embedding and `QueryVectors` (question text) | eu-west-1: the Knowledge Base's own embedding model and the S3 Vectors index | Always (the only retriever) | |
-| Rerank (question text and retrieved passages) | eu-central-1: the only EU Region with Rerank | On every question in dev and production, because both set context `rerankerModelArn` (Cohere Rerank 3.5); the code has no default | Rerank is not in eu-west-1 (note A) |
+| Rerank (question text and retrieved passages) | eu-central-1: the only EU Region with Rerank | On every question when context `rerankerModelArn` is set. The code has no default, and the deploys set it | Rerank is not in eu-west-1 (note A) |
 | Grounding guardrail (question, answer, cited passages) | eu-central-1, eu-west-1, eu-west-3 or eu-north-1 | Always: the Standard tier needs the EU guardrail profile `eu.guardrail.v1:0` | Standard grounding is not available without a profile |
 | Input-output guardrail (question, answer) | Another EU Region is possible | Context `guardrailTier=standard`: the EU guardrail profile `eu.guardrail.v1:0` | The default `classic` keeps it in eu-west-1 |
 | Bedrock model invocation logging | eu-west-1, log group `/rag/bedrock-invocations` | Only with context `invocationLogging=on` (opt-in; off by default) | Opt-in (note B) |
@@ -112,7 +112,7 @@ We treat the whole audit log group as personal data, because a User can type per
 
 ### 8. Bedrock calls
 
-Each question makes one call that embeds the question. A rerank call follows in eu-central-1, with the question and the passages, on every question in dev and production, because both configure a reranker; the code skips it when none is set. Then one call generates the answer, and the input-output guardrail runs in that same call. A follow-up adds one more generation call that rewrites the question with the earlier questions and answers. Every answer also goes to the Grounding check, and the Non-answer check sends the question and the answer to a generation call.
+Each question makes one call that embeds the question. When a reranker model is set, which the deploys do, a rerank call follows in eu-central-1 with the question and the passages. Then one call generates the answer, and the input-output guardrail runs in that same call. A follow-up adds one more generation call that rewrites the question with the earlier questions and answers. Every answer also goes to the Grounding check, and the Non-answer check sends the question and the answer to a generation call.
 
 ### 9. Invocation log content
 

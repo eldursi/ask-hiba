@@ -74,6 +74,8 @@ Use the same values in every later command. The script reads these variables whe
 
 The person with AWS admin rights does this in the AWS console; an agent cannot. They submit the Anthropic use case form, make the first Claude Haiku 4.5 call in the playground and check that both models are available, as item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes. Without both models, the Knowledge Base cannot be created and every answer fails. The pre-deploy checks in Step 6 check the use case too.
 
+The dev account also needs access to Cohere Rerank 3.5 in `eu-central-1`, because `cdk.json` sets it as the reranker for every dev deploy. It is a one-time AWS Marketplace agreement that item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes in its third sub-step, with the commands. Without it, the Rerank step fails and every question returns a 502 error.
+
 ### Step 5: Bootstrap the CDK
 
 ```bash
@@ -199,6 +201,7 @@ In order to recover from a failed first deploy, find what you see in the table b
 | `Environment ... has not been bootstrapped` | Step 5 ran against another account. | Run Step 5 again. |
 | The diff replaces or destroys a resource | You are not in an empty account. | Stop. Check Step 2. |
 | Deploy fails on a Bedrock resource | Model access is missing. | Step 4, then run Step 8 again. |
+| Every question returns a 502 error and the audit record names `AccessDeniedException` at the Rerank step | The account has no Cohere Rerank 3.5 agreement in `eu-central-1`. | Step 4, then ask again. |
 | The deploy waits at the IAM approval prompt, or stops, in a shell with no terminal | The script passes `--require-approval any-change` unless you give `--yes`, and CDK cannot ask without a terminal. Nothing reports the wait. | A person reads the Step 7 diff. Then run Step 8 again with `--yes`. |
 | `... must stay in the EU: use an eu. inference profile` | `MODEL_ARN` names a profile outside the EU. Synth stops before the deploy starts. | Leave `MODEL_ARN` unset, or report. |
 | Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is under 20 + the `concurrency` of each importer + 100 ([configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 8 again. |

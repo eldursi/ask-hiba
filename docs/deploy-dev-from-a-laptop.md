@@ -56,6 +56,8 @@ Each deploy replaces the whole configuration because CDK does not remember earli
 
 `RagRetrievalStack` requires `modelArn` on every deploy (otherwise the query Lambda fails at cold start with `missing required env var: MODEL_ARN`), which is why `./scripts/deploy-dev.sh` is the only laptop deploy path.
 
+The dev account also needs the AWS Marketplace agreement for the reranker model in `eu-central-1`, because `cdk.json` sets a reranker for every dev deploy. Item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) names the model and gives the one-time commands. Without the agreement, the Rerank step fails and every question returns a 502 error.
+
 ### Sign in
 
 Sign in again whenever a command says the credentials expired.

@@ -56,10 +56,22 @@ In order to confirm that the account can take the deploy, do each of these check
 
    It prints the account id from item 7 above.
 
-2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. Claude Haiku 4.5 still needs 2 things in this account, and Cohere Rerank 3.5 needs a third, and the person with AWS admin rights does all 3:
+2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. The person with AWS admin rights does 3 things in this account. Claude Haiku 4.5 needs the first 2, and Cohere Rerank 3.5 needs the third:
    1. Submit the Anthropic use case form once, unless the organisation already submitted it. The form is in the Bedrock console, Region eu-west-1, page Model catalog, on the page of Claude Haiku 4.5.
    2. Make the first call. In the Bedrock console, Region eu-west-1, page Model catalog, open Claude Haiku 4.5 in the playground and send one message. The first call starts the model's AWS Marketplace subscription for the account. It needs Marketplace rights, which the stack's roles do not have. The subscription can take up to 15 minutes, a figure that we have not measured in the production account.
-   3. Enable Cohere Rerank 3.5 the same way, in Region eu-central-1, because reranking is on in production (`rerankerModelArn` in the file below). Cohere is a third-party provider, so Bedrock starts an AWS Marketplace subscription on the first invocation and the person who makes it needs `aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe` and `aws-marketplace:ViewSubscriptions`. Open Cohere Rerank 3.5 on the Model catalog page and use it there when the console offers it. If the console offers no way to call it, run `aws bedrock list-foundation-model-agreement-offers --region eu-central-1 --model-id cohere.rerank-v3-5:0` and then `aws bedrock create-foundation-model-agreement` with the offer token. Without this step, the first question in production fails with `AccessDeniedException` at the rerank step.
+   3. Enable Cohere Rerank 3.5 in Region eu-central-1, because the production file sets it as the reranker (`rerankerModelArn` in the file below). Cohere is a third-party provider, so Bedrock starts an AWS Marketplace subscription for the account, and the person who creates it needs `aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe` and `aws-marketplace:ViewSubscriptions`. We create the agreement with the AWS CLI. First list the offers and copy the `offerToken` value of the offer:
+
+      ```bash
+      aws bedrock list-foundation-model-agreement-offers --region eu-central-1 --model-id cohere.rerank-v3-5:0
+      ```
+
+      Then create the agreement with that token:
+
+      ```bash
+      aws bedrock create-foundation-model-agreement --region eu-central-1 --model-id cohere.rerank-v3-5:0 --offer-token <OFFER_TOKEN>
+      ```
+
+      The availability check below shows when the agreement is active. Without it, the Rerank step fails with `AccessDeniedException`, and every question in production returns a 502 error.
 
    Titan Text Embeddings V2 is an Amazon model and needs none of these steps. Then run:
 

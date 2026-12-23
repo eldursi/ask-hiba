@@ -613,7 +613,7 @@ content-type: application/json
       n: ['gen', 'vec'],
       e: ['gen>vec'],
       title: 'Hybrid search in S3 Vectors',
-      what: 'The retriever sends 1 `QueryVectors` call to the S3 Vectors index that carries both the question embedding (a meaning search) and the question text (a keyword search). S3 Vectors merges the 2 rankings and the retriever keeps the top 100 candidates, because dev and production set a reranker (`rerankCandidates`). It leaves out documents marked deprecated. Without a reranker, the retriever keeps the top 12 passages (`numberOfResults`).',
+      what: 'The retriever sends 1 `QueryVectors` call to the S3 Vectors index that carries both the question embedding (a meaning search) and the question text (a keyword search). S3 Vectors merges the 2 rankings and the retriever keeps the top 100 candidates, because the deploy sets a reranker (`rerankCandidates`). It leaves out documents marked deprecated. Without a reranker, the retriever keeps the top 12 passages (`numberOfResults`).',
       data: 'QueryVectors topK=100 filter: deprecated != true\n→ [1] gitlab/payments/runbooks/key-rotation.md  (score 0.82)\n→ [2] confluence/ENG/12345.html  "Secrets policy" (score 0.77)\n→ …',
       code: '`src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`, `toPassage`; `contracts/query-settings.ts` `QUERY_SETTINGS.rerankCandidates`, `QUERY_SETTINGS.numberOfResults`',
       stops:
@@ -624,7 +624,7 @@ content-type: application/json
       e: ['gen>rerank'],
       title: 'Rerank the candidates',
       what: 'The search returned 100 candidates (`rerankCandidates`). Generation sends the question and the text of the candidates to Bedrock Rerank in eu-central-1, which keeps the 20 that fit the question best (`passagesToModel`) in order of relevance. The model gets those 20, in that order. On a follow-up the question is the rewritten standalone question.',
-      data: 'Rerank modelArn=…cohere.rerank-v3-5:0 (eu-central-1)\n  query: the question, sources: 100 passage texts, numberOfResults=20\n→ [3, 41, 7, 18, …] (20 positions, most relevant first)',
+      data: 'Rerank modelArn=<reranker model ARN> (eu-central-1)\n  query: the question, sources: 100 passage texts, numberOfResults=20\n→ [3, 41, 7, 18, …] (20 positions, most relevant first)',
       code: '`src/implementations/bedrock/converse-generation.ts` `ConverseGeneration.rerank`; `contracts/query-settings.ts` `QUERY_SETTINGS.rerankCandidates`, `QUERY_SETTINGS.passagesToModel`',
       stops:
         'A failed or empty Rerank ends the question with a retrieval error, 502, and the answer does not continue on the unranked list.',

@@ -54,7 +54,7 @@ Each version description names the tier and a fingerprint of its policy. The fin
 
 ## Amazon Bedrock runtime APIs
 
-The query Lambda and the sync machines call a small set of Bedrock APIs. We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs when a reranker model is set, which dev and production do, through a client pinned to eu-central-1. To see when each call runs, read [stages 5 to 8](question-path-reference.md#stage-5-retrieval) for the question and [the ingestion path](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) for the sync.
+The query Lambda and the sync machines call a small set of Bedrock APIs. We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs when a reranker model is set, through a client pinned to eu-central-1. To see when each call runs, read [stages 5 to 8](question-path-reference.md#stage-5-retrieval) for the question and [the ingestion path](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) for the sync.
 
 | API | Purpose |
 |---|---|
@@ -269,7 +269,7 @@ The system uses 3 model roles: an embedding model, a reranker and a generation m
 | Role | Identifier | Detail |
 |---|---|---|
 | Embedding | Context `embeddingModelArn`; `amazon.titan-embed-text-v2:0` in dev (`cdk.json`) and in `deployment/production.json` | 1024 dimensions. Only an eu-west-1 foundation-model ARN is accepted. A change replaces the Knowledge Base. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) |
-| Reranker | Context `rerankerModelArn`; no code default, and `cohere.rerank-v3-5:0` in dev (`cdk.json`) and in `deployment/production.json` | The code reranks only when set; a foundation-model ARN in eu-central-1 |
+| Reranker | Context `rerankerModelArn`; no code default | The code reranks only when set; a foundation-model ARN in eu-central-1. The [configuration reference](../deploy/configuration-reference.md) gives the model that the deploys set |
 | Generation | The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it | The dev deploy script passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=ask-hiba`. It runs `Converse`, the Non-answer check and the rewrite |
 
 ## Outside services

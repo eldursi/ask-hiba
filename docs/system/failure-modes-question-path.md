@@ -189,7 +189,7 @@ The guardrail id or version (`IO_GUARDRAIL_ID` or `IO_GUARDRAIL_VERSION`) is mis
 
 The citation check gives an empty Draft (`converse-unknown-marker` or `no-evidence`), and users get 200 `refused: true`.
 
-### Q7.9 Rerank fails (with a reranker, as in dev and production)
+### Q7.9 Rerank fails
 
 When Rerank, the Bedrock call that reorders the passages, in eu-central-1 fails or returns nothing, the generation step returns an error for the question at the rerank step instead of skipping Rerank without a signal. An empty rerank result gives 502 `retrieval/backend-unavailable`. A thrown error goes through the same mapping: access errors give 502 `retrieval/permanent`, a validation error gives 502 `retrieval/invalid-input`, and an SDK timeout gives 502 `retrieval/backend-unavailable`.
 

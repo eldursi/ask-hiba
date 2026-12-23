@@ -84,7 +84,7 @@ The input-output Guardrail checks the question for harmful content and prompt at
 
 ### Token and text sizes
 
-In order to bound the cost, we size each input at its maximum for the default settings, because the recorded dev answers hold latency and answer length only and no token counts. The settings accept more, for example up to 4,096 output tokens. A Passage is a piece of a document that search returns, and a reranker reorders passages (off by default in the code, on in dev and production with Cohere Rerank 3.5; [Configuration reference](../deploy/configuration-reference.md)). The sizes and totals below are for 12 passages and no Rerank, and we have not recomputed them for the reranker.
+In order to bound the cost, we size each input at its maximum for the default settings, because the recorded dev answers hold latency and answer length only and no token counts. The settings accept more, for example up to 4,096 output tokens. A Passage is a piece of a document that search returns, and a reranker reorders passages. The code leaves the reranker off, and the deploys set a reranker model, as the [configuration reference](../deploy/configuration-reference.md) lists. The sizes and totals below are for 12 passages and no Rerank, and we have not recomputed them for the reranker.
 
 | Input | Upper bound | Derivation |
 |---|---:|---|

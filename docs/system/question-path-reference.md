@@ -92,7 +92,7 @@ In order to treat every question the same way, the answer path runs the fixed 6 
 
 ## Stages 5 to 8 of the RAG pipeline
 
-In order to turn an allowed question into a cited answer, the generation step retrieves passages (stage 5), reranks them when a reranker is set (stage 6) and calls the model (stage 7), and the Answer policy then checks the reply (stage 8). Generation makes the embedding call, the vector search, the Rerank (when a reranker is set, as in dev and production) and the model call, with one rewrite call first for a follow-up, and all these calls use the one cap unit of this question.
+In order to turn an allowed question into a cited answer, the generation step retrieves passages (stage 5), reranks them when a reranker is set (stage 6) and calls the model (stage 7), and the Answer policy then checks the reply (stage 8). Generation makes the embedding call, the vector search, the Rerank (when a reranker is set) and the model call, with one rewrite call first for a follow-up, and all these calls use the one cap unit of this question.
 
 ??? example "The generation: Converse with hybrid search"
 
@@ -129,7 +129,7 @@ The retriever turns each vector into a Passage in one place only, and citations 
 
 ### Stage 6: Reranking
 
-Reranking runs in a deploy that sets a reranker model, and the code leaves it off without one. Dev and production set Cohere Rerank 3.5, so every question there is reranked. To read the reasons for this choice, see [the decision on the 2 stacks](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md). No Bedrock reranker exists in `eu-west-1`, so the Rerank call goes to eu-central-1, the only EU Region that has it. Without a reranker, retrieval still fuses keyword and vector rankings (stage 5).
+Reranking runs in a deploy that sets a reranker model, and the code leaves it off without one. The deploys set a reranker model, so every question there is reranked, and the [configuration reference](../deploy/configuration-reference.md) names the model. To read the reasons for this choice, see [the decision on the 2 stacks](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md). No Bedrock reranker exists in `eu-west-1`, so the Rerank call goes to eu-central-1, the only EU Region that has it. Without a reranker, retrieval still fuses keyword and vector rankings (stage 5).
 
 With a reranker, retrieval fetches 100 candidates by default (`rerankCandidates`), and Rerank keeps 20 by default (`passagesToModel`), never more than the candidates; without one, retrieval returns 12 by default (`numberOfResults`). To see or change these defaults, read the [configuration reference](../deploy/configuration-reference.md#required-context-keys). The generation step reranks the passages before it calls Converse. A failed or empty Rerank ends the question with a retrieval error, and a failed Converse call ends it with a generation error. The audit record lists the passages sent to the model, in prompt order.
 

@@ -114,7 +114,7 @@ The RAG pipeline turns a source document into a checked answer in 8 stages. Bedr
 | 3. Embedding | Each passage becomes a vector, made with the embedding model. | The Bedrock Knowledge Base |
 | 4. Index | The vectors are stored in S3 Vectors. | The Bedrock Knowledge Base |
 | 5. Retrieval | The question is embedded and the index is searched. | The query Lambda |
-| 6. Reranking | Bedrock Rerank reorders the passages. Dev and production set a reranker model, and the code skips this stage when none is set. | The query Lambda |
+| 6. Reranking | Bedrock Rerank reorders the passages. The code skips this stage when no reranker model is set. | The query Lambda |
 | 7. Generation | `Converse` writes the answer. | The query Lambda |
 | 8. Answer policy | The answer is checked before release. | The query Lambda |
 
