@@ -1003,8 +1003,8 @@
   {
     "path": "docs-overrides/main.html",
     "type": "file",
-    "summary": "Adds the SVG icon and the Apple touch icon links to every page head.",
-    "details": "Extends the theme's base.html and fills its extrahead block.",
+    "summary": "Provides the docs header, palette and search controls, and icon links.",
+    "details": "Extends the theme with the HIBA wordmark and a compact Documentation title while retaining the full site name for accessible links.",
     "key": []
   },
   {
@@ -4457,8 +4457,8 @@
   {
     "path": "docs/assets/logo.svg",
     "type": "file",
-    "summary": "Logo of the docs site.",
-    "details": "Used in the site header and in the slide deck components.",
+    "summary": "HIBA wordmark with an integrated roof and baseline.",
+    "details": "A self-contained SVG with vector letterforms. The header displays a white version in dark mode.",
     "key": []
   },
   {
@@ -4625,8 +4625,8 @@
   {
     "path": "docs/index.md",
     "type": "file",
-    "summary": "Home page of the documentation site: the Start here list, the reading path for each role and a table of every page.",
-    "details": "Each table follows a menu section and says which question each page answers. A last table lists the repository pages outside the site.",
+    "summary": "Documentation home with an example answer, 6 task guides, a question walkthrough and reference links.",
+    "details": "Keeps the full HIBA name and a labelled static example. Collapsed directories list every site page and the repository references.",
     "key": []
   },
   {
@@ -4779,8 +4779,8 @@
   {
     "path": "docs/stylesheets/extra.css",
     "type": "file",
-    "summary": "Custom CSS for the docs site: page frame, navigation, reading type and home directory.",
-    "details": "",
+    "summary": "Custom CSS for the docs frame, navigation, reading type and responsive home page.",
+    "details": "Styles the split introduction, example answer, guide cards and walkthrough in light and dark themes.",
     "key": []
   },
   {

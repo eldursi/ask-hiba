@@ -9,6 +9,29 @@ import { repoPath } from './support/repo.js';
 const extraCss = () => readDoc('docs/stylesheets/extra.css');
 
 describe('home page role cards CSS matches docs/index.md', () => {
+  it('keeps the full name, labelled static example and 6 task guides on the home page', () => {
+    const index = readDoc('docs/index.md');
+
+    expect(index).toContain('# Home of Intelligent Business Answers (HIBA)');
+    expect(index).toContain('class="hiba-answer-example"');
+    expect(index).toContain('Illustrative');
+    expect(index).toContain('[1] Release guide</a>');
+    expect(index).not.toMatch(/<(?:input|form|textarea)\b/);
+    const cards = index.split('<div class="hiba-role-cards" markdown>')[1]!.split('</div>')[0]!;
+    expect(cards.match(/^\| <svg /gm)).toHaveLength(6);
+    for (const target of [
+      'system/journey-employee.md',
+      'system/journey-content-owner.md',
+      'system/status-and-risks.md',
+      'RUNBOOK.md',
+      'developer-getting-started.md',
+      'deployer-guide.md',
+    ]) {
+      expect(cards).toContain(`](${target})`);
+    }
+    expect(index).toContain('??? note "Every page, by menu section"');
+  });
+
   it('wraps the role table in .hiba-role-cards with md_in_html enabled and no stale #who-are-you selector', () => {
     const index = readDoc('docs/index.md');
     const mkdocs = readDoc('mkdocs.yml');

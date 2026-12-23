@@ -31,7 +31,8 @@ code{background:var(--code-bg);color:var(--code-ink);border:1px solid var(--line
 header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .top-inner{max-width:90rem;margin:0 auto;padding:0 .2rem;height:2.4rem;display:flex;align-items:center}
 .brand{display:flex;align-items:center;flex:1;min-width:0;white-space:nowrap;color:var(--ink);text-decoration:none;font-size:.9rem;font-weight:750;line-height:2.4rem}
-.brand img{width:1.2rem;height:1.2rem;display:block;margin:.6rem;flex:none}
+.brand img{width:3.8rem;height:1.9rem;display:block;margin:.3rem .6rem;flex:none}
+body[data-md-color-scheme="slate"] .brand img{filter:brightness(0) invert(1)}
 .brand .name{margin-left:1rem;overflow:hidden;text-overflow:ellipsis}
 .brand .topic{margin-left:.6rem;color:var(--ink2);font-weight:600}
 /* The views list copies the docs site's navigation sidebar (.md-nav in extra.css); below the width where the
