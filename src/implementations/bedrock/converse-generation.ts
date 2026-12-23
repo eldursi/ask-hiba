@@ -214,7 +214,7 @@ export class ConverseGeneration implements AnswerGeneration {
   }
 
   // 1 Converse call, temperature 0, no guardrail: the rewrite only shapes the search. A failed or
-  // empty rewrite searches with the original question, with a step (the answer continues without it).
+  // empty or token-capped rewrite searches with the original question, with a step (the answer continues without it).
   private async rewrite(question: string, history: readonly Turn[], events: Step[]): Promise<string> {
     try {
       const out = (await this.model.send(
@@ -226,7 +226,7 @@ export class ConverseGeneration implements AnswerGeneration {
         }),
       )) as ConverseCommandOutput;
       const text = replyText(out).trim();
-      if (text !== '') return text;
+      if (text !== '' && out.stopReason !== 'max_tokens') return text;
     } catch {
       // Fall through: a rewrite fault is not an answer fault.
     }

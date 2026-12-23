@@ -3,7 +3,7 @@
 // answer-generation-fake-contract.test.ts. The 3 SDK calls are faked by command type: no AWS.
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import { RerankCommand } from '@aws-sdk/client-bedrock-agent-runtime';
-import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
+import { ConverseCommand, type StopReason } from '@aws-sdk/client-bedrock-runtime';
 import { ConverseGeneration, parseCitationMarkers, type ConverseGenerationConfig } from './converse-generation.js';
 import type { Retriever } from '../../modules/interfaces/retriever.js';
 import type { Passage } from '../../core/entities/entities.js';
@@ -554,7 +554,9 @@ describe('ConverseGeneration: follow-ups', () => {
   ];
   const isRewrite = (c: ConverseCommand) => /standalone/.test(c.input.system?.[0]?.text ?? '');
 
-  const followUp = (opts: { rewrite?: string | Error; config?: Partial<ConverseGenerationConfig> } = {}) => {
+  const followUp = (
+    opts: { rewrite?: string | Error; stopReason?: StopReason; config?: Partial<ConverseGenerationConfig> } = {},
+  ) => {
     const searched: string[] = [];
     const calls: ConverseCommand[] = [];
     const retriever: Retriever = async (q) => {
@@ -567,7 +569,10 @@ describe('ConverseGeneration: follow-ups', () => {
         calls.push(c);
         const text = isRewrite(c) ? (opts.rewrite ?? 'Who owns the alpha service?') : 'Team A. [1]';
         if (text instanceof Error) throw text;
-        return { output: { message: { role: 'assistant', content: [{ text }] } } };
+        return {
+          output: { message: { role: 'assistant', content: [{ text }] } },
+          stopReason: isRewrite(c) ? (opts.stopReason ?? 'end_turn') : 'end_turn',
+        };
       },
     };
     const generation = new ConverseGeneration(model, { ...CONFIG, retriever, ...opts.config });
@@ -674,6 +679,22 @@ describe('ConverseGeneration: follow-ups', () => {
     const { generation, rewrites } = followUp();
     await generation.generate({ text: 'and for production?' }, HISTORY);
     expect(rewrites()[0]!.input.modelId).toBe(MODEL);
+  });
+
+  it('a rewrite that hits the token cap searches with the full original question and records failure', async () => {
+    const question = 'Describe the deployment constraints. '.repeat(90) + 'Also explain rollback for checkout-api.';
+    const { generation, searched, answers } = followUp({
+      rewrite: 'Describe the deployment constraints.',
+      stopReason: 'max_tokens',
+    });
+    const out = await generation.generate({ text: question }, HISTORY);
+    if (!out.ok) throw new Error('expected a Draft');
+    expect(searched).toEqual([question]);
+    expect(out.value.evidence.steps).toEqual([{ step: 0, type: 'rewrite-failed' }]);
+    expect(out.value.text).toBe('Team A.');
+    expect(answers()[0]!.input.messages!.at(-1)!.content![1]).toEqual({
+      guardContent: { text: { text: question } },
+    });
   });
 
   for (const [label, rewrite] of [
