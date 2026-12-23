@@ -565,7 +565,7 @@ describe('listing outcomes', () => {
 });
 
 describe('recovery in the owner mark write', () => {
-  it('the owner mark write moves inFlight to refetch, logs RAG_INGEST_RECOVERED, and comes before the listing', async () => {
+  it('the owner mark write moves inFlight to refetch, logs ASK_HIBA_INGEST_RECOVERED, and comes before the listing', async () => {
     const s3 = new FakeS3();
     seed(s3, state({ refetch: ['z.md'], inFlight: ['a.md', 'b.md', 'z.md'] }));
     const c = call(s3, () => ({ paused: stage('p2') }));

@@ -45,7 +45,7 @@ export const PLACEHOLDER_CONFIG = {
 
 /** Writes a config to a new temporary folder and returns its path. */
 export const writeConfig = (config: unknown = FILLED_CONFIG): string => {
-  const path = join(mkdtempSync(join(tmpdir(), 'rag-config-')), 'production.json');
+  const path = join(mkdtempSync(join(tmpdir(), 'ask-hiba-config-')), 'production.json');
   writeFileSync(path, JSON.stringify(config));
   return path;
 };

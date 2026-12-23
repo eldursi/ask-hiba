@@ -36,7 +36,7 @@ When a record is missing, it matters which kind of request it was, because the k
 | Answered | The audit error (502 `audit/backend-unavailable`) instead of the answer: the request is refused | A real defect: every delivered answer has a record |
 | Rejected at the API entry: a disallowed origin, a wrong content type, a malformed body | The rejection as usual: best effort | Nothing: the request can still have arrived |
 | Blocked by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XXError`, `5XXError`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
-| Rate-limited by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `rag request limited` (hashed user only). |
+| Rate-limited by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `ask-hiba request limited` (hashed user only). |
 
 The API entry ignores an audit failure on purpose, so that a flood of malformed requests cannot turn an audit-store problem into a 500 outage. In front of the Lambda sit the API Gateway stage throttle and the Backstage limits, which the [Question path reference](system/question-path-reference.md#limits-on-the-question-path) lists. To see what each failure returns, read the [failure modes error overview](system/failure-modes.md#error-overview).
 
@@ -186,7 +186,7 @@ We have not checked this list action by action on a deployed stack.
 # The sync fires from 1 EventBridge Scheduler schedule per source.
 for NAME in $(aws scheduler list-schedules \
   --query "Schedules[?contains(Name,'ImportSourceSchedule')].Name" --output text); do
-  SCHEDULE_FILE=$(mktemp "${TMPDIR:-/tmp}/rag-schedule.XXXXXXXX")
+  SCHEDULE_FILE=$(mktemp "${TMPDIR:-/tmp}/ask-hiba-schedule.XXXXXXXX")
   # update-schedule replaces the whole schedule, so it repeats every field with the new state.
   aws scheduler get-schedule --name "$NAME" --output json > "$SCHEDULE_FILE" && \
   aws scheduler update-schedule --name "$NAME" --state DISABLED \
@@ -238,7 +238,7 @@ In order to take withdrawn content out of the answers, we rely on the sync for t
 
 | Case | Removed by the next sync? | Signal | Action |
 |---|---|---|---|
-| Deleted at the source: a GitLab file deleted or renamed, or a Confluence page gone from every configured space | Yes: marked removed, even when that run is otherwise incomplete. Its vectors stay until a Knowledge Base ingestion job ends `COMPLETE`. | The email "RAG sync: index failed", when the Knowledge Base ingestion job fails | None. If the removal cannot wait, confirm that the ingestion job ended `COMPLETE`, or use the procedure below. |
+| Deleted at the source: a GitLab file deleted or renamed, or a Confluence page gone from every configured space | Yes: marked removed, even when that run is otherwise incomplete. Its vectors stay until a Knowledge Base ingestion job ends `COMPLETE`. | The email "ask-hiba sync: index failed", when the Knowledge Base ingestion job fails | None. If the removal cannot wait, confirm that the ingestion job ended `COMPLETE`, or use the procedure below. |
 | Marked deprecated: front matter `deprecated: true`, or the Confluence `deprecated` label, even when only the label changed | Yes: the sync rewrites the metadata file, and retrieval drops the document. The space listing reads the labelled pages, so a label-only change is fetched. | none | None |
 | A newer version is held back: not UTF-8 text, a metadata file that is malformed or over the size cap, or a read that failed in 3 runs | Not cited: the old object stays, but its metadata file turns `deprecated: true`. | `GitLabImportHeldBackAlarm` or `ConfluenceImportHeldBackAlarm` (`HeldBackDocuments-<source>`) | Fix the document at the source. |
 | A project or space cannot be listed: private, archived, unreadable to the token, or a GitLab project with an empty repository | No: it is marked unreadable and keeps its text, and answers look normal. | `GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm` (`StaleProjects-<source>`), `index.partial` | The procedure below |
@@ -277,7 +277,7 @@ We use this procedure when a project, a space or a file must leave the answers b
    ```
 
 3. [Start a sync by hand](#start-a-sync-by-hand) for that source; the schedules can be off.
-4. Confirm that the Knowledge Base ingestion job ended `COMPLETE`, not `FAILED` or `STOPPED`. A deleted S3 object keeps its vectors (the stored lists of numbers that the search uses) until an ingestion job succeeds, so a missing S3 object alone does not show that the vectors are gone. A failed or stopped job sends the email "RAG sync: index failed". Start another sync to retry the job even when the source has not changed.
+4. Confirm that the Knowledge Base ingestion job ended `COMPLETE`, not `FAILED` or `STOPPED`. A deleted S3 object keeps its vectors (the stored lists of numbers that the search uses) until an ingestion job succeeds, so a missing S3 object alone does not show that the vectors are gone. A failed or stopped job sends the email "ask-hiba sync: index failed". Start another sync to retry the job even when the source has not changed.
 5. Ask a question about the withdrawn text in a new conversation and check that the answer does not use it. Check S3 too, and record the result. Existing conversations can keep cited passages until they expire, so this check uses a new conversation.
 
 If every answer must stop during the incident, we use the [Spend stop](#spend-stop) and clear it before the verification question. It does not retract delivered answers, delete stored passages, or cancel work already in progress.
@@ -672,7 +672,7 @@ If the query returns an error or a row of 0, report the exact output and stop.
 
 In order to find the questions the system could not answer, the Owner runs a CloudWatch Logs Insights saved query every Monday, by hand in the CloudWatch console. It lists the questions refused with a `no-evidence` or `non-answer-check` step and leaves out refusals that also carry a `guardrail-intervened` step:
 
-1. Open CloudWatch, Logs Insights, "Queries", and choose "RAG unanswered questions (run for 7 days)".
+1. Open CloudWatch, Logs Insights, "Queries", and choose "ask-hiba unanswered questions (run for 7 days)".
 2. Set the time range to the last 7 days. A saved query keeps no time range, so you must set it.
 3. Run it. It selects the log group `/ask-hiba/audit-retrieval` itself.
 

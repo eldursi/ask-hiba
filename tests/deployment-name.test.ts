@@ -126,7 +126,7 @@ const TODAY = [
   'ask-hiba-grounding-guardrail',
   'ask-hiba-query-api',
   '/ask-hiba/query-api-url',
-  'RAG unanswered questions (run for 7 days)',
+  'ask-hiba unanswered questions (run for 7 days)',
   'ask-hiba-aws-services',
   'ask-hiba-anomalies',
   'AskHibaRetrievalStack-generation-5a9adfc2',

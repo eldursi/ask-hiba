@@ -19,7 +19,7 @@ const APP_PROFILE = `arn:aws:bedrock:eu-west-1:${ACCOUNT}:application-inference-
 
 // A fake AWS CLI whose profile resolves to the given destination regions.
 const fakeAwsOnPath = (regions: string[]): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'rag-fake-aws-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ask-hiba-fake-aws-'));
   const models = regions.map((r) => `{"modelArn":"arn:aws:bedrock:${r}::foundation-model/anthropic.fake"}`).join(',');
   writeFileSync(
     join(dir, 'aws'),
@@ -92,7 +92,7 @@ describe('deploy:review runs the model Region check before cdk diff', () => {
       confluenceBaseUrl: 'https://company.atlassian.net',
       opsAlertEmail: 'ops@example.com',
     };
-    const dir = mkdtempSync(join(tmpdir(), 'rag-review-'));
+    const dir = mkdtempSync(join(tmpdir(), 'ask-hiba-review-'));
     writeFileSync(join(dir, 'production.json'), JSON.stringify(config));
     const { code, stderr } = await spawn(
       [

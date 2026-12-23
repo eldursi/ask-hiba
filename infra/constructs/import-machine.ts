@@ -127,7 +127,7 @@ export class ImportSource extends Construct {
     const requestSent = Succeed.jsonata(this, 'RequestSent');
     const notifyFailure = notify(this, 'NotifyImportFailed', {
       topic,
-      subject: 'RAG sync: import failed',
+      subject: 'ask-hiba sync: import failed',
       source: '{% $states.input.source %}',
     });
     notifyFailure.addCatch(importFailed).next(importFailed);

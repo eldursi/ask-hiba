@@ -7,7 +7,7 @@ const markerTitle = (sourceNumber: number | string): string => {
 };
 
 /** The attribute `citationLinker` puts on each link it makes: text written in an answer cannot set it. */
-export const MARKER_ATTRIBUTE = 'data-rag-marker';
+export const MARKER_ATTRIBUTE = 'data-ask-hiba-marker';
 
 /**
  * The few fields of a Markdown syntax tree node (mdast, the tree react-markdown parses into) that

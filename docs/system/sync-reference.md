@@ -153,7 +153,7 @@ ImportSource locks the source, imports each project or space in a child executio
 | `MarkLockDraining` | Marks the lock as draining, with `draining` and `drainUntil` on the lock item, so that no new call starts. |
 | `WaitForDrain` | Waits 960 s, the drain, for importer calls that can still be writing. |
 | `ReleaseSourceLock` | Deletes the lock if this execution is the owner. |
-| `NotifyImportFailed` | Sends one email, "RAG sync: import failed", with the error that ended the import. When `MarkLockDraining` or `ReleaseSourceLock` fails too, the email adds that error after it. |
+| `NotifyImportFailed` | Sends one email, "ask-hiba sync: import failed", with the error that ended the import. When `MarkLockDraining` or `ReleaseSourceLock` fails too, the email adds that error after it. |
 | `ImportFailed` | Ends the execution as failed. |
 
 Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, and calls it again until it gets a final result. The importer returns one of 4 statuses: `more`, `retry`, `complete` and `failed`. The table lists `failed` once for each of its 2 errors, so it has 5 rows.
@@ -166,7 +166,7 @@ Each child calls the importer Lambda, the function that reads one project or spa
 | `failed`, with `ListingUnavailable` | The listing failed, or the source asked for a pause of more than 3,600 s while it was listed. | Returns the result. |
 | `failed`, with `DocumentReadFailed` | A listed document was unread, or the source asked for a pause of more than 3,600 s while a document was read. | Returns the result. |
 
-The importer never returns a `retry` above 3,600 s. A longer `Retry-After` fails that project or space at once, so the child never waits more than 1 hour, and the other children continue. The importer does not shorten the wait: it does not call the source again before the requested time. Exactly 3,600 s still waits. A listing keeps its saved progress and is recorded as unreadable, with the seconds asked for in the reason. A read keeps its saved list of documents and logs 1 `RAG_INGEST_WAIT_TOO_LONG` line, and no failure is counted for the document. The next scheduled import tries again.
+The importer never returns a `retry` above 3,600 s. A longer `Retry-After` fails that project or space at once, so the child never waits more than 1 hour, and the other children continue. The importer does not shorten the wait: it does not call the source again before the requested time. Exactly 3,600 s still waits. A listing keeps its saved progress and is recorded as unreadable, with the seconds asked for in the reason. A read keeps its saved list of documents and logs 1 `ASK_HIBA_INGEST_WAIT_TOO_LONG` line, and no failure is counted for the document. The next scheduled import tries again.
 
 Any other result, or an importer error, ends the child as `unsafe`, because the call can still be writing. A child never ends as failed. The only error the machine retries is a Lambda throttle (`Lambda.TooManyRequestsException`), up to 6 times with a wait that starts at 30 s, doubles and stops at 300 s, because a throttled call never ran.
 
@@ -211,7 +211,7 @@ An import is unsafe in 4 cases: a child answered `unsafe`, cleanup ended with de
       IR -->|every project or space unreadable,<br/>or invalid result| RL["ReleaseSourceLock<br/>delete lock#n if owner"]
       SR --> RS(["RequestSent<br/>lock kept for IndexSource"])
       MD --> DR["WaitForDrain<br/>wait for the drain"] --> RL
-      RL --> NF["NotifyImportFailed<br/>RAG sync: import failed"] --> IF(["ImportFailed"])
+      RL --> NF["NotifyImportFailed<br/>ask-hiba sync: import failed"] --> IF(["ImportFailed"])
       AI -.error.-> RL
       MAP -.Map Run failed.-> MD
       CL -.error.-> MD
@@ -240,7 +240,7 @@ An importer call has 900 s, and a large project or space needs many calls. In or
 
 1. The call first checks the event and the source lock: the owner, the expiry and the draining flag. It checks the lock again before every batch, and a call that lost the lock (`LockLost`) writes nothing more. A batch already in flight finishes.
 2. The call reads the state file. If nothing is left to do (for GitLab, the head equals the stored cursor), it returns `complete` with 0 writes. A live owner mark of another call refuses the new call (`ScopeOwned`), and the child ends `unsafe`.
-3. A call with in-flight keys, or with documents to fetch or remove, writes its owner mark in the state file before it writes them. A call that only saves a listing or moves the cursor writes the state file once, with no owner mark, on the same ETag condition. The owner mark write also moves the keys that an earlier dead call left in flight into a refetch list, and logs a recovery event (`RAG_INGEST_RECOVERED`). It deletes nothing.
+3. A call with in-flight keys, or with documents to fetch or remove, writes its owner mark in the state file before it writes them. A call that only saves a listing or moves the cursor writes the state file once, with no owner mark, on the same ETag condition. The owner mark write also moves the keys that an earlier dead call left in flight into a refetch list, and logs a recovery event (`ASK_HIBA_INGEST_RECOVERED`). It deletes nothing.
 4. The call lists the changes, or resumes the listing that a paused call saved in the state file. It plans the work with rules that read no data from the source and write nothing, removes the gone documents, then fetches and writes the rest in batches of 25 documents. Before each batch the state file names the keys of the batch as in flight, and after the batch it records the new versions, SHA-256 values and ETags. As a result, a stop loses at most 25 documents of work.
 5. When less than 120 s of the call is left, the call stops between documents, saves the listing, clears the owner mark and returns `more`.
 6. The cursor moves only when no document of the scope is unread or pending. At the end of every normal call the owner mark is cleared.
@@ -269,7 +269,7 @@ In order to index the imported documents and record the last complete sync, Inde
 | `GetJob` | Reads the job. A transient read error (a timeout, a server error or a throttle) waits for the next poll, and any other error goes to `FinaliseResult`. |
 | `CheckJobAndOutcome` | Sends a running job back to `WaitJob`, and an ended job (COMPLETE, FAILED or STOPPED) to `FinaliseResult`. It runs a second time after `FinaliseResult`, and reads the outcome: `indexed`, `superseded` or `released` with the reason `importIncomplete` go to `Done`, and any other outcome goes to `NotifyIndexFailed`, with the reason, or the status when there is no reason, as the error of the email. |
 | `FinaliseResult` | Calls the FinaliseResult Lambda, which decides the result. When the Lambda itself fails after 3 retries, IndexSource sends the email and keeps the lock. |
-| `NotifyIndexFailed` | Sends one email, "RAG sync: index failed". |
+| `NotifyIndexFailed` | Sends one email, "ask-hiba sync: index failed". |
 | `Done` | Ends a successful run: `indexed`, `superseded` or `importIncomplete`. |
 | `IndexFailed` | The Fail state that ends every other run. |
 
@@ -279,7 +279,7 @@ The client token of the ingestion job (`ClientToken`) is the SHA-256 of the run 
 
 IndexSource polls the job every 60 s. There is no poll limit; the 24-hour timeout is the bound.
 
-When the job ends, the FinaliseResult Lambda decides the outcome as listed in [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult) and [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends). A rejected request never releases another owner's lock. After a clean commit, FinaliseResult publishes the metric of the last complete sync (`LastCompleteSyncUpdated`) on a best-effort basis. A failed publish logs `RAG_SYNC_METRIC_FAILED`, returns success with `metricPublished: false`, and changes nothing else: it cannot start a job, reverse the commit or restore the lock.
+When the job ends, the FinaliseResult Lambda decides the outcome as listed in [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult) and [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends). A rejected request never releases another owner's lock. After a clean commit, FinaliseResult publishes the metric of the last complete sync (`LastCompleteSyncUpdated`) on a best-effort basis. A failed publish logs `ASK_HIBA_SYNC_METRIC_FAILED`, returns success with `metricPublished: false`, and changes nothing else: it cannot start a job, reverse the commit or restore the lock.
 
 ??? example "The index phase on AWS"
 
@@ -302,7 +302,7 @@ When the job ends, the FinaliseResult Lambda decides the outcome as listed in [T
       GJ -.other error.-> FR
       FR --> FN
       FN -->|indexed, superseded,<br/>import incomplete| DN(["Done"])
-      FN -->|any other outcome| NT["NotifyIndexFailed<br/>RAG sync: index failed"]
+      FN -->|any other outcome| NT["NotifyIndexFailed<br/>ask-hiba sync: index failed"]
       AR -.error - LockLost, RequestRejected.-> NT
       RJ -.error, lock kept.-> NT
       FR -.Lambda error.-> NT
@@ -482,7 +482,7 @@ The scope run keeps 5 rules:
 - A deleted document loses its object. A key that a finished inventory does not list loses its object and its metadata file, body first. After a GitLab compare, a key goes only on an explicit removal. The data source deletes the vectors of a removed object (`dataDeletionPolicy: 'DELETE'`).
 - A listing error stops the call. A project or space that the source cannot list ends its call `failed` with `ListingUnavailable`, before any removal. The state file keeps its documents and records the scope as unreadable, so a source outage never deletes the corpus. A state file that does not parse also stops the call (`StateCorruptError`).
 - The listing asks only for changes. GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), which takes 2 source calls when nothing changed. It fetches only the paths that the compare reports, and it walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed. In each space, the Confluence importer also lists the pages that carry the deprecated label. The parent id is not a change token.
-- A document that cannot be indexed is held back. The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget ([stage 4](#stage-4-index)). A body has no size cap. The importer keeps any stored older version, marks it `deprecated: true`, and writes one log line for the document (`RAG_INGEST_HELD_BACK`). A held-back document does not make the import incomplete, but it makes `partial` true. To see the retry rules, read [The state file of a scope](#the-state-file-of-a-scope).
+- A document that cannot be indexed is held back. The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget ([stage 4](#stage-4-index)). A body has no size cap. The importer keeps any stored older version, marks it `deprecated: true`, and writes one log line for the document (`ASK_HIBA_INGEST_HELD_BACK`). A held-back document does not make the import incomplete, but it makes `partial` true. To see the retry rules, read [The state file of a scope](#the-state-file-of-a-scope).
 
 Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer keeps identifier metadata from the front matter for evaluation drafting.
 

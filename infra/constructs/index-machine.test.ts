@@ -224,7 +224,7 @@ describe('IndexSource', () => {
       expect(finalisePayload(r)).toEqual({ request: REQUEST, execution: EXECUTION, job });
       expect(r).toMatchObject({ status: 'FAILED', end: { state: 'IndexFailed' } });
       expect(input(r, 'NotifyIndexFailed')).toMatchObject({
-        Subject: 'RAG sync: index failed',
+        Subject: 'ask-hiba sync: index failed',
         Message: { source: 'gitlab', error: 'jobFailed', execution: EXECUTION.Id },
       });
     });

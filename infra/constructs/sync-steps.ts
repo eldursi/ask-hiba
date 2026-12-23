@@ -47,7 +47,7 @@ export const IMPORT_OWNER = `{% '${OWNERS.importPrefix}' & $states.context.Execu
 
 export interface NotifyProps {
   readonly topic: ITopic;
-  /** Fixed per machine, for example `RAG sync: import failed`. */
+  /** Fixed per machine, for example `ask-hiba sync: import failed`. */
   readonly subject: string;
   /** A JSONata expression that names the source. */
   readonly source: string;

@@ -119,7 +119,7 @@ export const assertGroundingGuardrail = async (
 ): Promise<void> => {
   const problems = await liveGuardrailProblems(region, expectedThreshold, stackName);
   if (problems.length > 0) {
-    throw new Error(`grounding guardrail read-back failed (D-291): ${problems.join('; ')}`);
+    throw new Error(`grounding guardrail read-back failed: ${problems.join('; ')}`);
   }
   console.log(
     'PASS grounding guardrail: published version READY, Standard tier, 1 GROUNDING filter (BLOCK, enabled), EU profile',

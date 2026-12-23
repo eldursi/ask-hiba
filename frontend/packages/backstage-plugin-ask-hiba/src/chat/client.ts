@@ -52,7 +52,7 @@ export interface RagQueryOptions extends RagRequestOptions {
 }
 
 /**
- * Framework-agnostic client for the RAG backend's `/query` and `/feedback` endpoints.
+ * Framework-agnostic client for the ask-hiba backend's `/query` and `/feedback` endpoints.
  * Never throws on HTTP-level failures (4xx/5xx) or malformed bodies - those are reported
  * through the returned discriminated result. Only truly unexpected internal errors would
  * escape as a rejected promise, and both public methods guard against that themselves.
@@ -87,7 +87,7 @@ export class RagClient {
     } catch (err) {
       // A host that cannot tell us where the API is cannot be asked a question. Reported as a
       // normal error result, because this method's contract is that it never rejects.
-      return { ok: false, status: 0, error: toRequestError(err, signal, 'Could not resolve the RAG API URL') };
+      return { ok: false, status: 0, error: toRequestError(err, signal, 'Could not resolve the ask-hiba API URL') };
     }
 
     // Re-checked, because resolving the base URL is an async round-trip in Backstage

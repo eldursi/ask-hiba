@@ -253,7 +253,7 @@ describe('the result of the call (contracts/sync-protocol.contract.json)', () =>
     expect(
       parseState('gitlab', SCOPE, new TextDecoder().decode(s3.objects.get(stateKey('gitlab', SCOPE))!.body)).unreadable,
     ).toMatchObject({ reason: 'HTTP 503 after retries' });
-    expect(bad.errors.some((l) => l.startsWith('RAG_INGEST_PROJECT_STALE '))).toBe(true);
+    expect(bad.errors.some((l) => l.startsWith('ASK_HIBA_INGEST_PROJECT_STALE '))).toBe(true);
     const good = setUp({}, s3);
     expect(await scopeCall({ ...EVENT, projectOrSpace: 'g/q' }, fixedContext(900_000), good.deps)).toEqual({
       status: 'complete',
@@ -379,7 +379,7 @@ describe('the last good sync is read only for a failed listing', () => {
   });
 });
 
-describe('RAG_INGEST_SCOPE_DONE', () => {
+describe('ASK_HIBA_INGEST_SCOPE_DONE', () => {
   const payload = (lines: string[]) =>
     lines
       .filter((l) => l.startsWith(`${SCOPE_DONE_LOG_TERM} `))

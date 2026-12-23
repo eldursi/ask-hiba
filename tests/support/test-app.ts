@@ -27,7 +27,7 @@ afterAll(() => {
 
 /** A fresh outdir that is removed when the test file ends (for code that builds its own `App`, such as `buildApp`). */
 export const testOutdir = (): string => {
-  const outdir = mkdtempSync(join(tmpdir(), 'rag-synth-'));
+  const outdir = mkdtempSync(join(tmpdir(), 'ask-hiba-synth-'));
   outdirs.push(outdir);
   return outdir;
 };

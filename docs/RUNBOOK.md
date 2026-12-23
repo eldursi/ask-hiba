@@ -6,16 +6,16 @@ In order to respond to an alarm email, find its id in the table below and do wha
 |---|---|---|
 | [`ConfluenceImportDurationAlarm`](#an-importer-call-runs-long) | A Confluence importer call ran for 840 s or longer (its timeout is 900 s). | Act only if `ConfluenceImportErrorsAlarm` fires with it. |
 | [`ConfluenceImportErrorsAlarm`](#an-importer-fails) | The Confluence importer Lambda failed, and the import fails. | Read the importer log and the "import failed" email. |
-| [`ConfluenceImportHeldBackAlarm`](#a-document-is-held-back) | A Confluence document was held back, and retrieval drops it. | Read `RAG_INGEST_HELD_BACK` in the importer log; fix the document at the source. |
-| [`ConfluenceImportStaleProjectAlarm`](#a-project-or-space-cannot-be-listed) | A Confluence space could not be listed, and it keeps its documents. | Read `RAG_INGEST_PROJECT_STALE` in the importer log. |
+| [`ConfluenceImportHeldBackAlarm`](#a-document-is-held-back) | A Confluence document was held back, and retrieval drops it. | Read `ASK_HIBA_INGEST_HELD_BACK` in the importer log; fix the document at the source. |
+| [`ConfluenceImportStaleProjectAlarm`](#a-project-or-space-cannot-be-listed) | A Confluence space could not be listed, and it keeps its documents. | Read `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log. |
 | [`CostControlBudgetWatcherErrorsAlarm`](#the-budget-watcher-fails) | The Budget watcher Lambda failed, so a budget breach does not set the Spend stop. | Read the Budget watcher's log. During a breach, set the Spend stop by hand. |
 | [`CostControlBudgetWatcherUnrecognisedAlarm`](#the-budget-watcher-cannot-read-a-message) | The Budget watcher could not identify a message as a Budgets notification. | Read the log line. If it was a real breach, set the Spend stop by hand. |
 | [`CostControlSpendStopSetAlarm`](#the-spend-stop-is-set) | The Budget watcher set the Spend stop, and every question gets 429. | Confirm the spend in the Billing console. |
 | [`FeedbackNotifyDlqAlarm`](#a-thumbs-down-email-is-lost) | A thumbs-down email is lost. Users are not affected. | Read the Pipe error log. |
 | [`GitLabImportDurationAlarm`](#an-importer-call-runs-long) | A GitLab importer call ran for 840 s or longer (its timeout is 900 s). | Act only if `GitLabImportErrorsAlarm` fires with it. |
 | [`GitLabImportErrorsAlarm`](#an-importer-fails) | The GitLab importer Lambda failed, and the import fails. | Read the importer log and the "import failed" email. |
-| [`GitLabImportHeldBackAlarm`](#a-document-is-held-back) | A GitLab document was held back, and retrieval drops it. | Read `RAG_INGEST_HELD_BACK` in the importer log; fix the document at the source. |
-| [`GitLabImportStaleProjectAlarm`](#a-project-or-space-cannot-be-listed) | A GitLab project could not be listed, and it keeps its documents. | Read `RAG_INGEST_PROJECT_STALE` in the importer log. |
+| [`GitLabImportHeldBackAlarm`](#a-document-is-held-back) | A GitLab document was held back, and retrieval drops it. | Read `ASK_HIBA_INGEST_HELD_BACK` in the importer log; fix the document at the source. |
+| [`GitLabImportStaleProjectAlarm`](#a-project-or-space-cannot-be-listed) | A GitLab project could not be listed, and it keeps its documents. | Read `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log. |
 | [`ImportSourceAbortedExecutionsAlarm`](#an-importsource-run-is-stopped) | Someone stopped an ImportSource run. | Confirm that the stop was intended. |
 | [`ImportSourceScheduleDlqAlarm`](#the-schedule-cannot-start-importsource) | The schedule could not start ImportSource for a source. | Read the message in `ScheduleDlq`. |
 | [`ImportSourceTimedOutExecutionsAlarm`](#an-importsource-run-times-out) | An ImportSource run hit its 12-hour timeout, and no email went out. | Read the last child executions in the run history. Do not redrive. |
@@ -66,9 +66,9 @@ In order to handle a situation that does not start from an alarm, find it in the
 
 - If spend must stop now, set the [Spend stop](operations.md#spend-stop).
 - If a document must stop appearing in answers now, follow the urgent removal in [Withdrawn content](operations.md#withdrawn-content).
-- If a sync email arrived ("RAG sync: import failed" or "index failed"), find its `error` in [Sync failure emails](#sync-failure-emails).
+- If a sync email arrived ("ask-hiba sync: import failed" or "index failed"), find its `error` in [Sync failure emails](#sync-failure-emails).
 - If a thumbs-down email arrived, read [Feedback emails](#feedback-emails).
-- If the Backstage backend log shows "rag upstream call failed", read [The Backstage backend cannot get an answer from the API](#the-backstage-backend-cannot-get-an-answer-from-the-api).
+- If the Backstage backend log shows "ask-hiba upstream call failed", read [The Backstage backend cannot get an answer from the API](#the-backstage-backend-cannot-get-an-answer-from-the-api).
 - If a user reports an error title or status, find it in the [error overview](system/failure-modes.md#error-overview), then read the audit record as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
 
 ## Answering alarms
@@ -173,7 +173,7 @@ Confirm recovery by checking that query Lambda `p95` duration drops below 20,000
 
 ### The Backstage backend cannot get an answer from the API
 
-No alarm covers this failure. The Backstage backend writes the warning "rag upstream call failed" to its own log, not to CloudWatch, when a call to the API ends without a JSON response. The user sees "Backstage could not reach HIBA" (502) or "HIBA did not answer in time" (504).
+No alarm covers this failure. The Backstage backend writes the warning "ask-hiba upstream call failed" to its own log, not to CloudWatch, when a call to the API ends without a JSON response. The user sees "Backstage could not reach HIBA" (502) or "HIBA did not answer in time" (504).
 
 1. Read `failure` in the log line and follow its row below. `route` says whether a question (`/query`) or a feedback report (`/feedback`) failed.
 2. Look in `/ask-hiba/audit-retrieval` for a record of the question at the same time ([Audit record queries](operations.md#audit-record-queries)). If there is one, the question reached the query Lambda, and only the response was lost.
@@ -184,9 +184,9 @@ No alarm covers this failure. The Backstage backend writes the warning "rag upst
 | `timeout` | The API did not answer within `askHiba.timeoutMs` (default 35 seconds). | The chat itself stops waiting after 35 seconds, so this value normally appears only when `askHiba.timeoutMs` is set lower. Check that setting, then follow [Answers are slow](#answers-are-slow). |
 | `invalid-body` | Something answered, but the body is not JSON, for example an HTML page from a proxy. | Check that `askHiba.apiBaseUrl` is the API address, and whether a proxy answers in its place. |
 
-The line holds the route and failure type, and never the question or the user identity. When the API itself returns an error as JSON, the backend does not write this line: it writes "rag request forwarded" with the `status`. A user who closes the chat or stops a question does not cause this line either.
+The line holds the route and failure type, and never the question or the user identity. When the API itself returns an error as JSON, the backend does not write this line: it writes "ask-hiba request forwarded" with the `status`. A user who closes the chat or stops a question does not cause this line either.
 
-After the fix, a question asked in Backstage gets an answer, and the log shows "rag request forwarded" with `status` 200 and no new "rag upstream call failed" lines.
+After the fix, a question asked in Backstage gets an answer, and the log shows "ask-hiba request forwarded" with `status` 200 and no new "ask-hiba upstream call failed" lines.
 
 ## Cost alarms
 
@@ -213,7 +213,7 @@ During a real breach, confirm the manual Spend stop reads back `true` with `get-
 
 ### The Budget watcher cannot read a message
 
-The Budget watcher could not identify a message as a Budgets notification and logged `RAG_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage. The alarm counts over a 1-minute period.
+The Budget watcher could not identify a message as a Budgets notification and logged `ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage. The alarm counts over a 1-minute period.
 
 1. Read the log line.
 2. If it was a real breach, set the [Spend stop](operations.md#spend-stop) by hand.
@@ -252,14 +252,14 @@ Confirm the underlying fix by starting a sync ([Start a sync by hand](operations
 
 ??? note "What does and does not fire this alarm"
 
-    A Lambda error emails "RAG sync: import failed" and ends the run in `ImportFailed`. Each project or space keeps its own state file, and the next schedule resumes from it. A rejected token (HTTP 401) does not fire this alarm, because the listing fails without a Lambda error.
+    A Lambda error emails "ask-hiba sync: import failed" and ends the run in `ImportFailed`. Each project or space keeps its own state file, and the next schedule resumes from it. A rejected token (HTTP 401) does not fire this alarm, because the listing fails without a Lambda error.
 
 ### An importer call runs long
 
 A GitLab or Confluence importer call ran for 840 s or longer (its timeout is 900 s), overrunning its stop margin ([Resume rules of an importer call](system/sync-reference.md#resume-rules-of-an-importer-call)).
 
 1. Act only if the errors alarm of the same importer fires with it, which means a timeout.
-2. Then report the `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer (the fix is a code change to the batch size or time margin, not a setting).
+2. Then report the `ASK_HIBA_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer (the fix is a code change to the batch size or time margin, not a setting).
 
 The alarm returns to `OK` once no invocation reaches 840 s. Confirm the fix on the next run by checking `REPORT Duration` stays under 840 s and the errors alarm stays `OK` (never observed live).
 
@@ -267,20 +267,20 @@ The alarm returns to `OK` once no invocation reaches 840 s. Confirm the fix on t
 
 A GitLab project or a Confluence space could not be listed, and it keeps its documents. When every project or space failed, most often because of a rejected token (HTTP 401), the import failed too.
 
-1. Read `RAG_INGEST_PROJECT_STALE` in the importer log. It names the project or space and the reason.
+1. Read `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log. It names the project or space and the reason.
 2. For a 401, replace the token, as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
 3. If the project or space was withdrawn on purpose, follow [Withdrawn content](operations.md#withdrawn-content).
 4. If the reason reads "the source asked to wait N s, more than the limit of 3600 s", follow [A source asked for a wait of more than 1 hour while it was read](#a-source-asked-for-a-wait-of-more-than-1-hour-while-it-was-read).
 
-Confirm the fix by starting a sync: the project or space's last `RAG_INGEST_SCOPE_DONE` line shows `"status":"complete"`, with no new `RAG_INGEST_PROJECT_STALE` line. The line shows `"partial":false` only when no document of that project or space is held back, so a held-back document makes it `true` for an unrelated reason.
+Confirm the fix by starting a sync: the project or space's last `ASK_HIBA_INGEST_SCOPE_DONE` line shows `"status":"complete"`, with no new `ASK_HIBA_INGEST_PROJECT_STALE` line. The line shows `"partial":false` only when no document of that project or space is held back, so a held-back document makes it `true` for an unrelated reason.
 
 ??? note "Partial imports and access revocations"
 
-    A single unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "RAG sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so ask the Content owner the same day.
+    A single unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "ask-hiba sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so ask the Content owner the same day.
 
 ### A source asked for a wait of more than 1 hour while it was read
 
-The importer log has 1 `RAG_INGEST_WAIT_TOO_LONG` line with the source, the project or space and `retryAfterSeconds`. No alarm and no email go out. That project or space ends the call with `failed` and `DocumentReadFailed`, the import is incomplete, and the last complete sync does not move. The documents already read stay written, and the document that was waiting is not counted as a failed read.
+The importer log has 1 `ASK_HIBA_INGEST_WAIT_TOO_LONG` line with the source, the project or space and `retryAfterSeconds`. No alarm and no email go out. That project or space ends the call with `failed` and `DocumentReadFailed`, the import is incomplete, and the last complete sync does not move. The documents already read stay written, and the document that was waiting is not counted as a failed read.
 
 1. Do nothing at once. The next scheduled import resumes at the saved list of documents.
 2. If the line comes back on 3 imports in a row, ask the owner of the GitLab or Confluence site whether a rate limit or an outage is active, and check the requests-per-minute setting of the source.
@@ -290,10 +290,10 @@ The importer log has 1 `RAG_INGEST_WAIT_TOO_LONG` line with the source, the proj
 
 A document was held back because it is not UTF-8 text, its metadata file is malformed or over the size cap, or it stayed unread in 3 runs. Retrieval drops it, and answers carry `index.partial: true`. The metric is `HeldBackDocuments-<source>`.
 
-1. Read `RAG_INGEST_HELD_BACK` in the importer log.
+1. Read `ASK_HIBA_INGEST_HELD_BACK` in the importer log.
 2. Fix the document at the source.
 
-Confirm the fix after the next sync by checking no new `RAG_INGEST_HELD_BACK` line appears for that document and `RAG_INGEST_SCOPE_DONE` shows `"partial":false` (that holds only when no other document of the project or space is held back).
+Confirm the fix after the next sync by checking no new `ASK_HIBA_INGEST_HELD_BACK` line appears for that document and `ASK_HIBA_INGEST_SCOPE_DONE` shows `"partial":false` (that holds only when no other document of the project or space is held back).
 
 ??? note "Metadata size limit cause"
 
@@ -407,18 +407,18 @@ The alarm watches for silence, so it treats missing data as a breach and stays i
 
 A failed run sends an email, and no alarm repeats it. The email holds the `source`, the `error` and the run, and the `error` field names the cause. The other source is never affected, and unless a row says otherwise, the next scheduled run retries by itself.
 
-- An import that fails ends in `ImportFailed`, with the subject "RAG sync: import failed" and the state `NotifyImportFailed`.
-- An index run that fails ends in the state `IndexFailed` (error `IndexFailed`), with the subject "RAG sync: index failed" and the state `NotifyIndexFailed`.
+- An import that fails ends in `ImportFailed`, with the subject "ask-hiba sync: import failed" and the state `NotifyImportFailed`.
+- An index run that fails ends in the state `IndexFailed` (error `IndexFailed`), with the subject "ask-hiba sync: index failed" and the state `NotifyIndexFailed`.
 
 !!! note "When a failed sync sends no email"
 
     In 2 accepted-risk cases a failed sync sends no email: when `NotifyImportFailed` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit. To see the event counts, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs). The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
 
-### "RAG sync: import failed"
+### "ask-hiba sync: import failed"
 
 | `error` | Meaning | Source lock | What to check or do first |
 |---|---|---|---|
-| `ListingUnavailable` | No project or space could be listed, most often a rejected token (HTTP 401). The stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`) fires with it. | Released at once | Read `RAG_INGEST_PROJECT_STALE` in the importer log. For 401, replace the token (see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret)), then start ImportSource. |
+| `ListingUnavailable` | No project or space could be listed, most often a rejected token (HTTP 401). The stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`) fires with it. | Released at once | Read `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log. For 401, replace the token (see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret)), then start ImportSource. |
 | `StateCorruptError` | A state file does not parse, has an unknown shape, or names another scope. The importer call for that project or space returns `unsafe`. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup Lambda, which deletes documents of removed projects or spaces after an import, with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-a-scope-or-a-source), then start ImportSource. |
 | `LockLost` | An importer call or the cleanup found another owner, an expired lock, or the `draining` mark. The importer call for that project or space returns `unsafe`. | Released after the drain, if this run still owns it | Nothing when another run owns the source. Otherwise wait for the next schedule. |
 | `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or the response to an earlier write was lost). The importer call for that project or space returns `unsafe`. | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
@@ -448,9 +448,9 @@ The next scheduled import then acquires the source.
 
 Do not delete a kept lock while an importer call can still run. After a failed `MarkLockDraining`, the record has no `draining` mark, so a late importer call can still pass its owner check until the expiry.
 
-`DocumentReadFailed` is not an email. An importer call returns it as a result when a listed document stayed unread (below 3 runs). The import is then incomplete, so the index request goes out with `importComplete: false` and the last complete sync does not move. A document that fails in 3 runs is held back instead (`RAG_INGEST_HELD_BACK`, reason `unread-3-runs`).
+`DocumentReadFailed` is not an email. An importer call returns it as a result when a listed document stayed unread (below 3 runs). The import is then incomplete, so the index request goes out with `importComplete: false` and the last complete sync does not move. A document that fails in 3 runs is held back instead (`ASK_HIBA_INGEST_HELD_BACK`, reason `unread-3-runs`).
 
-### "RAG sync: index failed"
+### "ask-hiba sync: index failed"
 
 | `error` | Meaning | Source lock | What to check or do first |
 |---|---|---|---|
@@ -463,7 +463,7 @@ Do not delete a kept lock while an importer call can still run. After a failed `
 | A DynamoDB error from `SaveJobIdOnLock` | The job started, but its id was not written on the lock. | Kept | Nothing at once. The next schedule lists the active jobs of that source and recovers the lock when none runs. |
 | A Lambda error from `FinaliseResult` | The final step failed after 3 retries. | Kept | Read the FinaliseResult Lambda log (`IndexSourceFinaliseFn`). The next schedule recovers the lock as above. |
 
-A successful commit whose freshness metric failed is not an email. The log has `RAG_SYNC_METRIC_FAILED`, and the result has `metricPublished: false`. The data is correct, but the freshness alarm can fire falsely once.
+A successful commit whose freshness metric failed is not an email. The log has `ASK_HIBA_SYNC_METRIC_FAILED`, and the result has `metricPublished: false`. The data is correct, but the freshness alarm can fire falsely once.
 
 ## Feedback emails
 

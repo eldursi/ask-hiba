@@ -19,8 +19,8 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   ['infra/constructs/importer-lambda.ts', "'gitlab' | 'confluence'"],
   ['ingestion/core/state.ts', "'gitlab' | 'confluence'"],
   // The log terms of the metric filters and the key prefixes of the source record: home contracts/runtime-constants.ts
-  ['infra/constructs/importer-lambda.ts', "'RAG_INGEST_HELD_BACK'"],
-  ['infra/constructs/importer-lambda.ts', "'RAG_INGEST_PROJECT_STALE'"],
+  ['infra/constructs/importer-lambda.ts', "'ASK_HIBA_INGEST_HELD_BACK'"],
+  ['infra/constructs/importer-lambda.ts', "'ASK_HIBA_INGEST_PROJECT_STALE'"],
   ['infra/constructs/observability-construct.ts', "'audit-delivery-failed'"],
   ['src/implementations/serving/lambda-handler.ts', "'audit-delivery-failed'"],
   ['infra/constructs/index-machine.ts', '`lock#'],

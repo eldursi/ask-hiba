@@ -845,7 +845,7 @@ describe('unread documents and the cursor', () => {
     expect(stored(s3)).toMatchObject({ heldBack: {}, failures: {}, docs: { 'x.md': { v: 'blob-x' } } });
   });
 
-  it('stored doc hitting unread-3-runs on run 3 deprecates stored metadata and logs RAG_INGEST_HELD_BACK exactly once', async () => {
+  it('stored doc hitting unread-3-runs on run 3 deprecates stored metadata and logs ASK_HIBA_INGEST_HELD_BACK exactly once', async () => {
     const s3 = new FakeS3();
     const record = await storeDoc(s3, 'x.md', 'blob-1', '# old', meta('X'));
     seed(s3, base({ docs: { 'x.md': record }, failures: { 'x.md': { v: 'commit:c1', count: 2, run: 'import#B' } } }));
@@ -1120,7 +1120,7 @@ describe('batches of 25', () => {
   });
 });
 
-describe('the RAG_INGEST_SCOPE_DONE line with stateBytes', () => {
+describe('the ASK_HIBA_INGEST_SCOPE_DONE line with stateBytes', () => {
   it('a state of 10,000 documents writes and reads, and its size is logged', async () => {
     const s3 = new FakeS3();
     const docs: Record<string, DocRecord> = {};

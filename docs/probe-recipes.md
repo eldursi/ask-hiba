@@ -58,7 +58,7 @@ In order to check that the next question returns `429` `cost/over-cap`, we fill 
 
    ```bash
    umask 077
-   R2_BACKUP=$(mktemp "${TMPDIR:-/tmp}/rag-counter.XXXXXXXX")
+   R2_BACKUP=$(mktemp "${TMPDIR:-/tmp}/ask-hiba-counter.XXXXXXXX")
    aws dynamodb get-item --table-name "$STATE" --consistent-read \
      --key "{\"pk\":{\"S\":\"count#$TODAY\"}}" --query Item --output json > "$R2_BACKUP"
    cat "$R2_BACKUP"  # An absent item is null. Keep this file until the restore is verified.
@@ -119,7 +119,7 @@ aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-b
   --input '{"source":"gitlab"}'
 ```
 
-Expect every child execution to return `failed` with `ListingUnavailable` (no importer Lambda fails), `ImportSource` to release `lock#gitlab` immediately and end in `ImportFailed`, one "RAG sync: import failed" (`ListingUnavailable`) email, and `GitLabImportStaleProjectAlarm` in `ALARM` while `GitLabImportErrorsAlarm` stays `OK`. Confluence is unaffected.
+Expect every child execution to return `failed` with `ListingUnavailable` (no importer Lambda fails), `ImportSource` to release `lock#gitlab` immediately and end in `ImportFailed`, one "ask-hiba sync: import failed" (`ListingUnavailable`) email, and `GitLabImportStaleProjectAlarm` in `ALARM` while `GitLabImportErrorsAlarm` stays `OK`. Confluence is unaffected.
 
 Restore the real token via [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) and confirm the next run succeeds.
 

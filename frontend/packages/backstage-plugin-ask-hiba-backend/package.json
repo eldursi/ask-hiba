@@ -2,7 +2,7 @@
   "name": "@internal/plugin-ask-hiba-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Backstage backend plugin (new backend system): forwards 'HIBA' questions and feedback from signed-in Backstage users to the RAG query API.",
+  "description": "Backstage backend plugin (new backend system): forwards 'HIBA' questions and feedback from signed-in Backstage users to the ask-hiba query API.",
   "backstage": {
     "role": "backend-plugin"
   },

@@ -27,7 +27,7 @@ afterAll(() => {
 });
 
 export const synth = (context: Record<string, unknown>) => {
-  const outdir = mkdtempSync(join(tmpdir(), 'rag-synth-'));
+  const outdir = mkdtempSync(join(tmpdir(), 'ask-hiba-synth-'));
   outdirs.push(outdir);
   const app = new App({
     outdir,
@@ -59,7 +59,7 @@ export const coldStart = (
   listText: string | null,
   env: Record<string, string>,
 ) => {
-  const root = mkdtempSync(join(tmpdir(), 'rag-coldstart-'));
+  const root = mkdtempSync(join(tmpdir(), 'ask-hiba-coldstart-'));
   outdirs.push(root);
   cpSync(bundle, root, { recursive: true });
   rmSync(join(root, allowlistFile), { force: true });

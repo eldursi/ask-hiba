@@ -35,7 +35,7 @@ The GitLab token is the credential the importer uses to read the configured proj
    unset TOKEN
    ```
 
-   Expect HTTP `200` and JSON with a non-null `"default_branch"` (`null` means an empty repository, which the importer reports as unreadable via `RAG_INGEST_PROJECT_STALE`) and `"web_url"`.
+   Expect HTTP `200` and JSON with a non-null `"default_branch"` (`null` means an empty repository, which the importer reports as unreadable via `ASK_HIBA_INGEST_PROJECT_STALE`) and `"web_url"`.
 
 ??? note "Why `read_repository` is not enough"
 

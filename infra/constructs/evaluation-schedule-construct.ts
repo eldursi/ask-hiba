@@ -66,14 +66,14 @@ export class EvaluationScheduleConstruct extends Construct {
         },
       },
       environment: {
-        RAG_BASE_URL: props.api.url,
+        ASK_HIBA_BASE_URL: props.api.url,
         AUDIT_LOG_GROUP: props.auditLogGroup.logGroupName,
       },
     });
     props.auditLogGroup.grant(runner, 'logs:FilterLogEvents');
 
     new Rule(this, 'Schedule', {
-      description: 'Scheduled evaluation run through /query (D-83)',
+      description: 'Scheduled evaluation run through /query',
       schedule: Schedule.expression(props.scheduleExpression),
       targets: [new LambdaFunction(runner, { retryAttempts: 0 })],
     });

@@ -2,7 +2,7 @@
   "name": "@internal/plugin-ask-hiba",
   "version": "0.1.0",
   "private": true,
-  "description": "Backstage frontend plugin: the 'HIBA' floating widget. Draws the chat with Material UI in the host's theme and calls the RAG API through the ask-hiba backend plugin (Backstage sign-in; the intended route, not an enforced boundary).",
+  "description": "Backstage frontend plugin: the 'HIBA' floating widget. Draws the chat with Material UI in the host's theme and calls the ask-hiba API through the ask-hiba backend plugin (Backstage sign-in; the intended route, not an enforced boundary).",
   "backstage": {
     "role": "frontend-plugin"
   },

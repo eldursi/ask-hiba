@@ -10,7 +10,7 @@
     "`keys` lists only what the TypeScript side reads, with the typed attribute type each writer must use.",
     "`alwaysWritten` keys are on every document; `modified_at` is dropped when the source has no date.",
     "`filterKey` is the retrieval filter key: it must stay filterable. `nonFilterable` keys are in the",
-    "index's nonFilterableMetadataKeys, a one-way door (D-22): this file does not set that list, it checks it.",
+    "index's nonFilterableMetadataKeys, a one-way door: this file does not set that list, it checks it.",
     "`identifierKinds` is IDENTIFIER_KINDS in ingestion/core/gitlab-content.ts.",
     "",
     "Tests: tests/document-metadata-contract.test.ts (TypeScript readers) and",

@@ -75,7 +75,7 @@ stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
 rm -P cf.json                              # macOS; use `shred -u` on Linux and in CloudShell
 ```
 
-Replace `svc@you.co` with the email of the Confluence service account. Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends an email, "RAG sync: import failed", which is expected at this point.
+Replace `svc@you.co` with the email of the Confluence service account. Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends an email, "ask-hiba sync: import failed", which is expected at this point.
 
 ### Activate the cost tag
 
@@ -149,7 +149,7 @@ Confirm that the table has exactly 1 query function. If it does not, stop and re
 
 ```bash
 QUERY_FN="<query-function-physical-id>"
-RAG_BASE_URL="$(aws ssm get-parameter --region eu-west-1 --name /ask-hiba/query-api-url \
+ASK_HIBA_BASE_URL="$(aws ssm get-parameter --region eu-west-1 --name /ask-hiba/query-api-url \
   --query 'Parameter.Value' --output text)"
 ```
 
@@ -160,7 +160,7 @@ Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later ste
 1. Send the API URL to the Backstage owner, without the last `/`. Print it with:
 
    ```bash
-   echo "${RAG_BASE_URL%/}"
+   echo "${ASK_HIBA_BASE_URL%/}"
    ```
 
 2. The Backstage owner installs both plugins and sets `askHiba.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe.
@@ -213,16 +213,16 @@ The first sync copies the configured documents into the search index and is the 
    - ImportSource prints `SUCCEEDED` when it skips the run. A skipped run has `"acquired":false` in its output. It means another run owns the source, and IndexSource never starts. Wait for the other run to end, then start again.
    - IndexSource also prints `SUCCEEDED` for `"status":"released"` with `"reason":"importIncomplete"`. A document could not be read, so the run wrote no last complete sync. Go to the row "A freshness alarm stays in `ALARM`" in [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
    - `FAILED` means go to [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
-2. Read the importer log. The importer writes 1 `RAG_INGEST_SCOPE_DONE` line per importer call, and the last line of each project or space must show `"status":"complete"` and `"partial":false`. These commands read the GitLab lines; for Confluence, use `ConfluenceImportFnLogs`.
+2. Read the importer log. The importer writes 1 `ASK_HIBA_INGEST_SCOPE_DONE` line per importer call, and the last line of each project or space must show `"status":"complete"` and `"partial":false`. These commands read the GitLab lines; for Confluence, use `ConfluenceImportFnLogs`.
 
    ```bash
    LOG_GROUP=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name AskHibaIngestionStack \
      --query "StackResources[?ResourceType=='AWS::Logs::LogGroup' && contains(LogicalResourceId,'GitLabImportFnLogs')].PhysicalResourceId" --output text)
    aws logs filter-log-events --region eu-west-1 --log-group-name "$LOG_GROUP" \
-     --filter-pattern RAG_INGEST_SCOPE_DONE --query "events[].message" --output text
+     --filter-pattern ASK_HIBA_INGEST_SCOPE_DONE --query "events[].message" --output text
    ```
 
-   A `RAG_INGEST_PROJECT_STALE` line, the email "RAG sync: import failed", or the alarm `GitLabImportStaleProjectAlarm` (for Confluence `ConfluenceImportStaleProjectAlarm`) means that a path, a key, a URL or a token is wrong, or that a GitLab project has an empty repository. [When a deploy step fails](when-a-step-fails.md#after-the-deploy) names the fix.
+   A `ASK_HIBA_INGEST_PROJECT_STALE` line, the email "ask-hiba sync: import failed", or the alarm `GitLabImportStaleProjectAlarm` (for Confluence `ConfluenceImportStaleProjectAlarm`) means that a path, a key, a URL or a token is wrong, or that a GitLab project has an empty repository. [When a deploy step fails](when-a-step-fails.md#after-the-deploy) names the fix.
 3. Repeat steps 1 and 2 with `{"source":"confluence"}`, `confluence-$RUN` and a new run name, if Confluence is a source.
 4. Once CloudWatch evaluates the 2-hour period that contains the completed sync's `LastCompleteSyncUpdated` metric, the freshness alarm of each source leaves `ALARM`. A single completed sync is enough. The alarms are `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. To read how the freshness alarm works and what to check when it stays in `ALARM`, see [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
 
@@ -243,7 +243,7 @@ To check that a question gets a cited answer from the indexed pages, ask a quest
 Run the quick check with the question that worked. It also checks that a question outside the indexed documentation is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
 
   ```bash
-  RAG_BASE_URL="$RAG_BASE_URL" RAG_QUICK_CHECK_GROUNDED_Q="<the question that worked>" pnpm run quick-check
+  ASK_HIBA_BASE_URL="$ASK_HIBA_BASE_URL" ASK_HIBA_QUICK_CHECK_GROUNDED_Q="<the question that worked>" pnpm run quick-check
   ```
 
   The check exits 0. It prints how many questions of the Daily question cap it used; report its summary.

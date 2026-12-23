@@ -24,7 +24,7 @@ const bundled = (file: string): unknown => {
 };
 
 export const handler = async (): Promise<{ exitCode: number }> => {
-  const baseUrl = required('RAG_BASE_URL').replace(/\/?$/, '/');
+  const baseUrl = required('ASK_HIBA_BASE_URL').replace(/\/?$/, '/');
   const readAuditRecord = cloudWatchAuditReader(
     (params) => logs.send(new FilterLogEventsCommand(params)),
     required('AUDIT_LOG_GROUP'),

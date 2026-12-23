@@ -53,7 +53,7 @@ export interface RunScopeDeps extends ScopeRunDeps {
 }
 
 // The 1 error line of a read that the source asked to wait for longer than `MAX_REQUESTED_WAIT_SECONDS`. It has no alarm.
-const WAIT_TOO_LONG_LOG = 'RAG_INGEST_WAIT_TOO_LONG';
+const WAIT_TOO_LONG_LOG = 'ASK_HIBA_INGEST_WAIT_TOO_LONG';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -210,7 +210,7 @@ const writeBatch = async (
   return settledState;
 };
 
-/** Log the 1 `RAG_INGEST_SCOPE_DONE` line of the call (with `stateBytes`) and return the result. */
+/** Log the 1 `ASK_HIBA_INGEST_SCOPE_DONE` line of the call (with `stateBytes`) and return the result. */
 const done = (
   deps: RunScopeDeps,
   scope: string,

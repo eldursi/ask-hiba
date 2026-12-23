@@ -21,7 +21,7 @@ describe('scheduled evaluation run', () => {
       'AWS::Lambda::Function',
       {
         Environment: {
-          Variables: Match.objectLike({ AUDIT_LOG_GROUP: Match.anyValue(), RAG_BASE_URL: Match.anyValue() }),
+          Variables: Match.objectLike({ AUDIT_LOG_GROUP: Match.anyValue(), ASK_HIBA_BASE_URL: Match.anyValue() }),
         },
       },
       0,
@@ -39,7 +39,7 @@ describe('scheduled evaluation run', () => {
     scheduled.hasResourceProperties('AWS::Lambda::Function', {
       Environment: {
         Variables: {
-          RAG_BASE_URL: Match.anyValue(),
+          ASK_HIBA_BASE_URL: Match.anyValue(),
           AUDIT_LOG_GROUP: Match.anyValue(),
         },
       },

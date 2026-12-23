@@ -4,7 +4,7 @@
 //
 // Reports Citation recall and Refusal correctness per category against `pass_marks.json` and exits
 // 0 (at its pass marks), 1 (a category below its pass mark) or 2 (inconclusive or usage). With
-// RAG_AUDIT_LOG_GROUP set it reads each request's audit record by traceId from CloudWatch Logs with
+// ASK_HIBA_AUDIT_LOG_GROUP set it reads each request's audit record by traceId from CloudWatch Logs with
 // the caller's IAM credentials (`logs:FilterLogEvents`). With EVAL_OBSERVATIONS_OUT set it writes
 // the observations document for the offline scorer and the AgentCore judges (`pnpm run eval:score`).
 //
@@ -13,13 +13,13 @@
 // run can consume most of the day; once the cap is gone the remaining cases come back 429, which
 // is reported as INCONCLUSIVE, never as a retrieval regression.
 //
-// Usage:  RAG_BASE_URL=".../prod/" [RAG_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval] \
+// Usage:  ASK_HIBA_BASE_URL=".../prod/" [ASK_HIBA_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval] \
 //         [EVAL_OBSERVATIONS_OUT=run.json] node eval/run_live_eval.mjs
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { cloudWatchAuditReader, evalSetFiles, parseBaseUrl, runLiveEval } from './live-runner.mjs';
 
-const { baseUrl, error } = parseBaseUrl(process.env.RAG_BASE_URL);
+const { baseUrl, error } = parseBaseUrl(process.env.ASK_HIBA_BASE_URL);
 if (error) {
   console.error(error);
   process.exit(2);
@@ -32,7 +32,7 @@ const evaluationSet = JSON.parse(readFileSync(files.evaluationSet, 'utf8'));
 const passMarks = JSON.parse(readFileSync(files.passMarks, 'utf8'));
 
 let readAuditRecord;
-const auditLogGroup = (process.env.RAG_AUDIT_LOG_GROUP ?? '').trim();
+const auditLogGroup = (process.env.ASK_HIBA_AUDIT_LOG_GROUP ?? '').trim();
 if (auditLogGroup) {
   const { CloudWatchLogsClient, FilterLogEventsCommand } = await import('@aws-sdk/client-cloudwatch-logs');
   const client = new CloudWatchLogsClient({ region: process.env.AWS_REGION ?? 'eu-west-1' });

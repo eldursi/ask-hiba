@@ -16,7 +16,7 @@ When `eval/company/evaluation_set.json` and `eval/company/pass_marks.json` exist
 
 | Command | Purpose | Required environment and IAM rights |
 |---|---|---|
-| `pnpm run eval:live` | Posts every case to `/query`, optionally reads audit records by `traceId`, and writes observations JSON | `RAG_BASE_URL`; optional `RAG_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval` (`logs:FilterLogEvents`), `EVAL_OBSERVATIONS_OUT=run.json` |
+| `pnpm run eval:live` | Posts every case to `/query`, optionally reads audit records by `traceId`, and writes observations JSON | `ASK_HIBA_BASE_URL`; optional `ASK_HIBA_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval` (`logs:FilterLogEvents`), `EVAL_OBSERVATIONS_OUT=run.json` |
 | `pnpm run eval:score --observations run.json` | Scores observations offline against pass marks (exit 0 at marks, 1 below, 2 inconclusive); runs in CI `eval-gate` with no AWS | None offline; `--judge agentcore` adds `bedrock-agentcore:Evaluate` |
 | `pnpm run eval:draft` | Drafts candidate cases from local Markdown or rendered HTML pages (`htmlparser2`) | `DRAFT_MODEL_ARN` (an `eu.` inference profile ARN) and `bedrock:InvokeModel` |
 

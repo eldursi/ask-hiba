@@ -205,11 +205,11 @@ The query function reads 26 environment variables. The retrieval stack takes the
 | Cleanup function | `SOURCE_NAME`, `S3_BUCKET`, `SYSTEM_STATE_TABLE_NAME` |
 | Index acceptance and finalisation functions | `DATA_SOURCES`, `SYSTEM_STATE_TABLE_NAME`, `KNOWLEDGE_BASE_ID`, `IMPORT_OWNERSHIP_SECONDS`, `INDEX_OWNERSHIP_SECONDS`, `DRAIN_SECONDS`, `METRIC_NAMESPACE`, `METRIC_NAME` |
 | Queue consumer | `STATE_MACHINE_ARN` |
-| Scheduled evaluation runner | `RAG_BASE_URL`, `AUDIT_LOG_GROUP` |
+| Scheduled evaluation runner | `ASK_HIBA_BASE_URL`, `AUDIT_LOG_GROUP` |
 | `scripts/deploy-dev.sh` | `AWS_PROFILE`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `REGION`, `MODEL_ARN`, `MODEL_PROFILE_ID`, `EMBEDDING_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `EXPECTED_ACCOUNT_ID`, `OPS_ALERT_EMAIL`, `ANOMALY_MONITOR_ARN`, `ORGANIZATION_MANAGEMENT_ACCOUNT`, `CHECKS_SKIP_MODEL_PROBE`, `DEPLOY_STACKS`, `DEPLOYMENT_NAME` |
-| `scripts/quick-check.mjs` | `RAG_BASE_URL`, `RAG_QUICK_CHECK_GROUNDED_Q`, `RAG_QUICK_CHECK_OUT_OF_CORPUS_Q` |
+| `scripts/quick-check.mjs` | `ASK_HIBA_BASE_URL`, `ASK_HIBA_QUICK_CHECK_GROUNDED_Q`, `ASK_HIBA_QUICK_CHECK_OUT_OF_CORPUS_Q` |
 | `pnpm run eval:draft` | `DRAFT_MODEL_ARN` |
-| `pnpm run eval:live` | `RAG_BASE_URL`, `RAG_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |
+| `pnpm run eval:live` | `ASK_HIBA_BASE_URL`, `ASK_HIBA_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |
 
 Each importer reads its source settings from the environment, and the 2 rate settings come from the `sourceImport.<source>` setting, which has only these 2 keys. The importer has no path-prefix setting: it imports every `.md` path in a configured project. Lambda environment variables hold 4 KB in total, so the project and space allowlists are bundled files.
 

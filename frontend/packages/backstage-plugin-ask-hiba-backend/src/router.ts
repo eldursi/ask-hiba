@@ -116,7 +116,7 @@ const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
 
 /**
  * Builds the `/query` and `/feedback` routes. Each route accepts only a Backstage user credential
- * and forwards the JSON body to the RAG API at `askHiba.apiBaseUrl`.
+ * and forwards the JSON body to the ask-hiba API at `askHiba.apiBaseUrl`.
  */
 export const createRouter = (options: RagRouterOptions): express.Router => {
   const { httpAuth, userInfo, logger, config } = options;
@@ -159,7 +159,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     if (route === '/query') {
       const admitted = limiter.admit();
       if (!admitted.allowed) {
-        logger.info('rag request limited', { user, route, status: admitted.outcome.status });
+        logger.info('ask-hiba request limited', { user, route, status: admitted.outcome.status });
         res
           .status(admitted.outcome.status)
           .set('Retry-After', RETRY_AFTER_SECONDS)
@@ -183,7 +183,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     // Never the question text and never the entity ref in clear.
     if (outcome.type === 'aborted' || clientGone.signal.aborted) {
       // A closed client got no answer, so there is no status to log.
-      logger.info('rag request forwarded', {
+      logger.info('ask-hiba request forwarded', {
         user,
         route,
         clientClosed: true,
@@ -192,7 +192,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       return;
     }
     const reply = toHttpReply(outcome);
-    logger.info('rag request forwarded', {
+    logger.info('ask-hiba request forwarded', {
       user,
       route,
       status: reply.status,
@@ -218,7 +218,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     return second;
   };
 
-  /** Calls the RAG API. Its status and JSON body pass through unchanged; failures map to contract kinds. */
+  /** Calls the ask-hiba API. Its status and JSON body pass through unchanged; failures map to contract kinds. */
   const callApi = async (
     route: Route,
     headers: Record<string, string>,
@@ -256,7 +256,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       const failure = deadline.aborted ? 'timeout' : err instanceof SyntaxError ? 'invalid-body' : 'unreachable';
       const cause = isRecord(err) && isRecord(err.cause) ? err.cause : {};
       const code = cause.code;
-      logger.warn('rag upstream call failed', {
+      logger.warn('ask-hiba upstream call failed', {
         route,
         failure,
         error: err instanceof Error ? err.name : typeof err,

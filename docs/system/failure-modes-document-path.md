@@ -8,11 +8,11 @@ Each source (`gitlab`, `confluence`) runs on its own, and a failure in one sourc
 
 A source run ends in one of several ways, and each ending decides what happens to the source lock, the item in SystemStateTable that says which run owns a source. To see the lock itself, its fixed expiry and its recovery, read [the source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) in the Sync reference.
 
-A failed import ends in `ImportFailed` and sends one email, "RAG sync: import failed". Whether the machine waits 960 s before it releases the lock, releases at once or keeps it depends on the error, and [Sync failure emails](../RUNBOOK.md#sync-failure-emails) gives the lock state for each `error`.
+A failed import ends in `ImportFailed` and sends one email, "ask-hiba sync: import failed". Whether the machine waits 960 s before it releases the lock, releases at once or keeps it depends on the error, and [Sync failure emails](../RUNBOOK.md#sync-failure-emails) gives the lock state for each `error`.
 
 A usable import ends in `RequestSent` and keeps the source lock for IndexSource. To see these endings state by state, see [ImportSource, state by state](sync-reference.md#importsource).
 
-When IndexSource fails, it sends one email, "RAG sync: index failed", and ends in the state `IndexFailed` (error `IndexFailed`). To see these endings, see [IndexSource, state by state](sync-reference.md#indexsource), and for the lock and the email of each outcome of FinaliseResult, the step that records the result, see [the outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult).
+When IndexSource fails, it sends one email, "ask-hiba sync: index failed", and ends in the state `IndexFailed` (error `IndexFailed`). To see these endings, see [IndexSource, state by state](sync-reference.md#indexsource), and for the lock and the email of each outcome of FinaliseResult, the step that records the result, see [the outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult).
 
 A machine that reaches its timeout stops in any state, and no email goes out. The diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start). For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and no ingestion job of that data source is active.
 
@@ -117,8 +117,8 @@ Sending the index request can fail after its message arrived, and we then get 2 
 |---|---|---|---|---|
 | D2.1 | Nothing | The `Skipped` end; the freshness alarm if the skip repeats | R5 | none |
 | D2.2 | Nothing once the takeover runs | Nothing | R6 | After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes. This is an accepted risk. |
-| D2.3 | The source is not synced this run | The email "RAG sync: import failed" | No safe trigger on dev | none |
-| D2.4 | Nothing | Import: the email "RAG sync: import failed" and `<Source>ImportErrorsAlarm`. Index: the email "RAG sync: index failed" with `LockLost` | Unit tests. R5 shows the skip of a held lock. | none |
+| D2.3 | The source is not synced this run | The email "ask-hiba sync: import failed" | No safe trigger on dev | none |
+| D2.4 | Nothing | Import: the email "ask-hiba sync: import failed" and `<Source>ImportErrorsAlarm`. Index: the email "ask-hiba sync: index failed" with `LockLost` | Unit tests. R5 shows the skip of a held lock. | none |
 | D2.5 | The stale warning later | 1 email; later `IndexSourceSourceFreshnessAlarm<source>` | none | Low |
 | D2.6 | A delay only | The email | none | none |
 
@@ -173,23 +173,23 @@ The company's GitLab projects run as one child execution each, `concurrency` at 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | D3.1 | The stale warning after `indexWarnAfterHours` | The email, and `<Source>ImportStaleProjectAlarm` with it. `<Source>ImportErrorsAlarm` stays OK. | R4. The deploy side is in [When a deploy step fails](../deploy/when-a-step-fails.md#after-the-deploy). | none |
-| D3.2 | `index.partial: true` and the UI warning | `<Source>ImportStaleProjectAlarm` on every run | Deploy with `--context gitlabProjects=meridian/handbook,meridian/does-not-exist`, run R5 once, and read `RAG_INGEST_PROJECT_STALE` in the importer log | none |
+| D3.2 | `index.partial: true` and the UI warning | `<Source>ImportStaleProjectAlarm` on every run | Deploy with `--context gitlabProjects=meridian/handbook,meridian/does-not-exist`, run R5 once, and read `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log | none |
 | D3.3 | Old citations until the allowlist changes | `GitLabImportStaleProjectAlarm` on a 404 | Rename a test project, run R5, read the importer log | Test missing, Low: a rename on a deployed system |
 | D3.4 | Nothing | A warning log only | Force-push a test branch, run R5 | none |
-| D3.5 | The stale warning later | History limit: the freshness alarm only, after about 22 h. Long call: `<Source>ImportDurationAlarm`. Importer timeout: `<Source>ImportErrorsAlarm` and the email. | No dev fixture of real size. After the first real run, read `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` in the importer log. | Low: nobody has measured the rate settings |
+| D3.5 | The stale warning later | History limit: the freshness alarm only, after about 22 h. Long call: `<Source>ImportDurationAlarm`. Importer timeout: `<Source>ImportErrorsAlarm` and the email. | No dev fixture of real size. After the first real run, read `ASK_HIBA_INGEST_SCOPE_DONE` and `REPORT Duration` in the importer log. | Low: nobody has measured the rate settings |
 | D3.6 | The citation URL changes | Nothing | Move a page between 2 allowlisted test spaces, run R5, list `confluence/` in the corpus bucket | none |
 | D3.7 | A deprecated page until the next run | Nothing | Add the `deprecated` label to a test page, run R5, read its metadata file in S3 | We have not checked that `content/labels` lists the global `deprecated` label |
-| D3.8 | The stale warning later | `<Source>ImportErrorsAlarm`, and the email "RAG sync: import failed" names `StateCorruptError` | Upload `{` to `ingestion-state/confluence/<project or space>.json` in a scratch copy of the bucket, never the live one | none |
+| D3.8 | The stale warning later | `<Source>ImportErrorsAlarm`, and the email "ask-hiba sync: import failed" names `StateCorruptError` | Upload `{` to `ingestion-state/confluence/<project or space>.json` in a scratch copy of the bucket, never the live one | none |
 | D3.9 | Nothing | Nothing | The adapter regression imports a page with 51 labels, with `deprecated` last, checks the stored metadata and checks that the next import reads no body and writes no corpus object | none |
-| D3.10 | `stale` on every answer until the first import ends | `GitLabImportDurationAlarm`, and `ImportSourceTimedOutExecutionsAlarm` for the ImportSource timeout | The first real sync with the full list; read `RAG_INGEST_SCOPE_DONE` in the importer log | Low: an import that passes the 12 h timeout resumes from its state files after the expiry and the wait |
-| D3.11 | Nothing at once; the next import tries again | A listing: `<Source>ImportStaleProjectAlarm`. A read: the `RAG_INGEST_WAIT_TOO_LONG` log line only | Unit tests with fake sources and the ASL simulator; no live source has asked for more than 1 hour | Low: the `Retry-After` values of the real sources are not observed |
+| D3.10 | `stale` on every answer until the first import ends | `GitLabImportDurationAlarm`, and `ImportSourceTimedOutExecutionsAlarm` for the ImportSource timeout | The first real sync with the full list; read `ASK_HIBA_INGEST_SCOPE_DONE` in the importer log | Low: an import that passes the 12 h timeout resumes from its state files after the expiry and the wait |
+| D3.11 | Nothing at once; the next import tries again | A listing: `<Source>ImportStaleProjectAlarm`. A read: the `ASK_HIBA_INGEST_WAIT_TOO_LONG` log line only | Unit tests with fake sources and the ASL simulator; no live source has asked for more than 1 hour | Low: the `Retry-After` values of the real sources are not observed |
 
 ### D3.11 A source asks for a wait longer than 1 hour
 
 GitLab or Confluence answers 429 or 503 with a `Retry-After` of more than 3,600 s, as seconds or as an HTTP date. The importer does not wait. That project or space fails at once, the other projects and spaces continue, and the next scheduled import tries it again. A `Retry-After` of exactly 3,600 s still waits, as a shorter one does. Without this limit the child would wait until the 12 h timeout of ImportSource.
 
-- **While it lists.** The importer keeps the saved listing progress and the stored documents, and records the scope as unreadable. The reason names the seconds asked for. The importer logs 1 `RAG_INGEST_PROJECT_STALE` line, and the child returns `failed` with `ListingUnavailable`, as in D3.2. The import is complete with `partial: true`, unless every project or space is unreadable, which ends as in D3.1.
-- **While it reads a document.** The importer records the documents it read before the wait, keeps the saved list of documents still to read, and logs 1 `RAG_INGEST_WAIT_TOO_LONG` line with `source`, `projectOrSpace` and `retryAfterSeconds`. It has no alarm. The child returns `failed` with `DocumentReadFailed`, so the import is incomplete and the last complete sync does not move, as in D4.3. The document is not counted as a failed read, because the source is busy and the document is not broken, so it is not held back after 3 such runs. The next import resumes at the saved list.
+- **While it lists.** The importer keeps the saved listing progress and the stored documents, and records the scope as unreadable. The reason names the seconds asked for. The importer logs 1 `ASK_HIBA_INGEST_PROJECT_STALE` line, and the child returns `failed` with `ListingUnavailable`, as in D3.2. The import is complete with `partial: true`, unless every project or space is unreadable, which ends as in D3.1.
+- **While it reads a document.** The importer records the documents it read before the wait, keeps the saved list of documents still to read, and logs 1 `ASK_HIBA_INGEST_WAIT_TOO_LONG` line with `source`, `projectOrSpace` and `retryAfterSeconds`. It has no alarm. The child returns `failed` with `DocumentReadFailed`, so the import is incomplete and the last complete sync does not move, as in D4.3. The document is not counted as a failed read, because the source is busy and the document is not broken, so it is not held back after 3 such runs. The next import resumes at the saved list.
 - **Every project or space asks.** For listings, the run ends as D3.1 describes. For reads, the index request goes out with `importComplete: false`, and indexing runs without a commit.
 
 ## D4. Fetch
@@ -217,7 +217,7 @@ The held-back log line and alarm fire once per held-back document version, so an
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | D4.1 | Nothing, or a missing document | `S3VectorsKbKbIngestionFailureAlarm` if the Knowledge Base fails the document | R11 (a large file) | Low: nobody has measured a large body in the Knowledge Base |
-| D4.2 | `index.partial: true` | `<Source>ImportHeldBackAlarm` on the log line `RAG_INGEST_HELD_BACK` | R11 (a non-UTF-8 file) | none |
+| D4.2 | `index.partial: true` | `<Source>ImportHeldBackAlarm` on the log line `ASK_HIBA_INGEST_HELD_BACK` | R11 (a non-UTF-8 file) | none |
 | D4.3 | The stale warning later | `IndexSourceSourceFreshnessAlarm<source>` only | No safe dev trigger; the unit tests cover it | none |
 | D4.4 | `index.partial: true` | `<Source>ImportHeldBackAlarm` once | R11, then R5 twice. The second run logs no held-back line. | Alarm missing, Low: count the held-back documents per run |
 
@@ -289,14 +289,14 @@ For example, a metadata file is over the metadata cap. The Knowledge Base log th
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | D6.0 | The stale warning later | `IndexSourceDlqAlarm`, or `IndexSourceQueueAgeAlarm` after 1 h | none | none |
-| D6.1 | The source is not indexed this run | The email "RAG sync: index failed" names `startRejected` | R5 with both sources configured | Bedrock can show an earlier job after a takeover. This is an accepted risk. |
-| D6.2 | No last complete sync from this run | The email "RAG sync: index failed" | A metadata file over the cap, placed straight into a scratch corpus. The importer holds such a document back before upload, so only a direct upload reaches the job. After a withdrawal, step 4 of the [urgent removal](../operations.md#urgent-removal) confirms `COMPLETE`, and the next job removes the vectors of a key with a removal marker. | none |
+| D6.1 | The source is not indexed this run | The email "ask-hiba sync: index failed" names `startRejected` | R5 with both sources configured | Bedrock can show an earlier job after a takeover. This is an accepted risk. |
+| D6.2 | No last complete sync from this run | The email "ask-hiba sync: index failed" | A metadata file over the cap, placed straight into a scratch corpus. The importer holds such a document back before upload, so only a direct upload reaches the job. After a withdrawal, step 4 of the [urgent removal](../operations.md#urgent-removal) confirms `COMPLETE`, and the next job removes the vectors of a key with a removal marker. | none |
 | D6.2a | The stale warning later | 1 email | Make the task fail in a copy of the machine (simulator test) | none |
-| D6.2b | The stale warning later | The email "RAG sync: index failed" names the DynamoDB error | none | none |
+| D6.2b | The stale warning later | The email "ask-hiba sync: index failed" names the DynamoDB error | none | none |
 | D6.3 | As D1.2 | `IndexSourceTimedOutExecutionsAlarm` at the timeout | none | none |
-| D6.4 | 502 on every question that reaches retrieval | `QueryApiApi5xxAlarm`, and the email "RAG sync: index failed" | Never on the shared dev account. Use a scratch stack only. | Test missing, Medium |
+| D6.4 | 502 on every question that reaches retrieval | `QueryApiApi5xxAlarm`, and the email "ask-hiba sync: index failed" | Never on the shared dev account. Use a scratch stack only. | Test missing, Medium |
 | D6.5 | Nothing | Nothing | Read `ListIngestionJobs` after R5 | Test missing, Low |
-| D6.6 | Missing documents, or old vectors | `S3VectorsKbKbIngestionFailureAlarm` on the first such event, and the email "RAG sync: index failed" | As D6.2 | none |
+| D6.6 | Missing documents, or old vectors | `S3VectorsKbKbIngestionFailureAlarm` on the first such event, and the email "ask-hiba sync: index failed" | As D6.2 | none |
 
 ## D7. Recording the last complete sync
 
@@ -308,7 +308,7 @@ The failure is a throttle and not a failed condition check. The throttle fails t
 
 ### D7.2 Publishing the freshness metric fails after the commit
 
-FinaliseResult publishes the freshness metric after the commit, best effort. A failure logs `RAG_SYNC_METRIC_FAILED`, the result marks the metric as not published, and the run still succeeds. Users see nothing, but the freshness alarm can go into alarm falsely once.
+FinaliseResult publishes the freshness metric after the commit, best effort. A failure logs `ASK_HIBA_SYNC_METRIC_FAILED`, the result marks the metric as not published, and the run still succeeds. Users see nothing, but the freshness alarm can go into alarm falsely once.
 
 ### D7.3 The last complete sync is older than `indexWarnAfterHours`
 
@@ -324,8 +324,8 @@ The commit finds that a newer import of the source is already recorded as the la
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
-| D7.1 | A delay only | The email "RAG sync: index failed", only if the retries run out | none | none |
-| D7.2 | Nothing | `RAG_SYNC_METRIC_FAILED` and `metricPublished: false`; later, `IndexSourceSourceFreshnessAlarm<source>` can go into alarm | none | none |
+| D7.1 | A delay only | The email "ask-hiba sync: index failed", only if the retries run out | none | none |
+| D7.2 | Nothing | `ASK_HIBA_SYNC_METRIC_FAILED` and `metricPublished: false`; later, `IndexSourceSourceFreshnessAlarm<source>` can go into alarm | none | none |
 | D7.3 | `index.stale: true` | `IndexSourceSourceFreshnessAlarm<source>` first | R7 | none |
 | D7.4 | `index.updatedAt: null` and `stale: true` | Nothing | R7 with `snapshotCapturedAt` set to a future date | none |
 | D7.5 | Nothing | Nothing | none | none |

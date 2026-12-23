@@ -35,13 +35,13 @@ When all 20 reserved instances are busy, the Lambda throttles. A sudden parallel
 
 ### Q2.4 The Backstage backend refuses a question
 
-When the shared Backstage limit is full, the user gets 429 with `Retry-After: 5` and `request/rate-limited`. The RAG API is not called and no audit record is written. The count is per backend process. A closed question keeps its slot for 30 s because the Lambda can still run. Backstage logs the refusal with the hashed user and status 429.
+When the shared Backstage limit is full, the user gets 429 with `Retry-After: 5` and `request/rate-limited`. The ask-hiba API is not called and no audit record is written. The count is per backend process. A closed question keeps its slot for 30 s because the Lambda can still run. Backstage logs the refusal with the hashed user and status 429.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | Q2.1 | 429 `request/rate-limited`, or a CORS error in a browser that calls the API directly | Nothing; only the API 4xx graph on the dashboard | R1 (100-question burst) | Alarm missing, Low. The rate assumes about 6 s per answer, which we have not checked; the p95 of `QueryFn` `Duration` after real use in production settles it. |
 | Q2.2 | 503 through Backstage; 500 for a direct caller | `QueryApiQueryFnThrottlesAlarm` | R1 | none |
-| Q2.4 | 429 `request/rate-limited` | The Backstage log line `rag request limited` | Start 18 concurrent questions, then send 1 more | none |
+| Q2.4 | 429 `request/rate-limited` | The Backstage log line `ask-hiba request limited` | Start 18 concurrent questions, then send 1 more | none |
 
 ## Q3. API entry
 

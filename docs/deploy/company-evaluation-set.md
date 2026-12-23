@@ -16,7 +16,7 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 | `s3:ListBucket` and `s3:GetObject` | the corpus bucket |
 | `logs:FilterLogEvents` | `/ask-hiba/audit-retrieval` |
 
-`RAG_BASE_URL` is the API URL that [3. Verify and go live](hand-over.md#set-the-names-that-the-checks-use) reads.
+`ASK_HIBA_BASE_URL` is the API URL that [3. Verify and go live](hand-over.md#set-the-names-that-the-checks-use) reads.
 
 1. Copy the indexed pages to your machine. Confluence pages are HTML, and the `eval:draft` command in step 2 reads their text.
 
@@ -70,7 +70,7 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 5. Run the Evaluation and score it. Both commands use the company files.
 
    ```bash
-   RAG_BASE_URL="$RAG_BASE_URL" RAG_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval EVAL_OBSERVATIONS_OUT=run.json \
+   ASK_HIBA_BASE_URL="$ASK_HIBA_BASE_URL" ASK_HIBA_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval EVAL_OBSERVATIONS_OUT=run.json \
      pnpm run eval:live
    pnpm run eval:score --observations run.json
    ```
@@ -93,7 +93,7 @@ Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the 
 1. Run the cases against the API, then score the observations with the Eval judges.
 
    ```bash
-   RAG_BASE_URL="$RAG_BASE_URL" RAG_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval EVAL_OBSERVATIONS_OUT=judged-run.json \
+   ASK_HIBA_BASE_URL="$ASK_HIBA_BASE_URL" ASK_HIBA_AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval EVAL_OBSERVATIONS_OUT=judged-run.json \
      pnpm run eval:live
    pnpm run eval:score --observations judged-run.json --judge agentcore
    ```

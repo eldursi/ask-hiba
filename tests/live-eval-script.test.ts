@@ -1,5 +1,5 @@
 // The live eval runner against a stub /query API. A 403, 429 or 503 must read as an access,
-// budget or service result, never as an answer-quality result, and a missing RAG_BASE_URL prints usage.
+// budget or service result, never as an answer-quality result, and a missing ASK_HIBA_BASE_URL prints usage.
 import { afterAll, describe, it, expect } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import { execFile } from 'node:child_process';
@@ -40,7 +40,7 @@ const FIXTURE_SET = {
     { id: 'r1', category: 'refusal', query: 'the CEO home address?', shouldRefuse: true },
   ],
 };
-const EVAL_DIR = mkdtempSync(join(tmpdir(), 'rag-live-eval-'));
+const EVAL_DIR = mkdtempSync(join(tmpdir(), 'ask-hiba-live-eval-'));
 for (const file of ['run_live_eval.mjs', 'live-runner.mjs'])
   copyFileSync(fileURLToPath(new URL(`../eval/${file}`, import.meta.url)), join(EVAL_DIR, file));
 writeFileSync(join(EVAL_DIR, 'evaluation_set.json'), JSON.stringify(FIXTURE_SET));
@@ -83,8 +83,8 @@ const withStub = async (
 const runEval = (baseUrl: string | undefined): Promise<{ code: number; out: string }> => {
   return new Promise((resolve) => {
     const env = { ...process.env };
-    if (baseUrl === undefined) delete env.RAG_BASE_URL;
-    else env.RAG_BASE_URL = baseUrl;
+    if (baseUrl === undefined) delete env.ASK_HIBA_BASE_URL;
+    else env.ASK_HIBA_BASE_URL = baseUrl;
     execFile(process.execPath, [SCRIPT], { env, timeout: 60_000 }, (error, stdout, stderr) => {
       resolve({ code: (error as { code?: number } | null)?.code ?? 0, out: `${stdout}${stderr}` });
     });
@@ -110,10 +110,10 @@ const answerFor = (call: number): { status: number; body: unknown } => {
 };
 
 describe('live eval: it tells you how to run it', () => {
-  it('prints usage and exits 2 when RAG_BASE_URL is unset', async () => {
+  it('prints usage and exits 2 when ASK_HIBA_BASE_URL is unset', async () => {
     const { code, out } = await runEval(undefined);
     expect(code).toBe(2);
-    expect(out).toContain('RAG_BASE_URL is required');
+    expect(out).toContain('ASK_HIBA_BASE_URL is required');
   });
 });
 
@@ -415,9 +415,9 @@ describe('shared helpers', () => {
   });
 
   it('parseBaseUrl validates the raw value and ends the URL with 1 slash', () => {
-    expect(parseBaseUrl(undefined)).toEqual({ error: expect.stringContaining('RAG_BASE_URL is required') });
-    expect(parseBaseUrl('  ')).toEqual({ error: expect.stringContaining('RAG_BASE_URL is required') });
-    expect(parseBaseUrl('not-a-url')).toEqual({ error: 'RAG_BASE_URL is not a valid URL: not-a-url' });
+    expect(parseBaseUrl(undefined)).toEqual({ error: expect.stringContaining('ASK_HIBA_BASE_URL is required') });
+    expect(parseBaseUrl('  ')).toEqual({ error: expect.stringContaining('ASK_HIBA_BASE_URL is required') });
+    expect(parseBaseUrl('not-a-url')).toEqual({ error: 'ASK_HIBA_BASE_URL is not a valid URL: not-a-url' });
     expect(parseBaseUrl(' https://api.test/prod ')).toEqual({ baseUrl: 'https://api.test/prod/' });
     expect(parseBaseUrl('https://api.test/prod/')).toEqual({ baseUrl: 'https://api.test/prod/' });
   });

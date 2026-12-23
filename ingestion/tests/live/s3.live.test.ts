@@ -1,5 +1,5 @@
 // Opt-in live suite: the conditional-write behaviour of the corpus and state stores against real S3. It runs only with
-//   RAG_LIVE_BUCKET=<dev corpus bucket> AWS_PROFILE=<dev profile> pnpm exec vitest run ingestion/tests/live/s3
+//   ASK_HIBA_LIVE_BUCKET=<dev corpus bucket> AWS_PROFILE=<dev profile> pnpm exec vitest run ingestion/tests/live/s3
 // and is skipped otherwise. Every object sits under `live-test/<uuid>/`, a prefix no KB data source indexes, and the
 // suite deletes every version and delete marker under it at the end. It needs s3:GetObject, s3:PutObject,
 // s3:DeleteObject, s3:ListBucket and, for the clean-up of versions, s3:ListBucketVersions and s3:DeleteObjectVersion.
@@ -17,7 +17,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { CorpusStore } from '../../aws/corpus-store.js';
 import { PreconditionRefused } from '../../core/errors.js';
 
-const BUCKET = process.env.RAG_LIVE_BUCKET;
+const BUCKET = process.env.ASK_HIBA_LIVE_BUCKET;
 const PREFIX = `live-test/${randomUUID()}/`;
 const bytes = (text: string) => new TextEncoder().encode(text);
 const md5Etag = (data: Uint8Array) => `"${createHash('md5').update(data).digest('hex')}"`;

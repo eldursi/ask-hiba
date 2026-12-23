@@ -1269,7 +1269,7 @@
     "summary": "Checks that the temp folder of the bundled allowlist files does not outlive the synth.",
     "details": "The ingestion Lambdas stage their allowlist files in a temp folder while CDK bundles them. The test checks that no folder is left after a synth, and none after the Lambda constructor throws.",
     "key": [
-      "leaves no rag-ingestion-bundle folder after a synth",
+      "leaves no ask-hiba-ingestion-bundle folder after a synth",
       "removes the folder when the Lambda constructor throws"
     ]
   },
@@ -1594,7 +1594,7 @@
     "path": "scripts/quick-check.mjs",
     "type": "file",
     "summary": "7-check smoke test of a deployed /query API.",
-    "details": "Checks that a grounded question gets a cited answer, an out-of-corpus question is refused and empty text is rejected, plus other checks. It runs all checks before it exits. Set RAG_BASE_URL and run pnpm run quick-check.",
+    "details": "Checks that a grounded question gets a cited answer, an out-of-corpus question is refused and empty text is rejected, plus other checks. It runs all checks before it exits. Set ASK_HIBA_BASE_URL and run pnpm run quick-check.",
     "key": []
   },
   {
@@ -2000,7 +2000,7 @@
     "path": "ingestion/tests/live/sources.live.test.ts",
     "type": "file",
     "summary": "Opt-in live test of the GitLab and Confluence clients against a real project and space.",
-    "details": "It only reads. It runs when the RAG_LIVE_GITLAB_* or RAG_LIVE_CONFLUENCE_* variables are set, so a changed reply shape shows here and not in production.",
+    "details": "It only reads. It runs when the ASK_HIBA_LIVE_GITLAB_* or ASK_HIBA_LIVE_CONFLUENCE_* variables are set, so a changed reply shape shows here and not in production.",
     "key": [
       "reads the head, lists the tree and reads 1 Markdown file",
       "finds the space, lists its pages and reads 1 page with its site url"
@@ -2157,7 +2157,7 @@
     "path": "ingestion/aws/freshness-metric.ts",
     "type": "file",
     "summary": "Publishes a CloudWatch metric that says a source finished a complete sync.",
-    "details": "The finalisation Lambda calls it after the commit. If CloudWatch fails, it logs a RAG_SYNC_METRIC_FAILED line and returns false, and the committed result stays valid.",
+    "details": "The finalisation Lambda calls it after the commit. If CloudWatch fails, it logs a ASK_HIBA_SYNC_METRIC_FAILED line and returns false, and the committed result stays valid.",
     "key": ["publishFreshness"]
   },
   {
@@ -2446,28 +2446,28 @@
     "path": "ingestion/tests/live/cleanup.live.test.ts",
     "type": "file",
     "summary": "Live test of cleanup by prefix against real S3 in the dev account.",
-    "details": "It runs only when RAG_LIVE_BUCKET is set. Keys sit under a unique live-test prefix that no data source indexes.",
+    "details": "It runs only when ASK_HIBA_LIVE_BUCKET is set. Keys sit under a unique live-test prefix that no data source indexes.",
     "key": []
   },
   {
     "path": "ingestion/tests/live/lock.live.test.ts",
     "type": "file",
     "summary": "Live test of the source lock against the real dev DynamoDB table.",
-    "details": "It runs only when RAG_LIVE_TABLE is set. It checks that the real service answers with the cancellation shapes that commit reads.",
+    "details": "It runs only when ASK_HIBA_LIVE_TABLE is set. It checks that the real service answers with the cancellation shapes that commit reads.",
     "key": []
   },
   {
     "path": "ingestion/tests/live/s3.live.test.ts",
     "type": "file",
     "summary": "Live test of conditional writes in the corpus and state stores against real S3.",
-    "details": "It runs only when RAG_LIVE_BUCKET is set and removes every version and delete marker it created at the end.",
+    "details": "It runs only when ASK_HIBA_LIVE_BUCKET is set and removes every version and delete marker it created at the end.",
     "key": []
   },
   {
     "path": "ingestion/tests/live/scope-run.live.test.ts",
     "type": "file",
     "summary": "Live test of the scope run against real S3 in the dev account.",
-    "details": "It runs only when RAG_LIVE_BUCKET is set, and it fails if anything is left under its test prefix after cleanup.",
+    "details": "It runs only when ASK_HIBA_LIVE_BUCKET is set, and it fails if anything is left under its test prefix after cleanup.",
     "key": []
   },
   {
@@ -3799,9 +3799,9 @@
     "path": "tests/live-eval-script.test.ts",
     "type": "file",
     "summary": "Runs the live evaluation runner against a stub /query API.",
-    "details": "A 403, 429 or 503 must read as an access, budget or service result, never as a bad answer. A missing RAG_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It also checks that the runner uses the company set and pass marks when they exist, and the sample files otherwise.",
+    "details": "A 403, 429 or 503 must read as an access, budget or service result, never as a bad answer. A missing ASK_HIBA_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It also checks that the runner uses the company set and pass marks when they exist, and the sample files otherwise.",
     "key": [
-      "prints usage and exits 2 when RAG_BASE_URL is unset",
+      "prints usage and exits 2 when ASK_HIBA_BASE_URL is unset",
       "stops with a message naming each fault, before any request is sent",
       "reports a 429 as a budget result",
       "names a 403 as an access refusal"
@@ -3892,9 +3892,9 @@
     "path": "tests/quick-check-script.test.ts",
     "type": "file",
     "summary": "Runs the deploy quick check script against a stub API.",
-    "details": "The test checks what the Owner sees: a verdict, usage when RAG_BASE_URL is missing or invalid and a message that says whether a failure is the deployment or the daily budget.",
+    "details": "The test checks what the Owner sees: a verdict, usage when ASK_HIBA_BASE_URL is missing or invalid and a message that says whether a failure is the deployment or the daily budget.",
     "key": [
-      "prints usage and exits 2 when RAG_BASE_URL is unset",
+      "prints usage and exits 2 when ASK_HIBA_BASE_URL is unset",
       "rejects a value that is not a URL",
       "passes every check and states the budget it spent"
     ]
@@ -5756,6 +5756,13 @@
     "type": "file",
     "summary": "Checks the deployed-docs verifier against a local HTTP fixture.",
     "details": "Verifies nested paths, image and font bytes, media types and rejection of corrupted content.",
+    "key": []
+  },
+  {
+    "path": "tests/no-rag-names.test.ts",
+    "type": "file",
+    "summary": "The service is called ask-hiba.",
+    "details": "",
     "key": []
   }
 ]

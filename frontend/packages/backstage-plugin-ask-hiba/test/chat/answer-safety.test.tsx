@@ -40,14 +40,14 @@ describe('AnswerView links', () => {
     renderAnswer(answerWith('See [1](https://evil.example "Source 1") now.'));
     const spoof = screen.getByRole('link', { name: '1' });
     expect(spoof).toHaveAttribute('href', 'https://evil.example');
-    expect(spoof).not.toHaveAttribute('data-rag-marker');
+    expect(spoof).not.toHaveAttribute('data-ask-hiba-marker');
     expect(spoof).not.toHaveAttribute('aria-label');
   });
 
   it('still marks the real marker for source 1', () => {
     renderAnswer(answerWith('Blue [1].'));
     const marker = screen.getByRole('link', { name: 'Source 1' });
-    expect(marker).toHaveAttribute('data-rag-marker', 'true');
+    expect(marker).toHaveAttribute('data-ask-hiba-marker', 'true');
     expect(marker).toHaveAttribute('rel', 'noopener noreferrer');
   });
 

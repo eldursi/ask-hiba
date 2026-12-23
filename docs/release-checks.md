@@ -13,10 +13,10 @@ You will find the CI checks of the pipeline itself on [GitLab CI pipeline](ci-pi
 ## Set the names the checks use
 
 Set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [Before you run a command](operations.md#before-you-run-a-command) shows.
-Set `RAG_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in 3. Verify and go live. `QUERY_FN` must hold exactly 1 name, and if it holds none or several, stop and report. Then derive the API host and id:
+Set `ASK_HIBA_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in 3. Verify and go live. `QUERY_FN` must hold exactly 1 name, and if it holds none or several, stop and report. Then derive the API host and id:
 
 ```bash
-API_HOST="${RAG_BASE_URL#https://}"; API_HOST="${API_HOST%%/*}"; API_ID="${API_HOST%%.*}"
+API_HOST="${ASK_HIBA_BASE_URL#https://}"; API_HOST="${API_HOST%%/*}"; API_ID="${API_HOST%%.*}"
 ```
 
 ## Query role checks
@@ -28,7 +28,7 @@ In order to confirm that the query function answers with only the rights it need
 Ask the question that worked during verification:
 
 ```bash
-curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"<a question your indexed pages answer>"}' "${RAG_BASE_URL}query"
+curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"<a question your indexed pages answer>"}' "${ASK_HIBA_BASE_URL}query"
 ```
 
 Expect `"refused":false` and at least 1 entry in `citations`.
@@ -89,7 +89,7 @@ If the check fails because `status` is `UPDATING` after 30 minutes, or because t
 
 ### API-3: the API URL stays the same
 
-Read `RAG_BASE_URL` again and compare it with the value from before the deploy. The host `${API_ID}.execute-api.eu-west-1.amazonaws.com` must keep the same `API_ID`.
+Read `ASK_HIBA_BASE_URL` again and compare it with the value from before the deploy. The host `${API_ID}.execute-api.eu-west-1.amazonaws.com` must keep the same `API_ID`.
 
 Expect the same API id, so the URL is unchanged. The URL holds only the API id, the Region and the stage ([Invoke REST APIs in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-call-api.html)).
 
@@ -98,8 +98,8 @@ If the check fails, set the new URL as `askHiba.apiBaseUrl` in the Backstage `ap
 ### API-4: TLS 1.1 is refused
 
 ```bash
-curl -sS -o /dev/null --tlsv1.1 --tls-max 1.1 "${RAG_BASE_URL}query"
-curl -sS -o /dev/null -w '%{http_code}\n' --tlsv1.2 -X POST -H 'Content-Type: application/json' -d '{"text":" "}' "${RAG_BASE_URL}query"
+curl -sS -o /dev/null --tlsv1.1 --tls-max 1.1 "${ASK_HIBA_BASE_URL}query"
+curl -sS -o /dev/null -w '%{http_code}\n' --tlsv1.2 -X POST -H 'Content-Type: application/json' -d '{"text":" "}' "${ASK_HIBA_BASE_URL}query"
 ```
 
 Expect these results:
@@ -158,7 +158,7 @@ Send a thumbs-down for an answered question, with the `traceId` of that answer:
 ```bash
 TRACE=<traceId from an answered /query>
 curl -sS -X POST -H 'Content-Type: application/json' \
-  -d "{\"traceId\":\"$TRACE\",\"verdict\":\"down\",\"category\":\"outdated\",\"comment\":\"release check fb-3\"}" "${RAG_BASE_URL}feedback"
+  -d "{\"traceId\":\"$TRACE\",\"verdict\":\"down\",\"category\":\"outdated\",\"comment\":\"release check fb-3\"}" "${ASK_HIBA_BASE_URL}feedback"
 ```
 
 Or run the Bruno collection in `bruno/ask-hiba`: request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1. In dev use `bru run --env dev`; against production, use the environment that [Call the API by hand](call-the-api-by-hand.md#against-production) describes.
@@ -295,9 +295,9 @@ The query function refuses a request that carries a browser `Origin` header it d
 
 ```bash
 curl -sS -w '\n%{http_code}\n' -X POST -H 'Origin: https://untrusted.example' -H 'Content-Type: application/json' \
-  -d '{"text":"release check origin"}' "${RAG_BASE_URL}query"
+  -d '{"text":"release check origin"}' "${ASK_HIBA_BASE_URL}query"
 curl -sS -w '\n%{http_code}\n' -X POST -H 'Origin: https://untrusted.example' -H 'Content-Type: application/json' \
-  -d '{"traceId":"release-check-origin","verdict":"down"}' "${RAG_BASE_URL}feedback"
+  -d '{"traceId":"release-check-origin","verdict":"down"}' "${ASK_HIBA_BASE_URL}feedback"
 ```
 
 Expect `403` and `"kind":"request/disallowed-origin"` from both. Neither request uses a question of the Daily question cap.

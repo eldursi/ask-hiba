@@ -1,5 +1,5 @@
 // Opt-in live suite: the scope run against real S3. It runs only with
-//   RAG_LIVE_BUCKET=<dev corpus bucket> AWS_PROFILE=<dev profile> pnpm exec vitest run ingestion/tests/live/scope-run
+//   ASK_HIBA_LIVE_BUCKET=<dev corpus bucket> AWS_PROFILE=<dev profile> pnpm exec vitest run ingestion/tests/live/scope-run
 // and is skipped otherwise. Every object sits under `live-test/<uuid>/`, a prefix no KB data source indexes, and the
 // suite deletes every version and delete marker under it at the end, then fails if anything is left.
 // It needs s3:GetObject, s3:PutObject, s3:DeleteObject, s3:ListBucket, s3:ListBucketVersions, s3:DeleteObjectVersion.
@@ -32,7 +32,7 @@ import { emptyState, parseState, serializeState, type Cursor, type ScopeState } 
 import { FakeS3 } from '../support/fake-s3.js';
 import { deleteAllUnder, liveSender, type LiveSender } from './support/live-s3.js';
 
-const BUCKET = process.env.RAG_LIVE_BUCKET;
+const BUCKET = process.env.ASK_HIBA_LIVE_BUCKET;
 const PREFIX = `live-test/${randomUUID()}/`;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OWNER = 'import#live-test';
@@ -486,7 +486,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
       {
         env: {
           ...process.env,
-          RAG_LIVE_BUCKET: BUCKET,
+          ASK_HIBA_LIVE_BUCKET: BUCKET,
           LIVE_PREFIX: PREFIX,
           LIVE_SCOPE: scope,
           LIVE_CURSOR: JSON.stringify(CURSOR),

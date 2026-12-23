@@ -9,7 +9,7 @@ import { stableJson } from './formats.js';
 const KB_METADATA_CAP_BYTES = 1024;
 export const METADATA_MAX_BYTES = Math.floor((KB_METADATA_CAP_BYTES * 9) / 10); // 921: 10% margin
 
-/** Why a metadata file is held back (stored in the sync state and logged in `RAG_INGEST_HELD_BACK`). */
+/** Why a metadata file is held back (stored in the sync state and logged in `ASK_HIBA_INGEST_HELD_BACK`). */
 export type BudgetReason = 'metadata-malformed' | 'metadata-over-budget';
 
 /** The result of inspecting a metadata file in a single JSON parse. */

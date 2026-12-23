@@ -1,5 +1,5 @@
 // Builds the `RagClient` the widget uses. It calls the ask-hiba backend plugin (`/api/ask-hiba/query`,
-// `/api/ask-hiba/feedback`), which forwards to the RAG API. Backstage is the
+// `/api/ask-hiba/feedback`), which forwards to the ask-hiba API. Backstage is the
 // intended route, not an enforced boundary.
 import { useMemo } from 'react';
 import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api';

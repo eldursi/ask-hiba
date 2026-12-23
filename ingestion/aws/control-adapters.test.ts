@@ -121,7 +121,7 @@ describe('freshness metric', () => {
       'gitlab',
     );
     expect(failed).toBe(false);
-    expect(String(logs.error.mock.calls[0]?.[0])).toContain('RAG_SYNC_METRIC_FAILED gitlab');
+    expect(String(logs.error.mock.calls[0]?.[0])).toContain('ASK_HIBA_SYNC_METRIC_FAILED gitlab');
   });
 });
 

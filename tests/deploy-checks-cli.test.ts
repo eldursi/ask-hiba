@@ -78,7 +78,7 @@ esac
 `;
 
 const setup = (): { PATH: string; log: string } => {
-  const dir = mkdtempSync(join(tmpdir(), 'rag-fake-aws-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ask-hiba-fake-aws-'));
   writeFileSync(join(dir, 'aws'), FAKE_AWS);
   chmodSync(join(dir, 'aws'), 0o755);
   return { PATH: `${dir}:${process.env.PATH}`, log: join(dir, 'calls.log') };

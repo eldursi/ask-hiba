@@ -18,6 +18,6 @@ Front-matter contract, allowlists, adding a source and live tests → `README.md
 
 - **Named errors drive Step Functions:** Throw explicit named error classes (`LockLost`, `ScopeOwned`, `CorpusWriteRefused`, `StateCorruptError`, `ImportRequestInvalid`, `AccessDenied`/`NoSuchBucket`) so Step Functions drains, releases and emails the error name (`../tests/import-error-routes.test.ts`). Importers enqueue index requests via SQS and never start KB ingestion jobs directly.
 - **Client timeouts:** Build every AWS client in `aws/clients.ts` via `CLIENT_CONFIG` (`throwOnRequestTimeout: true`; without it, the SDK only logs a warning).
-- **Retry-After cap:** Pass through waits up to `MAX_REQUESTED_WAIT_SECONDS` (3,600 s) without shortening; fail longer waits immediately (`ListingUnavailable` or `DocumentReadFailed` + log-only `RAG_INGEST_WAIT_TOO_LONG`).
+- **Retry-After cap:** Pass through waits up to `MAX_REQUESTED_WAIT_SECONDS` (3,600 s) without shortening; fail longer waits immediately (`ListingUnavailable` or `DocumentReadFailed` + log-only `ASK_HIBA_INGEST_WAIT_TOO_LONG`).
 - **Strict state schema & bundled allowlists:** State files under `ingestion-state/<source>/` carry no schema version (strict parser rejects unknown shapes); allowlist changes (`allowed-projects.json`, `allowed-spaces.json`) require a redeploy.
 - **Lock recovery:** `acquireImport` re-reads after a refused put to adopt its own applied retry and recovers another execution's lock only after confirming that execution ended. `finalise-index.ts` commits and releases in 1 transaction.

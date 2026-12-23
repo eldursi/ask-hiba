@@ -173,7 +173,7 @@ export class IndexSource extends Construct {
     });
     const notifyFailure = notify(this, 'NotifyIndexFailed', {
       topic,
-      subject: 'RAG sync: index failed',
+      subject: 'ask-hiba sync: index failed',
       source: "{% $type($states.input.request.source) = 'string' ? $states.input.request.source : 'unknown' %}",
     });
     notifyFailure.addCatch(failed).next(failed);
@@ -360,7 +360,7 @@ export class IndexSource extends Construct {
         treatMissingData: TreatMissingData.BREACHING,
         alarmDescription:
           `No verified ${name} last complete sync for ${FRESHNESS_ALARM_WINDOW_HOURS}h - /query still answers, and reports ` +
-          'the index stale once it passes indexWarnAfterHours (D-75). Covers a failed, held, incomplete, interrupted or ' +
+          'the index stale once it passes indexWarnAfterHours. Covers a failed, held, incomplete, interrupted or ' +
           'repeatedly skipped sync AND a schedule that never fired.',
       });
     }

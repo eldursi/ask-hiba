@@ -49,7 +49,7 @@ In order to copy the changed documents of a source into the Corpus bucket while 
             Note over EA: the projects or spaces follow in the next diagram
         else the acceptance Lambda fails after 3 retries
             EA->>DDB: ReleaseSourceLock - only if this run is the owner
-            EA->>SNS: NotifyImportFailed - email RAG sync: import failed, then ImportFailed
+            EA->>SNS: NotifyImportFailed - email ask-hiba sync: import failed, then ImportFailed
         end
     ```
 
@@ -140,7 +140,7 @@ In order to let a large project or space span multiple Lambda calls, the importe
         loop each batch of documents
             EX->>SRC: read each document
             alt not UTF-8, or metadata file malformed or over the metadata budget
-                EX->>EX: hold the document back, log RAG_INGEST_HELD_BACK
+                EX->>EX: hold the document back, log ASK_HIBA_INGEST_HELD_BACK
                 opt an older version is stored -
                     EX->>S3: set deprecated true in its stored metadata file
                 end
@@ -158,7 +158,7 @@ To see the write rules, half-written safety and held-back document conditions in
 
 In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. A duplicate request starts nothing new, and 5 failures send the message to `IndexSourceDlq`.
 
-IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base (1 concurrent Ingestion job), so if both IndexSource runs meet, Bedrock refuses the second start and IndexSource retries 3 times, 300 s apart. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"RAG sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)).
+IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base (1 concurrent Ingestion job), so if both IndexSource runs meet, Bedrock refuses the second start and IndexSource retries 3 times, 300 s apart. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"ask-hiba sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)).
 
 ??? example "The consumer starts IndexSource, which owns the source lock and runs the ingestion job"
 
@@ -199,7 +199,7 @@ In order to make a GitLab Markdown file or Confluence page searchable without re
 
 ## What Content owners and the Owner see
 
-In order to report sync failures, failed runs send 1 email (`"RAG sync: import failed"` or `"RAG sync: index failed"`) and CloudWatch alarms cover freshness silence, timeouts, aborts, dead-letter queues, held-back documents, unreadable scopes and failed Ingestion jobs. To look up every alarm id, threshold and action, read [Alarms](../RUNBOOK.md#sync-alarms).
+In order to report sync failures, failed runs send 1 email (`"ask-hiba sync: import failed"` or `"ask-hiba sync: index failed"`) and CloudWatch alarms cover freshness silence, timeouts, aborts, dead-letter queues, held-back documents, unreadable scopes and failed Ingestion jobs. To look up every alarm id, threshold and action, read [Alarms](../RUNBOOK.md#sync-alarms).
 
 ??? example "Alarms of the ingestion stack"
 

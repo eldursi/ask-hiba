@@ -178,7 +178,7 @@ stage "Quick check of the API"
 say "This step runs pnpm run quick-check: a grounded question, a question the docs cannot answer,"
 say "an empty request and 1 thumbs-up feedback. Its own lines follow."
 QC_RC=0
-(cd "$ROOT" && RAG_BASE_URL="$API_URL" pnpm run quick-check) > "$WORK_DIR/quick-check.out" 2>&1 || QC_RC=$?
+(cd "$ROOT" && ASK_HIBA_BASE_URL="$API_URL" pnpm run quick-check) > "$WORK_DIR/quick-check.out" 2>&1 || QC_RC=$?
 QUESTIONS=$((QUESTIONS + 2))
 sed 's/^/  /' "$WORK_DIR/quick-check.out"
 if (( QC_RC == 0 )); then pass "Quick check" "quick-check exited 0"

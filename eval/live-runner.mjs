@@ -22,13 +22,13 @@ export const parseBaseUrl = (raw) => {
   if (!value) {
     return {
       error:
-        'RAG_BASE_URL is required (the /query REST API base, e.g. https://xxxx.execute-api.eu-west-1.amazonaws.com/prod/)',
+        'ASK_HIBA_BASE_URL is required (the /query REST API base, e.g. https://xxxx.execute-api.eu-west-1.amazonaws.com/prod/)',
     };
   }
   try {
     return { baseUrl: new URL(value).toString().replace(/\/?$/, '/') };
   } catch {
-    return { error: `RAG_BASE_URL is not a valid URL: ${value}` };
+    return { error: `ASK_HIBA_BASE_URL is not a valid URL: ${value}` };
   }
 };
 

@@ -53,11 +53,11 @@ export const LAST_COMPLETE_SYNC_PK_PREFIX: string = sourceRecord.lastCompleteSyn
 // The log terms that metric filters count. The code writes each term at the start of a log line (ingestion)
 // or as the `event` field of a JSON line (the query Lambda); the alarms in infra filter on it.
 // A document was skipped (not UTF-8, or metadata over the budget, or malformed).
-export const HELD_BACK_LOG_TERM = 'RAG_INGEST_HELD_BACK';
+export const HELD_BACK_LOG_TERM = 'ASK_HIBA_INGEST_HELD_BACK';
 // A GitLab project or Confluence space could not be listed after retries; its documents are kept.
-export const PROJECT_STALE_LOG_TERM = 'RAG_INGEST_PROJECT_STALE';
+export const PROJECT_STALE_LOG_TERM = 'ASK_HIBA_INGEST_PROJECT_STALE';
 // 1 line per importer call (the scope worker). It has no alarm: the metric filters read it for rates.
-export const SCOPE_DONE_LOG_TERM = 'RAG_INGEST_SCOPE_DONE';
+export const SCOPE_DONE_LOG_TERM = 'ASK_HIBA_INGEST_SCOPE_DONE';
 // An audit write failed at the query edge.
 export const AUDIT_DELIVERY_FAILED = 'audit-delivery-failed';
 
@@ -77,9 +77,9 @@ export const IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE = 'This request cannot be proces
 // Term the Budget watcher Lambda logs when it ENGAGES the Spend stop, and the term the
 // CloudWatch metric filter in CostControlConstruct greps its log group for. Shared here so both
 // sides are compile-time coupled - a rename cannot silently unhook the alert from the event.
-export const SPEND_STOP_SET_LOG_EVENT = 'RAG_SPEND_STOP_SET';
+export const SPEND_STOP_SET_LOG_EVENT = 'ASK_HIBA_SPEND_STOP_SET';
 
 // Logged by the Budget watcher when a delivery is not a recognisable Budgets notification, so the
 // Spend stop did not engage and nothing errored. A metric filter in CostControlConstruct alarms on
 // it; both sides import this constant.
-export const BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT = 'RAG_BUDGET_WATCHER_UNRECOGNISED';
+export const BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT = 'ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED';

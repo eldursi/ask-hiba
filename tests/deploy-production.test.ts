@@ -24,7 +24,7 @@ const { config, sha256 } = readDeploymentConfig(writeConfig(FILLED_CONFIG));
 const HEAD = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
 const tmpFile = (name: string, body: string): string => {
-  const path = join(mkdtempSync(join(tmpdir(), 'rag-deploy-')), name);
+  const path = join(mkdtempSync(join(tmpdir(), 'ask-hiba-deploy-')), name);
   writeFileSync(path, body);
   return path;
 };
@@ -191,7 +191,7 @@ describe('deploy gate: review refuses a CLASSIC vector index', () => {
 // its assets by content hash (the S3 key and image tag in the template), so a changed asset changes
 // its template.
 const templateDir = (files: Record<string, string>): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'rag-templates-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ask-hiba-templates-'));
   for (const [name, body] of Object.entries(files)) writeFileSync(join(dir, name), body);
   return dir;
 };
@@ -289,8 +289,8 @@ describe('deploy gate: a filled, valid config passes every gate up to CDK', () =
 
   const stubPrograms = (): { calls: () => string[] } => {
     process.env.GIT_DIR = join(originalCwd, '.git'); // the revision check still reads this repository
-    process.chdir(mkdtempSync(join(tmpdir(), 'rag-stub-cwd-')));
-    const dir = mkdtempSync(join(tmpdir(), 'rag-stub-bin-'));
+    process.chdir(mkdtempSync(join(tmpdir(), 'ask-hiba-stub-cwd-')));
+    const dir = mkdtempSync(join(tmpdir(), 'ask-hiba-stub-bin-'));
     const log = join(dir, 'calls.log');
     const program = (name: string, body: string): void => {
       const path = join(dir, name);

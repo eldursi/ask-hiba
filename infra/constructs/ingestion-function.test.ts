@@ -14,8 +14,8 @@ import { outdirs, synth } from '../../tests/support/bundled-synth.js';
 describe('the temp folder of the bundled files does not outlive the synth', () => {
   const staged = (root: string) => readdirSync(root).filter((n) => n.startsWith('ask-hiba-ingestion-bundle-')).length;
 
-  it('leaves no rag-ingestion-bundle folder after a synth', () => {
-    const root = mkdtempSync(join(tmpdir(), 'rag-m2-'));
+  it('leaves no ask-hiba-ingestion-bundle folder after a synth', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ask-hiba-m2-'));
     outdirs.push(root);
     const previous = process.env.TMPDIR;
     process.env.TMPDIR = root; // os.tmpdir() reads TMPDIR on each call
@@ -29,7 +29,7 @@ describe('the temp folder of the bundled files does not outlive the synth', () =
   });
 
   it('removes the folder when the Lambda constructor throws', () => {
-    const root = mkdtempSync(join(tmpdir(), 'rag-m2-'));
+    const root = mkdtempSync(join(tmpdir(), 'ask-hiba-m2-'));
     outdirs.push(root);
     const previous = process.env.TMPDIR;
     process.env.TMPDIR = root;

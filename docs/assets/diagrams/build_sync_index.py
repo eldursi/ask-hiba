@@ -45,7 +45,7 @@ for y, src in ((250, "gitlab"), (590, "confluence")):
     p.chip(765, y + 128, 230, 55, ["CheckJobAndOutcome", "an ended job goes to", "FinaliseResult, then its outcome"])
     p.chip(530, y + 128, 220, 55, ["FinaliseResult", "Lambda: commit or release", "(outcomes: right panel)"])
     p.chip(530, y + 198, 220, 55, ["Done (Succeed)", "indexed, superseded or", "import incomplete"], fill="#EEF7EC", stroke=GREEN)
-    p.chip(765, y + 198, 230, 55, ["NotifyIndexFailed, IndexFailed", "SNS OpsAlerts: RAG sync:", "index failed"], fill="#FDECEA", stroke=RED)
+    p.chip(765, y + 198, 230, 55, ["NotifyIndexFailed, IndexFailed", "SNS OpsAlerts: ask-hiba sync:", "index failed"], fill="#FDECEA", stroke=RED)
     p.text(530, y + 272, ["Accept, SaveJobIdOnLock or FinaliseResult Lambda error: NotifyIndexFailed. A start error or an",
                           "unreadable status goes to FinaliseResult, which releases or keeps the lock."],
            size=11, color=MUTED, gap=13)

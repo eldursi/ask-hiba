@@ -26,7 +26,7 @@ beforeEach(() => {
   writeFileSync(join(root, 'evaluation_set.json'), JSON.stringify(SET));
   writeFileSync(join(root, 'pass_marks.json'), JSON.stringify({ factual: 1, refusal: 1 }));
   vi.stubEnv('LAMBDA_TASK_ROOT', root);
-  vi.stubEnv('RAG_BASE_URL', 'https://api.test/prod');
+  vi.stubEnv('ASK_HIBA_BASE_URL', 'https://api.test/prod');
   vi.stubEnv('AUDIT_LOG_GROUP', '/ask-hiba/audit-retrieval');
 });
 afterEach(() => {
@@ -69,7 +69,7 @@ describe('scheduled evaluation runner', () => {
     expect(await handler()).toEqual({ exitCode: 1 });
   });
 
-  it.each(['RAG_BASE_URL', 'AUDIT_LOG_GROUP'])('names a missing %s before any request', async (name) => {
+  it.each(['ASK_HIBA_BASE_URL', 'AUDIT_LOG_GROUP'])('names a missing %s before any request', async (name) => {
     const asked = stubQuery(() => ({}));
     vi.stubEnv(name, '');
     await expect(handler()).rejects.toThrow(`missing required env var: ${name}`);

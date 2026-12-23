@@ -609,7 +609,7 @@ describe('the real scope run with the Confluence adapter (fakes only)', () => {
       const held = bucket.state(SPACE);
       expect(held.heldBack['101.html']).toMatchObject({ v: token, reason: 'unread-3-runs', run: owner(3) });
       expect(held.cursor).toEqual({ spaceId: '99' });
-      expect(bucket.errors.filter((l) => l.startsWith('RAG_INGEST_HELD_BACK'))).toHaveLength(1);
+      expect(bucket.errors.filter((l) => l.startsWith('ASK_HIBA_INGEST_HELD_BACK'))).toHaveLength(1);
 
       api.readFailures.delete('101');
       const reads = api.reads.length;

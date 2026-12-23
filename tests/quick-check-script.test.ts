@@ -1,5 +1,5 @@
 // The deploy quick check against a stub API. It asserts what an Owner sees: a verdict, usage when
-// RAG_BASE_URL is missing, and whether a failure is the deployment or the daily budget.
+// ASK_HIBA_BASE_URL is missing, and whether a failure is the deployment or the daily budget.
 import { describe, it, expect } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import { execFile } from 'node:child_process';
@@ -54,8 +54,8 @@ const runQuickCheck = (
 ): Promise<{ code: number; out: string }> => {
   return new Promise((resolve) => {
     const env = { ...process.env, ...extraEnv };
-    if (baseUrl === undefined) delete env.RAG_BASE_URL;
-    else env.RAG_BASE_URL = baseUrl;
+    if (baseUrl === undefined) delete env.ASK_HIBA_BASE_URL;
+    else env.ASK_HIBA_BASE_URL = baseUrl;
     execFile(process.execPath, [SCRIPT], { env, timeout: 60_000 }, (error, stdout, stderr) => {
       resolve({ code: (error as { code?: number } | null)?.code ?? 0, out: `${stdout}${stderr}` });
     });
@@ -75,16 +75,16 @@ const GROUNDED = {
 };
 
 describe('quick check script: it tells you how to run it', () => {
-  it('prints usage and exits 2 when RAG_BASE_URL is unset', async () => {
+  it('prints usage and exits 2 when ASK_HIBA_BASE_URL is unset', async () => {
     const { code, out } = await runQuickCheck(undefined);
     expect(code).toBe(2);
-    expect(out).toContain('RAG_BASE_URL is required');
+    expect(out).toContain('ASK_HIBA_BASE_URL is required');
   });
 
   it('treats a whitespace-only value as unset', async () => {
     const { code, out } = await runQuickCheck('   ');
     expect(code).toBe(2);
-    expect(out).toContain('RAG_BASE_URL is required');
+    expect(out).toContain('ASK_HIBA_BASE_URL is required');
   });
 
   it('rejects a value that is not a URL, without a stack trace', async () => {
@@ -179,7 +179,7 @@ describe('quick check script: a corpus mismatch is not a deploy failure', () => 
         expect(code).not.toBe(0); // still a failure - the check did not pass
         expect(out).toContain('the endpoint ANSWERED and chose to refuse');
         expect(out).toContain('Not a deploy failure');
-        expect(out).toContain('RAG_QUICK_CHECK_GROUNDED_Q');
+        expect(out).toContain('ASK_HIBA_QUICK_CHECK_GROUNDED_Q');
       },
     );
   });
@@ -192,8 +192,8 @@ describe('quick check script: a corpus mismatch is not a deploy failure', () => 
       },
       async (baseUrl) => {
         const { out } = await runQuickCheck(baseUrl, {
-          RAG_QUICK_CHECK_GROUNDED_Q: 'What is our VPN split-tunnel policy?',
-          RAG_QUICK_CHECK_OUT_OF_CORPUS_Q: 'How tall is Mount Kenya?',
+          ASK_HIBA_QUICK_CHECK_GROUNDED_Q: 'What is our VPN split-tunnel policy?',
+          ASK_HIBA_QUICK_CHECK_OUT_OF_CORPUS_Q: 'How tall is Mount Kenya?',
         });
         asked.push(out);
       },
@@ -211,7 +211,7 @@ describe('quick check script: a corpus mismatch is not a deploy failure', () => 
         query: { status: 200, body: { refused: false, citations: [{ snippet: 'x' }], latencyMs: 10, traceId: 't-3' } },
       },
       async (baseUrl) => {
-        const { out } = await runQuickCheck(baseUrl, { RAG_QUICK_CHECK_GROUNDED_Q: '   ' });
+        const { out } = await runQuickCheck(baseUrl, { ASK_HIBA_QUICK_CHECK_GROUNDED_Q: '   ' });
 
         expect(out).toContain('Grounded question:      What is the incident response process and who owns it?');
       },

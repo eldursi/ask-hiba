@@ -114,7 +114,7 @@ export const getJson = async (
     return { body, headers: res.headers };
   };
   const reply = await retry.call(once);
-  // The remaining-request headers go to RAG_INGEST_SCOPE_DONE, for later rate tuning.
+  // The remaining-request headers go to ASK_HIBA_INGEST_SCOPE_DONE, for later rate tuning.
   retry.rateRemaining = reply.headers.get('RateLimit-Remaining') || reply.headers.get('X-RateLimit-Remaining') || null;
   return reply;
 };

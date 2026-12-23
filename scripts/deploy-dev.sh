@@ -364,7 +364,7 @@ if [[ "$MODE" == "deploy" ]]; then
   echo ">> Quick check the deployed endpoint:"
   # Match the output by prefix, not the full generated key: CDK appends a path-derived hash
   # (QueryApiEndpoint0403CC38) that changes if the construct is renamed or moved.
-  echo '   RAG_BASE_URL="$(aws cloudformation describe-stacks --region '"$REGION"' \'
+  echo '   ASK_HIBA_BASE_URL="$(aws cloudformation describe-stacks --region '"$REGION"' \'
   echo '     --stack-name '"$RETRIEVAL_STACK"' \'
   echo '     --query "Stacks[0].Outputs[?starts_with(OutputKey,'"'"'QueryApiEndpoint'"'"')].OutputValue | [0]" --output text)" pnpm run quick-check'
 else

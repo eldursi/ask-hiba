@@ -2,7 +2,7 @@
   "name": "rag-frontend",
   "private": true,
   "version": "0.0.0",
-  "description": "Frontend workspace: the 2 Backstage plugins for HIBA (the floating chat widget and the backend plugin that forwards to the RAG API). Separate from the CDK backend workspace at repo root.",
+  "description": "Frontend workspace: the 2 Backstage plugins for HIBA (the floating chat widget and the backend plugin that forwards to the ask-hiba API). Separate from the CDK backend workspace at repo root.",
   "engines": {
     "node": ">=24"
   },

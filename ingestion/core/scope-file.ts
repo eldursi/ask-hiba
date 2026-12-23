@@ -28,10 +28,10 @@ import {
 } from './state.js';
 
 // The log terms live in contracts/runtime-constants.ts; each such line starts with its term. Only
-// `RAG_INGEST_HELD_BACK` and `RAG_INGEST_PROJECT_STALE` have a metric filter; `RAG_INGEST_SCOPE_DONE` and
-// `RAG_INGEST_RECOVERED` are for the log only.
+// `ASK_HIBA_INGEST_HELD_BACK` and `ASK_HIBA_INGEST_PROJECT_STALE` have a metric filter; `ASK_HIBA_INGEST_SCOPE_DONE` and
+// `ASK_HIBA_INGEST_RECOVERED` are for the log only.
 /** A call that moved in-flight keys to `refetch`. No alarm. */
-export const RECOVERED_LOG_TERM = 'RAG_INGEST_RECOVERED';
+export const RECOVERED_LOG_TERM = 'ASK_HIBA_INGEST_RECOVERED';
 
 /** An owner mark ends this long after the Lambda's own deadline, so no call outlives its owner mark. */
 export const OWNER_MARK_MARGIN_MS = 60_000;
@@ -73,7 +73,7 @@ export interface ScopeRunDeps {
   /** `snapshotCapturedAt` of the source's last complete sync, `null` before the first. Read only on a failed listing. */
   readonly lastGoodSync: () => Promise<string | null>;
   readonly log: Logger;
-  /** The source client's request counters, read once when the `RAG_INGEST_SCOPE_DONE` line is written. */
+  /** The source client's request counters, read once when the `ASK_HIBA_INGEST_SCOPE_DONE` line is written. */
   readonly stats?: () => CallStats;
 }
 
@@ -103,7 +103,7 @@ export interface ScopeFile {
   readonly counts: DocCounts;
 }
 
-/** The documents of 1 call by outcome. A held-back count is the number of `RAG_INGEST_HELD_BACK` lines. */
+/** The documents of 1 call by outcome. A held-back count is the number of `ASK_HIBA_INGEST_HELD_BACK` lines. */
 export interface DocCounts {
   written: number;
   removed: number;
@@ -206,7 +206,7 @@ const write = async (deps: OwnerMarkDeps, file: ScopeFile, next: ScopeState): Pr
 
 /**
  * Take the owner mark: the first state write of the call. It also moves the in-flight keys of a stopped
- * call into `refetch` and logs `RAG_INGEST_RECOVERED`. Returns `stateBytes`.
+ * call into `refetch` and logs `ASK_HIBA_INGEST_RECOVERED`. Returns `stateBytes`.
  */
 export const takeOwnerMark = async (deps: OwnerMarkDeps, file: ScopeFile): Promise<number> => {
   const { inFlight, refetch } = file.state;

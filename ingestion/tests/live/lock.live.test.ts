@@ -1,10 +1,10 @@
 // Opt-in live suite for the source lock against the dev SystemStateTable. It runs only
-// with RAG_LIVE_TABLE=<dev SystemStateTable name> (and AWS credentials for eu-west-1); it is skipped otherwise.
+// with ASK_HIBA_LIVE_TABLE=<dev SystemStateTable name> (and AWS credentials for eu-west-1); it is skipped otherwise.
 // The unit tests use fakes that throw the real SDK error classes; this suite checks that the REAL service
 // answers with the shapes `commit` reads: `CancellationReasons[0]` of a cancelled transaction, and the
 // conditional-check failures of the lock Puts and Deletes.
 //
-//   RAG_LIVE_TABLE=<table> pnpm exec vitest run ingestion/tests/live/lock.live.test.ts
+//   ASK_HIBA_LIVE_TABLE=<table> pnpm exec vitest run ingestion/tests/live/lock.live.test.ts
 //
 // It writes only to a test-only source name (`live-test-<random>`: lock#, source# items) and deletes both items
 // afterwards. Never point it at a table that holds a real source named like that.
@@ -15,7 +15,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { DynamoSourceLock } from '../../aws/source-lock.js';
 import { CommitSuperseded, LockLost, SourceLocked, type Execution } from '../../core/source-record.js';
 
-const TABLE = process.env.RAG_LIVE_TABLE;
+const TABLE = process.env.ASK_HIBA_LIVE_TABLE;
 const SOURCE = `live-test-${randomBytes(4).toString('hex')}`;
 const NOW = new Date();
 const HOUR = 3600_000;

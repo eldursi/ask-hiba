@@ -276,7 +276,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Configuration reference
 
-- We have no real request numbers per project or space from the `RAG_INGEST_SCOPE_DONE` lines ([Configuration reference](../deploy/configuration-reference.md#what-one-run-covers)). A real GitLab or Confluence sync settles it.
+- We have no real request numbers per project or space from the `ASK_HIBA_INGEST_SCOPE_DONE` lines ([Configuration reference](../deploy/configuration-reference.md#what-one-run-covers)). A real GitLab or Confluence sync settles it.
 
 ### 1. Prepare
 

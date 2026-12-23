@@ -42,6 +42,6 @@ export type RagClientErrorKind = (typeof RAG_ERROR_KIND)[keyof typeof RAG_ERROR_
  * reason is the only channel through which the client can learn which abort happened.
  * `useRagQuery` (`hooks.ts`) says why it composes the two sources by hand.
  */
-export const RAG_TIMEOUT_ABORT_REASON = 'rag:timeout';
+export const RAG_TIMEOUT_ABORT_REASON = 'ask-hiba:timeout';
 /** The abort reason for a Stop, a newer question or an unmount: reported as `cancelled`. */
-export const RAG_CANCEL_ABORT_REASON = 'rag:cancelled';
+export const RAG_CANCEL_ABORT_REASON = 'ask-hiba:cancelled';

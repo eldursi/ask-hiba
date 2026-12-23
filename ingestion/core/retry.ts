@@ -13,7 +13,7 @@
 //
 // Rate limit: given `callsPerMinute`, the policy starts requests (each attempt) at most that often. It
 // decides when to send, never whether to stop. It also counts requests and HTTP 429 answers for the
-// `RAG_INGEST_SCOPE_DONE` line.
+// `ASK_HIBA_INGEST_SCOPE_DONE` line.
 
 const ATTEMPTS = 4;
 const BASE_WAIT_SECONDS = 1;

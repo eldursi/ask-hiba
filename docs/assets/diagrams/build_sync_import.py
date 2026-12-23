@@ -57,7 +57,7 @@ for y, src, name, unit, rpm in LANES:
     p.arrow([(955, y + 183), (955, y + 196)], "control")
     p.chip(1065, y + 58, 195, 55, ["MarkLockDraining", "draining = true, then", "WaitForDrain 960 s"])
     p.chip(1065, y + 128, 195, 45, ["ReleaseSourceLock", f"delete lock#{src} if owner"])
-    p.chip(1065, y + 188, 195, 55, ["NotifyImportFailed", "SNS OpsAlerts: RAG sync:", "import failed"], fill="#FDECEA", stroke=RED)
+    p.chip(1065, y + 188, 195, 55, ["NotifyImportFailed", "SNS OpsAlerts: ask-hiba sync:", "import failed"], fill="#FDECEA", stroke=RED)
     p.text(1074, y + 262, "then ImportFailed", size=12, weight="bold", color=RED)
     p.arrow([(1050, y + 138), (1057, y + 138), (1057, y + 85), (1063, y + 85)], "control")
     p.arrow([(1050, y + 165), (1063, y + 165)], "control")

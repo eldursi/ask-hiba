@@ -13,7 +13,7 @@ import { runScope } from '../../../core/scope-run.js';
 import type { Cursor, GitlabCursor } from '../../../core/state.js';
 import { liveSender } from './live-s3.js';
 
-const bucket = process.env.RAG_LIVE_BUCKET!;
+const bucket = process.env.ASK_HIBA_LIVE_BUCKET!;
 const prefix = process.env.LIVE_PREFIX!;
 const scope = process.env.LIVE_SCOPE!;
 const cursor = JSON.parse(process.env.LIVE_CURSOR!) as GitlabCursor;

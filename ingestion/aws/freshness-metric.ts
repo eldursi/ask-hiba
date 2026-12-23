@@ -18,9 +18,9 @@ export const publishFreshness = async (
       }),
     );
   } catch (error) {
-    // The term RAG_SYNC_METRIC_FAILED starts the line so a log search finds it; no metric filter reads it.
+    // The term ASK_HIBA_SYNC_METRIC_FAILED starts the line so a log search finds it; no metric filter reads it.
     console.error(
-      `RAG_SYNC_METRIC_FAILED ${source}: the last complete sync is committed; the ${name} metric is not`,
+      `ASK_HIBA_SYNC_METRIC_FAILED ${source}: the last complete sync is committed; the ${name} metric is not`,
       error,
     );
     return false;

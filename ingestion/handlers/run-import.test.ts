@@ -384,7 +384,7 @@ describe('each worker paces itself at rate / concurrency', () => {
 });
 
 describe('a scope that cannot be listed', () => {
-  it('answers failed ListingUnavailable, records it, and logs 1 RAG_INGEST_PROJECT_STALE line; the next scope still runs', async () => {
+  it('answers failed ListingUnavailable, records it, and logs 1 ASK_HIBA_INGEST_PROJECT_STALE line; the next scope still runs', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const w = gitlabWorld();
@@ -396,7 +396,9 @@ describe('a scope that cannot be listed', () => {
       status: 'failed',
       error: 'ListingUnavailable',
     });
-    expect(errors.mock.calls.filter(([line]) => String(line).startsWith('RAG_INGEST_PROJECT_STALE '))).toHaveLength(1);
+    expect(
+      errors.mock.calls.filter(([line]) => String(line).startsWith('ASK_HIBA_INGEST_PROJECT_STALE ')),
+    ).toHaveLength(1);
     expect(await runGitLab(event('gitlab', 'team/b'), context(), env(GITLAB_ENV), api.fetch)).toEqual({
       status: 'complete',
       partial: false,
@@ -405,7 +407,7 @@ describe('a scope that cannot be listed', () => {
   });
 });
 
-describe('RAG_INGEST_SCOPE_DONE', () => {
+describe('ASK_HIBA_INGEST_SCOPE_DONE', () => {
   it('1 line per call with the request counters (calls, http429, rateRemaining) and stateBytes', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     gitlabWorld();
@@ -424,9 +426,9 @@ describe('RAG_INGEST_SCOPE_DONE', () => {
       });
     }) as typeof fetch;
     await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), fetchWith);
-    const lines = info.mock.calls.map(([l]) => String(l)).filter((l) => l.startsWith('RAG_INGEST_SCOPE_DONE '));
+    const lines = info.mock.calls.map(([l]) => String(l)).filter((l) => l.startsWith('ASK_HIBA_INGEST_SCOPE_DONE '));
     expect(lines).toHaveLength(1);
-    const payload = JSON.parse(lines[0]!.slice('RAG_INGEST_SCOPE_DONE '.length)) as Record<string, unknown>;
+    const payload = JSON.parse(lines[0]!.slice('ASK_HIBA_INGEST_SCOPE_DONE '.length)) as Record<string, unknown>;
     expect(payload).toMatchObject({
       source: 'gitlab',
       projectOrSpace: 'team/a',
@@ -606,9 +608,9 @@ describe('no document text and no secret in any operational log or error', () =>
     expect((refused as Error).name).toBe('CorpusWriteRefused');
     errors.push(errorText(refused));
 
-    const held = lines.filter((l) => l.startsWith('RAG_INGEST_HELD_BACK '));
+    const held = lines.filter((l) => l.startsWith('ASK_HIBA_INGEST_HELD_BACK '));
     expect(held.length, 'the held-back document is logged by path and reason').toBe(1);
-    expect(lines.some((l) => l.startsWith('RAG_INGEST_SCOPE_DONE '))).toBe(true);
+    expect(lines.some((l) => l.startsWith('ASK_HIBA_INGEST_SCOPE_DONE '))).toBe(true);
     expect(corpusKeys(w.s3)).toContain('gitlab/team/a/ok.md'); // the document text did reach the corpus: that is the point of the sentinel
     const everything = [...lines, ...errors].join('\n');
     expect(everything).not.toContain(SENTINEL);
@@ -637,7 +639,7 @@ describe('no document text and no secret in any operational log or error', () =>
       status: 'failed',
       error: 'DocumentReadFailed',
     });
-    expect(lines.some((l) => l.startsWith('RAG_INGEST_SCOPE_DONE '))).toBe(true);
+    expect(lines.some((l) => l.startsWith('ASK_HIBA_INGEST_SCOPE_DONE '))).toBe(true);
     const everything = lines.join('\n');
     for (const secret of [SENTINEL, CONFLUENCE_EMAIL, CONFLUENCE_TOKEN, 'SECRET'])
       expect(everything).not.toContain(secret);

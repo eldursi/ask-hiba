@@ -3,7 +3,7 @@ import { createRouter } from './router';
 
 /**
  * The `ask-hiba` backend plugin: `POST /api/ask-hiba/query` and `POST /api/ask-hiba/feedback` forward a signed-in
- * user's request to the RAG API at `askHiba.apiBaseUrl`.
+ * user's request to the ask-hiba API at `askHiba.apiBaseUrl`.
  *
  * It adds no auth policy: Backstage's default (a user or service credential) stays, and each route
  * then accepts only a user credential.

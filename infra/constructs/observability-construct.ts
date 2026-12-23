@@ -67,7 +67,7 @@ export class ObservabilityConstruct extends Construct {
     // "7 days" and the person who runs it picks that range. Console only: it shows question text, so
     // no widget, export or email.
     new QueryDefinition(this, 'UnansweredQuestionsQuery', {
-      queryDefinitionName: scopedName(this, 'RAG unanswered questions (run for 7 days)', ' - '),
+      queryDefinitionName: scopedName(this, 'ask-hiba unanswered questions (run for 7 days)', ' - '),
       queryString: new QueryString({
         filterStatements: [
           "outcome = 'refused'",

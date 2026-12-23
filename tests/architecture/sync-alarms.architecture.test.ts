@@ -152,17 +152,17 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
   // ADR-0025: the filters match the literal terms the Node.js code logs. A renamed constant must not silence them.
   it('the metric filter terms are the literal lines the ingestion code logs', () => {
     expect([HELD_BACK_LOG_TERM, PROJECT_STALE_LOG_TERM, SCOPE_DONE_LOG_TERM]).toEqual([
-      'RAG_INGEST_HELD_BACK',
-      'RAG_INGEST_PROJECT_STALE',
-      'RAG_INGEST_SCOPE_DONE',
+      'ASK_HIBA_INGEST_HELD_BACK',
+      'ASK_HIBA_INGEST_PROJECT_STALE',
+      'ASK_HIBA_INGEST_SCOPE_DONE',
     ]);
     const patterns = Object.values(t.findResources('AWS::Logs::MetricFilter')).map(
       (r) => r.Properties.FilterPattern as string,
     );
-    expect(patterns).toContain('"RAG_INGEST_HELD_BACK"');
-    expect(patterns).toContain('"RAG_INGEST_PROJECT_STALE"');
+    expect(patterns).toContain('"ASK_HIBA_INGEST_HELD_BACK"');
+    expect(patterns).toContain('"ASK_HIBA_INGEST_PROJECT_STALE"');
     // The end-of-call line has no filter and no alarm: it is a log record only.
-    expect(patterns).not.toContain('"RAG_INGEST_SCOPE_DONE"');
+    expect(patterns).not.toContain('"ASK_HIBA_INGEST_SCOPE_DONE"');
   });
 
   // 6. A project or space that cannot be listed is kept and marked stale, and the run still

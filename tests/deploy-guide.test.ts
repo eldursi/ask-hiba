@@ -114,7 +114,7 @@ describe('deploy guide: the expected quick check result is the real one', () => 
         process.execPath,
         [root('scripts/quick-check.mjs')],
         {
-          env: { ...process.env, RAG_BASE_URL: `http://127.0.0.1:${port}/` },
+          env: { ...process.env, ASK_HIBA_BASE_URL: `http://127.0.0.1:${port}/` },
           timeout: 60_000,
         },
         (_error, stdout, stderr) => resolve(`${stdout}${stderr}`),

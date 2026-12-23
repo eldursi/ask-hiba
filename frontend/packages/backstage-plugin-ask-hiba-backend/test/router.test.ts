@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryLimiter } from '../src/limiter';
 import { createRouter, type RagRouterConfig } from '../src/router';
 
-// --- A fake RAG API: a real HTTP server on port 0, under the `/prod` stage path. ---------------
+// --- A fake ask-hiba API: a real HTTP server on port 0, under the `/prod` stage path. ---------------
 
 interface Seen {
   method: string;
@@ -313,7 +313,7 @@ describe('POST /feedback', () => {
 
 describe('credentials', () => {
   for (const route of ['/query', '/feedback']) {
-    it(`${route}: no credential gets 401 and the RAG API is not called`, async () => {
+    it(`${route}: no credential gets 401 and the ask-hiba API is not called`, async () => {
       const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
 
       const res = await post(host, route, { text: QUESTION }, {});
@@ -325,7 +325,7 @@ describe('credentials', () => {
     // Backstage's httpAuth throws NotAllowedError (403) for a principal type outside `allow`; only a
     // missing credential is an AuthenticationError (401). See DefaultHttpAuthService.credentials in
     // @backstage/backend-defaults.
-    it(`${route}: a service-only credential is refused with 403 and the RAG API is not called`, async () => {
+    it(`${route}: a service-only credential is refused with 403 and the ask-hiba API is not called`, async () => {
       const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
 
       const res = await post(
@@ -488,13 +488,13 @@ describe('a throttled Lambda behind API Gateway', () => {
     client.abort();
     await new Promise((r) => realSetTimeout(r, 100)); // the host sees the close
     releaseBody();
-    await until(() => host.logs.some((l) => l.message === 'rag request forwarded'));
+    await until(() => host.logs.some((l) => l.message === 'ask-hiba request forwarded'));
 
     expect(waits.filter((ms) => ms >= 1_000 && ms < 2_000)).toEqual([]); // no retry wait (1 to 2 s) was started
     expect(apiCalls).toBe(1);
     expect(host.logs).toContainEqual(
       expect.objectContaining({
-        message: 'rag request forwarded',
+        message: 'ask-hiba request forwarded',
         meta: expect.objectContaining({ clientClosed: true }),
       }),
     );
@@ -512,12 +512,12 @@ describe('a throttled Lambda behind API Gateway', () => {
     const client = startHanging(host, USER_REF);
     await until(() => api.seen.length === 1);
     client.abort();
-    await until(() => host.logs.some((l) => l.message === 'rag request forwarded'));
+    await until(() => host.logs.some((l) => l.message === 'ask-hiba request forwarded'));
 
     expect(performance.now() - startedAt).toBeLessThan(900); // aborted the 1-2 s retry wait
     expect(api.seen).toHaveLength(1);
     expect(host.logs.some((l) => l.level === 'warn')).toBe(false);
-    const forwarded = host.logs.find((l) => l.message === 'rag request forwarded');
+    const forwarded = host.logs.find((l) => l.message === 'ask-hiba request forwarded');
     expect(forwarded?.meta).toMatchObject({ clientClosed: true });
     expect(forwarded?.meta).not.toHaveProperty('status');
     // Shared capacity remains available while the closed call holds its slot.
@@ -547,7 +547,7 @@ describe('failures of the plugin itself use contract kinds', () => {
     kind: 'serving/unexpected',
   };
 
-  it('RAG API unreachable: 502 serving/unexpected', async () => {
+  it('ask-hiba API unreachable: 502 serving/unexpected', async () => {
     const api = await startFakeApi(() => ({ status: 200, body: ANSWER }));
     await api.close(); // nothing listens on this port any more
     const host = await startHost({ 'askHiba.apiBaseUrl': api.baseUrl });
@@ -639,10 +639,10 @@ describe('upstream failure logging', () => {
     await until(() => api.seen.length === 1);
     first.abort();
     await until(() => api.closedEarly() === 1, 2_000);
-    await until(() => host.logs.some((l) => l.message === 'rag request forwarded'));
+    await until(() => host.logs.some((l) => l.message === 'ask-hiba request forwarded'));
 
     expect(host.logs.some((l) => l.level === 'warn')).toBe(false);
-    const forwarded = host.logs.find((l) => l.message === 'rag request forwarded');
+    const forwarded = host.logs.find((l) => l.message === 'ask-hiba request forwarded');
     expect(forwarded!.meta).toMatchObject({ clientClosed: true });
     expect(forwarded!.meta).not.toHaveProperty('status');
   });
@@ -660,10 +660,10 @@ describe('upstream failure logging', () => {
     await until(() => api.seen.length === 1);
     controller.abort();
     await until(() => api.closedEarly() === 1, 2_000);
-    await until(() => host.logs.some((l) => l.message === 'rag request forwarded'));
+    await until(() => host.logs.some((l) => l.message === 'ask-hiba request forwarded'));
 
     expect(host.logs.some((l) => l.level === 'warn')).toBe(false);
-    const forwarded = host.logs.find((l) => l.message === 'rag request forwarded');
+    const forwarded = host.logs.find((l) => l.message === 'ask-hiba request forwarded');
     expect(forwarded!.meta).toMatchObject({ route: '/feedback', clientClosed: true });
     expect(forwarded!.meta).not.toHaveProperty('status');
   });

@@ -644,7 +644,7 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
       const held = bucket.state(PROJECT);
       expect(held.heldBack['b.md']).toMatchObject({ v: blob('# B\nchanged'), reason: 'unread-3-runs', run: owner(4) });
       expect(held.cursor).toEqual({ branch: 'main', sha: head2 });
-      expect(bucket.errors.filter((l) => l.startsWith('RAG_INGEST_HELD_BACK'))).toHaveLength(1);
+      expect(bucket.errors.filter((l) => l.startsWith('ASK_HIBA_INGEST_HELD_BACK'))).toHaveLength(1);
 
       // A new commit fixes the file. The compare names it although a held-back record exists.
       api.failures.delete('b.md');
@@ -673,7 +673,7 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
       expect(bucket.text(`gitlab/${PROJECT}/b.md`)).toContain('# B\nx'); // the object stays
       expect(flag()).toBe(true); // but retrieval filters it out
       expect(bucket.corpusPuts(puts)).toEqual([`gitlab/${PROJECT}/b.md.metadata.json`]);
-      expect(bucket.errors.filter((l) => l.startsWith('RAG_INGEST_HELD_BACK'))).toHaveLength(1);
+      expect(bucket.errors.filter((l) => l.startsWith('ASK_HIBA_INGEST_HELD_BACK'))).toHaveLength(1);
       expect(
         JSON.parse(bucket.text(`gitlab/${PROJECT}/a.md.metadata.json`)!).metadataAttributes.deprecated.value
           .booleanValue,

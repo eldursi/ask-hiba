@@ -60,7 +60,8 @@ describe('citationLinker: citation markers', () => {
   ];
   const html = (markdown: string, citations: CitationView[] = twoSources): string =>
     renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: [citationLinker(citations)] }, markdown));
-  const pill = (n: number, href: string) => `<a href="${href}" title="Source ${n}" data-rag-marker="true">${n}</a>`;
+  const pill = (n: number, href: string) =>
+    `<a href="${href}" title="Source ${n}" data-ask-hiba-marker="true">${n}</a>`;
   const A = pill(1, 'https://docs.example.com/a');
   const B = pill(2, 'https://docs.example.com/b');
 
@@ -79,7 +80,7 @@ describe('citationLinker: citation markers', () => {
   it('links a marker whose source URL has a space, with the encoded URL', () => {
     const citations = [{ index: 1, label: 'P', href: 'https://c.example/x/Page Name "v2" (old)' }];
     expect(html('See [1].', citations)).toBe(
-      '<p>See <a href="https://c.example/x/Page%20Name%20%22v2%22%20(old)" title="Source 1" data-rag-marker="true">1</a>.</p>',
+      '<p>See <a href="https://c.example/x/Page%20Name%20%22v2%22%20(old)" title="Source 1" data-ask-hiba-marker="true">1</a>.</p>',
     );
   });
 

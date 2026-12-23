@@ -1,5 +1,5 @@
 // Opt-in live suite: the cleanup by prefix against real S3. It runs only with
-//   RAG_LIVE_BUCKET=<dev corpus bucket> AWS_PROFILE=<dev profile> pnpm exec vitest run ingestion/tests/live/cleanup
+//   ASK_HIBA_LIVE_BUCKET=<dev corpus bucket> AWS_PROFILE=<dev profile> pnpm exec vitest run ingestion/tests/live/cleanup
 // and is skipped otherwise. The S3 client below puts every key under `live-test/<uuid>/`, a prefix no KB data
 // source indexes, so the real cleanup code runs with its real keys (`gitlab/<scope>/`, `ingestion-state/...`)
 // shifted into that prefix. The suite deletes every version and delete marker under it at the end.
@@ -20,7 +20,7 @@ import { StateStore } from '../../aws/state-store.js';
 import { cleanupByPrefix } from '../../core/cleanup-by-prefix.js';
 import { emptyState, serializeState, stateKey } from '../../core/state.js';
 
-const BUCKET = process.env.RAG_LIVE_BUCKET;
+const BUCKET = process.env.ASK_HIBA_LIVE_BUCKET;
 const PREFIX = `live-test/${randomUUID()}/`;
 const OBJECTS = 2500;
 

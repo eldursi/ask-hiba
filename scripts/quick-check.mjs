@@ -1,14 +1,14 @@
 // Quick check for a DEPLOYED ask-hiba API: 4 cases, 7 checks. A grounded question returns a cited answer,
 // an out-of-corpus question is refused, a request with empty text is rejected, and POST /feedback
 // accepts a verdict on the grounded answer's trace id. Node stdlib only.
-// Usage:  RAG_BASE_URL="https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/" node scripts/quick-check.mjs
+// Usage:  ASK_HIBA_BASE_URL="https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/" node scripts/quick-check.mjs
 // The API is public in that mode. Exits non-zero when ANY check fails, and runs every check before it
 // exits: the faults after a deploy arrive together, so the summary counts all of them.
 // The base-URL check, the request timeout and the status diagnosis are shared with the live eval
 // runner: 1 copy, in eval/live-runner.mjs.
 import { diagnose as diagnoseStatus, parseBaseUrl, REQUEST_TIMEOUT_MS } from '../eval/live-runner.mjs';
 
-const { baseUrl: base, error } = parseBaseUrl(process.env.RAG_BASE_URL);
+const { baseUrl: base, error } = parseBaseUrl(process.env.ASK_HIBA_BASE_URL);
 if (error) {
   console.error(error);
   process.exit(2);
@@ -30,8 +30,8 @@ let guardedAttempts = 0;
 // deploy never contains incident-response.md. With the defaults, a production quick check reports 3
 // failures (200, not refused, citations) for a question the real corpus cannot answer.
 const GROUNDED_Q =
-  process.env.RAG_QUICK_CHECK_GROUNDED_Q?.trim() || 'What is the incident response process and who owns it?';
-const OUT_OF_CORPUS_Q = process.env.RAG_QUICK_CHECK_OUT_OF_CORPUS_Q?.trim() || 'What is the capital of France?';
+  process.env.ASK_HIBA_QUICK_CHECK_GROUNDED_Q?.trim() || 'What is the incident response process and who owns it?';
+const OUT_OF_CORPUS_Q = process.env.ASK_HIBA_QUICK_CHECK_OUT_OF_CORPUS_Q?.trim() || 'What is the capital of France?';
 
 let failures = 0;
 let skipped = 0;
@@ -92,7 +92,7 @@ check(
   `refused=${grounded.body.refused}${
     answeredAndRefused
       ? ' - the endpoint ANSWERED and chose to refuse, so the deploy works: the corpus most likely cannot answer this question.' +
-        ' Set RAG_QUICK_CHECK_GROUNDED_Q to something your corpus covers (the default suits the DEV seed corpus only). Not a deploy failure.'
+        ' Set ASK_HIBA_QUICK_CHECK_GROUNDED_Q to something your corpus covers (the default suits the DEV seed corpus only). Not a deploy failure.'
       : ''
   }`,
 );

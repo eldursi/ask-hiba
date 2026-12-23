@@ -237,8 +237,8 @@ In order to confirm that the deployed API answers, refuses and accepts feedback 
 1. Set the 2 questions. The default grounded question is about the sample corpus, which the deploy does not upload when a GitLab project or the mock is set. With the mock, use these:
 
    ```bash
-   export RAG_QUICK_CHECK_GROUNDED_Q="How long is each team on call?"
-   export RAG_QUICK_CHECK_OUT_OF_CORPUS_Q="What is the capital of France?"
+   export ASK_HIBA_QUICK_CHECK_GROUNDED_Q="How long is each team on call?"
+   export ASK_HIBA_QUICK_CHECK_OUT_OF_CORPUS_Q="What is the capital of France?"
    ```
 
    With real sources, use a question that your indexed corpus answers and one that it does not answer. With no source, leave both unset.
@@ -246,7 +246,7 @@ In order to confirm that the deployed API answers, refuses and accepts feedback 
 2. Read the API URL and run the check.
 
    ```bash
-   export RAG_BASE_URL=$(aws cloudformation describe-stacks --region eu-west-1 --stack-name "$RETRIEVAL_STACK" \
+   export ASK_HIBA_BASE_URL=$(aws cloudformation describe-stacks --region eu-west-1 --stack-name "$RETRIEVAL_STACK" \
      --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text)
    pnpm run quick-check
    ```
@@ -293,7 +293,7 @@ Any other result means a real fault, and these are the common ones:
 
 ### Run the Bruno collection
 
-The Bruno collection calls the API by hand with a fixed set of requests. To run it, set `baseUrl` in `bruno/ask-hiba/environments/dev.bru` to the printed `$RAG_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
+The Bruno collection calls the API by hand with a fixed set of requests. To run it, set `baseUrl` in `bruno/ask-hiba/environments/dev.bru` to the printed `$ASK_HIBA_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
 
 Against the sample corpus, every request passes. Against the dev source mock, all requests pass except `Query - grounded question` and `Query - identifier`, which ask about sample-corpus pages and are expected to fail.
 
@@ -307,10 +307,10 @@ Confirm `ImportSource` ends `SUCCEEDED` without `"acquired":false` (a skipped ru
 
 In order to score the deployed system, the Evaluation asks every case of the evaluation set to the deployed `/query` and scores the citations and the refusals. It reports a result and blocks nothing, and each case uses 1 unit of the daily question cap.
 
-1. Use the `RAG_BASE_URL` of the quick check, and set `EVAL_OBSERVATIONS_OUT` to the file that keeps the run. The command sets `RAG_AUDIT_LOG_GROUP` so that the run reads each audit record too, which needs `logs:FilterLogEvents` on the log group; leave it out to skip that.
+1. Use the `ASK_HIBA_BASE_URL` of the quick check, and set `EVAL_OBSERVATIONS_OUT` to the file that keeps the run. The command sets `ASK_HIBA_AUDIT_LOG_GROUP` so that the run reads each audit record too, which needs `logs:FilterLogEvents` on the log group; leave it out to skip that.
 
    ```bash
-   RAG_AUDIT_LOG_GROUP=$AUDIT_LOG_GROUP EVAL_OBSERVATIONS_OUT=run.json pnpm run eval:live
+   ASK_HIBA_AUDIT_LOG_GROUP=$AUDIT_LOG_GROUP EVAL_OBSERVATIONS_OUT=run.json pnpm run eval:live
    ```
 
 2. Score the file.

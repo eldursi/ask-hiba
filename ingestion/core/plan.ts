@@ -92,7 +92,7 @@ export type Operation =
   | { readonly action: 'delete'; readonly object: ObjectName }
   | { readonly action: 'deprecate'; readonly object: 'meta' };
 
-/** A state after 1 document's result. `heldBack`: it became held back now, so log `RAG_INGEST_HELD_BACK`. */
+/** A state after 1 document's result. `heldBack`: it became held back now, so log `ASK_HIBA_INGEST_HELD_BACK`. */
 interface Settled {
   readonly state: ScopeState;
   readonly heldBack: boolean;

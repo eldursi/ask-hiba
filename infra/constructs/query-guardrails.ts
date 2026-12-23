@@ -63,7 +63,7 @@ export const ioGuardrailVersionDescription = (
     .update([...policy].sort().join(',') + `\ninput:${blockedInputMessage}\noutput:${blockedOutputMessage}`)
     .digest('hex')
     .slice(0, 8);
-  return `Input filters and output PII masking, tier ${tier}, policy ${fingerprint}, D-125. New version cut per tier, filter, PII list or message change.`;
+  return `Input filters and output PII masking, tier ${tier}, policy ${fingerprint}. New version cut per tier, filter, PII list or message change.`;
 };
 
 // The grounding version description: the literal threshold (so the console shows what a version holds),
@@ -74,7 +74,7 @@ export const groundingGuardrailVersionDescription = (threshold: number, policy: 
     .update([...policy].sort().join('\n'))
     .digest('hex')
     .slice(0, 8);
-  return `Contextual grounding threshold ${threshold}, tier standard, policy ${fingerprint} (ADR-0008, D-291). New version cut per policy change.`;
+  return `Contextual grounding threshold ${threshold}, tier standard, policy ${fingerprint} (ADR-0008). New version cut per policy change.`;
 };
 
 export interface QueryGuardrails {
