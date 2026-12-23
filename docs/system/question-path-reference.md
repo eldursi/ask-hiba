@@ -107,6 +107,8 @@ In order to turn an allowed question into a cited answer, the generation step re
 
         opt a sessionId was sent
             R->>CT: GetItem - the last questions and answers, an expired ttl or a fault starts a new conversation
+        end
+        opt the conversation has earlier questions and answers
             R->>B: Converse - rewrite the follow-up into a standalone question, for retrieval only
         end
         R->>B: InvokeModel - embed the question with the Knowledge Base's embedding model

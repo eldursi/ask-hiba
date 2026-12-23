@@ -60,7 +60,7 @@ Every question takes the same single answer path. The path first runs the freshn
 
 ??? example "Step through the answer path"
 
-    <div class="hiba-player" data-player="question" data-steps="fresh,cost,history,embed,search,llm,policy,judge,save"></div>
+    <div class="hiba-player" data-player="question" data-steps="fresh,cost,history,rewrite,embed,search,llm,policy,judge,save"></div>
 
 ### 7. Cost guard
 
@@ -85,7 +85,7 @@ Generation has one production implementation. When it stops, the result depends 
 
 ??? example "Step through generation"
 
-    <div class="hiba-player" data-player="question" data-steps="history,embed,search,llm"></div>
+    <div class="hiba-player" data-player="question" data-steps="history,rewrite,embed,search,llm"></div>
 
 ### 9. Answer policy
 

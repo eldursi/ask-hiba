@@ -573,11 +573,21 @@ content-type: application/json
       n: ['router', 'conv'],
       e: ['router>conv'],
       title: 'Load the conversation (follow-ups only)',
-      what: 'On a follow-up the answer path reads the conversation item from the conversation table (Amazon DynamoDB), 1 item per conversation read by key, and uses the last 6 questions and answers. Generation first rewrites the follow-up into a question that makes sense on its own, for example "And for staging?" becomes "How do I rotate the payments API key in staging?".',
+      what: 'On a follow-up the answer path reads the conversation item from the conversation table (Amazon DynamoDB), 1 item per conversation read by key, and uses the last 6 questions and answers.',
       data: 'GetItem ConversationTable pk=<sessionId>\n→ {"turns":[{question, answer, cited passages}, …], "lastTurn":…, "ttl":…}',
       code: '`src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts`',
       stops:
         'An unknown or expired session id starts a new conversation. A store fault lets the answer continue without saving the question and answer.',
+    },
+    rewrite: {
+      n: ['gen', 'llm'],
+      e: ['router>gen', 'gen>llm'],
+      title: 'Rewrite the follow-up (follow-ups only)',
+      what: 'Generation runs inside the query Lambda. When the conversation has earlier questions and answers, it sends 1 `Converse` call that turns the follow-up into a question that makes sense on its own, for example "And for staging?" becomes "How do I rotate the payments API key in staging?". The call runs on the Non-answer check model when one is set, else on the main model, and it does not use the guardrail. Only the search uses the rewritten question; the guardrail and the answer get the original question.',
+      data: 'Converse modelId=<Non-answer check model> temperature=0 maxTokens=200\n→ "How do I rotate the payments API key in staging?"',
+      code: '`src/implementations/bedrock/converse-generation.ts` `ConverseGeneration.rewrite`',
+      stops:
+        'A failed or empty rewrite searches with the original question, and the audit record notes `rewrite-failed`. The answer continues.',
     },
     embed: {
       n: ['gen', 'embed'],
@@ -695,7 +705,7 @@ content-type: application/json
       q: 'And for staging?',
       followup: true,
       intro:
-        'A follow-up sends the session id of the last answer. The system loads the last 6 questions and answers and rewrites the question so it stands on its own.',
+        'A follow-up sends the session id of the last answer. The system loads the last 6 questions and answers, rewrites the question so it stands on its own, and searches with the rewrite. The answer prompt also holds passages that earlier answers cited.',
       steps: [
         clone(S.ui, {
           what: 'The widget sends the question with the header `x-rag-session-id`, the session id that came back with the last answer.',
@@ -706,11 +716,14 @@ content-type: application/json
         S.fresh,
         S.cost,
         S.history,
+        S.rewrite,
         clone(S.embed, {
           what: 'The rewritten question, "How do I rotate the payments API key in staging?", is turned into an embedding.',
         }),
         S.search,
-        S.llm,
+        clone(S.llm, {
+          what: `${S.llm.what} On a follow-up the prompt also holds up to 5 passages that earlier answers cited, after this question's passages, and the model gets the original question "And for staging?" together with the earlier questions and answers.`,
+        }),
         S.policy,
         S.judge,
         S.save,
