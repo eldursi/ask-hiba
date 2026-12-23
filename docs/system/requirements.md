@@ -1,12 +1,12 @@
 # Requirements
 
-Each requirement has an id (a theme and a number, such as ANS-3), how we meet it and where it is checked: the kind of test, or "not checked yet". Ids stay stable, and a new requirement takes the next free number in its theme. "Off by default" means the feature is built and tested but runs only after a deploy setting turns it on.
+A requirement id is a theme and a number, such as ANS-3. Ids stay stable, and a new requirement takes the next free number in its theme. The last column names the kind of test, or "not checked yet". "Off by default" means the feature is built and tested but runs only after a deploy setting turns it on.
 
-[Status and risks](status-and-risks.md) lists what has not run in production or in the Backstage host. The [Architecture page](architecture.md) explains the design, and the [configuration reference](../deploy/configuration-reference.md) and the [Sync reference](sync-reference.md#limits-and-trade-offs) give the values of limits and settings.
+[Status and risks](status-and-risks.md) lists what has not run in production or in the Backstage host. The [configuration reference](../deploy/configuration-reference.md) and the [Sync reference](sync-reference.md#limits-and-trade-offs) give the values of limits and settings.
 
 ## Answering
 
-For each question, HIBA finds passages, writes an answer and decides whether to refuse. A refusal is a reply that gives no answer instead of a guess. Most refusals use the fixed text "I couldn't find an answer to this in the docs." A blocked question gets its own text, and when the second check, which tests whether a grounded reply actually answers the question, judges a reply to be a non-answer, the reply keeps the model's wording.
+A refusal is a reply that gives no answer instead of a guess. Most refusals use the fixed text "I couldn't find an answer to this in the docs." A blocked question gets its own text, and when the second check, which tests whether a grounded reply actually answers the question, judges a reply to be a non-answer, the reply keeps the model's wording.
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
@@ -25,7 +25,7 @@ For each question, HIBA finds passages, writes an answer and decides whether to 
 
 ## Chat and API
 
-The chat runs only inside Backstage, through a backend plugin that checks sign-in. The Spend stop is the switch that blocks every question once the monthly budget is spent.
+The Spend stop is the switch that blocks every question once the monthly budget is spent.
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
@@ -41,8 +41,6 @@ The chat runs only inside Backstage, through a backend plugin that checks sign-i
 | CHAT-10 | Each citation must show how fresh its source is. | Partial: shows `"updated <date>"` when dated, and no rule covers a source without a date. | not checked yet |
 
 ## Sync
-
-A sync copies the GitLab and Confluence pages into storage.
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
@@ -75,8 +73,6 @@ A sync copies the GitLab and Confluence pages into storage.
 | INDEX-5 | Starting an Ingestion job must be safe to repeat and must survive throttling. | Each run uses a fixed token derived from the execution name, so a repeated start does not create a second job. | Test of the index state machine |
 
 ## Cost
-
-The Budget watcher Lambda sets the Spend stop when the monthly budget is spent. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) shows how the limits work together.
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
@@ -124,8 +120,6 @@ An evaluation set is a list of questions, each with the source that should answe
 | SPEED-8 | The system must handle a stated corpus size and throughput. | No target set. The company holds about 960 GitLab projects and 127 Confluence spaces, and [Sync reference](sync-reference.md#limits-on-the-sync-path-at-company-size) covers the sizing. | not checked yet |
 
 ## Reliability
-
-We set no uptime figure (see Left out by decision).
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|

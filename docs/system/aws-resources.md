@@ -1,14 +1,12 @@
 # AWS resources
 
-This page lists the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each, so that a name in the AWS console maps to its purpose. We read the resources from the CDK code, not from a deployed account. For how the services fit together, read the [AWS architecture](architecture.md).
+This page lists the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each, so that a name in the AWS console maps to its purpose. We read the resources from the CDK code, not from a deployed account. The [AWS architecture](architecture.md) shows how the services fit together.
 
-The names in this page are the names that the stacks `AskHibaIngestionStack` and `AskHibaRetrievalStack` create. Production still runs the legacy stacks until the [rename cutover](../deploy/rename-cutover.md) rebuilds them under these names. A dev branch copy puts its suffix after the base name of every fixed name, for example `AskHibaIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `ask-hiba-query-api-<suffix>` and `/ask-hiba/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
+The names in this page are the names that the stacks `AskHibaIngestionStack` and `AskHibaRetrievalStack` create. Production runs the legacy stacks until the [rename cutover](../deploy/rename-cutover.md) rebuilds them under these names. A dev branch copy puts its suffix after the base name of every fixed name, for example `AskHibaIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `ask-hiba-query-api-<suffix>` and `/ask-hiba/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
 
 ## Amazon Bedrock Knowledge Bases
 
-The Knowledge Base reads the documents from the Corpus bucket in S3, splits each document into passages, turns each passage into a vector (a list of numbers that represents the meaning of the passage) with the embedding model and stores the vectors in Amazon S3 Vectors.
-
-The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the Index in Amazon S3 Vectors, and we declare every part of it as a native CloudFormation resource. We use 1 data source for each indexed prefix, the S3 folder such as `gitlab/` that the data source reads, because a classic S3 data source accepts at most 1 inclusion prefix. Chunking and the embedding model cannot change in place ([stage 2](sync-reference.md#stage-2-chunking), [stage 3](sync-reference.md#stage-3-embedding)).
+The system has 1 classic `VECTOR` Bedrock Knowledge Base, which reads the Corpus bucket and builds the Index in Amazon S3 Vectors. We declare every part of it as a native CloudFormation resource. We use 1 data source for each indexed prefix, the S3 folder such as `gitlab/` that the data source reads, because a classic S3 data source accepts at most 1 inclusion prefix. Chunking and the embedding model cannot change in place ([stage 2](sync-reference.md#stage-2-chunking)).
 
 | Logical ID | Resource | Detail |
 |---|---|---|
@@ -25,7 +23,7 @@ The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the Index
 
 A guardrail is a Bedrock filter that checks text. We use 2.
 
-The grounding guardrail checks the finished answer against the retrieved passages and blocks it when the grounding score is too low. The system uses it only after the answer, through `ApplyGuardrail`, once per answer. It uses the Standard tier through the EU guardrail profile. CloudFormation cannot set the grounding tier, so a custom resource creates the guardrail, updates it with the full policy every time, and deletes it.
+The grounding guardrail checks the finished answer against the retrieved passages and blocks it when the grounding score is too low. The query Lambda calls it through `ApplyGuardrail`, once per answer. It uses the Standard tier through the EU guardrail profile. CloudFormation cannot set the grounding tier, so a custom resource creates the guardrail, updates it with the full policy every time, and deletes it.
 
 The input-output guardrail checks the question for prompt attacks and harmful content, and it masks personal data in the answer. On the question, it applies the filters in the table below.
 
@@ -38,21 +36,21 @@ The input-output guardrail checks the question for prompt attacks and harmful co
 | Insults | MEDIUM | BLOCK |
 | Misconduct | MEDIUM | BLOCK |
 
-On the answer, it masks 6 types of personal data with the action ANONYMIZE. It does not mask names, emails, phones or usernames, because team names are also first names and the corpus holds only employee-readable pages. It has no grounding filter. The query Lambda sends it with each answer `Converse` call, with only the question as guard content.
+On the answer, it masks 6 types of personal data with the action ANONYMIZE. It does not mask names, emails, phones or usernames, because team names are also first names and the corpus holds only employee-readable pages. The query Lambda sends it with each answer `Converse` call, with only the question as guard content.
 
-A setting chooses the tier of the input-output guardrail, `classic` or `standard`, which adds the EU guardrail profile; the default is set in the [configuration reference](../deploy/configuration-reference.md). The grounding guardrail always uses that profile, so the query role can always apply it in each EU destination Region.
+The setting `guardrailTier` chooses the tier of the input-output guardrail, `classic` or `standard`, which adds the EU guardrail profile; the default is in the [configuration reference](../deploy/configuration-reference.md). The grounding guardrail always uses that profile.
 
 Each version description names the tier and a fingerprint of its policy. The fingerprint of each guardrail covers its 2 blocked messages, so a policy or message change creates a new version.
 
 | Name | Resources | Detail |
 |---|---|---|
-| Grounding guardrail | `GroundingGuardrail` (a custom resource, name `ask-hiba-grounding-guardrail`) and `GuardrailVersion` | 1 `contextualGroundingPolicyConfig` filter `{ type: 'GROUNDING', threshold, action: 'BLOCK', enabled: true }`; threshold from context `groundingThreshold`; the query Lambda calls it through `ApplyGuardrail` |
-| Input-output guardrail | `InputOutputGuardrail` (name `ask-hiba-input-output-guardrail`) and `InputOutputGuardrailVersion` | The 6 masked types of personal data; the query Lambda passes the guardrail id and version to each answer `Converse` call |
+| Grounding guardrail | `GroundingGuardrail` (a custom resource, name `ask-hiba-grounding-guardrail`) and `GuardrailVersion` | 1 `contextualGroundingPolicyConfig` filter `{ type: 'GROUNDING', threshold, action: 'BLOCK', enabled: true }`; threshold from context `groundingThreshold` |
+| Input-output guardrail | `InputOutputGuardrail` (name `ask-hiba-input-output-guardrail`) and `InputOutputGuardrailVersion` | The 6 masked types of personal data |
 | Tier setting | Context `guardrailTier` | `crossRegionConfig` with `eu.guardrail.v1:0` |
 
 ## Amazon Bedrock runtime APIs
 
-The query Lambda and the sync machines call a small set of Bedrock APIs. We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs when a reranker model is set, through a client pinned to eu-central-1. [Stages 5 to 8](question-path-reference.md#stage-5-retrieval) show when each call runs for a question, and [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) for the sync.
+We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs when a reranker model is set, through a client pinned to eu-central-1. [Stages 5 to 8](question-path-reference.md#stage-5-retrieval) show when each call runs for a question, and [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) for the sync.
 
 | API | Purpose |
 |---|---|
@@ -73,7 +71,7 @@ The query Lambda and the sync machines call a small set of Bedrock APIs. We do n
 
 ## Amazon S3 Vectors
 
-The query Lambda searches the Index in Amazon S3 Vectors; its resources are in the Knowledge Base section. Before a production deploy, the deploy review (`pnpm run deploy:review`) reads the index mode with `GetIndex` and refuses an index that is not `ENHANCED`.
+The Index resources are in the Knowledge Base section. Before a production deploy, the deploy review (`pnpm run deploy:review`) reads the index mode with `GetIndex` and refuses an index that is not `ENHANCED`.
 
 ## Amazon DynamoDB
 
@@ -83,7 +81,7 @@ The 3 tables are all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 |---|---|---|
 | `FreshnessTable`, the system state table | `AskHibaIngestionStack`, imported by `AskHibaRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 | `FeedbackTable` | `AskHibaRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
-| `ConversationTable` | `AskHibaRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. |
+| `ConversationTable` | `AskHibaRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (`conversationWindowTurns`), with a `ttl`. No point-in-time recovery |
 
 `FreshnessTable` has 4 kinds of key:
 
@@ -96,12 +94,12 @@ To see how long each item stays, read [Personal data and retention](data-flow-in
 
 ## AWS Lambda
 
-The first column holds the CDK construct paths; the CloudFormation logical IDs derive from them. The ingestion Lambdas, their log groups and their alarms have `Import` or `Index` in their names.
+The first column holds the CDK construct paths; the CloudFormation logical IDs derive from them.
 
 | Logical ID | Runtime and limits | Purpose |
 |---|---|---|
 | `QueryApi/QueryFn` | Node.js 24, `queryTimeout`, 512 MB, reserved concurrency | `/query` and `/feedback`; its application deadline reserves 4 seconds for the audit write |
-| `CostControl/BudgetWatcher` | Node.js 24, 30 s, 256 MB | Reads a validated Budgets notification and writes the Spend stop item |
+| `CostControl/BudgetWatcher` | Node.js 24, 30 s, 256 MB | Reads a validated Budgets notification and writes only the Spend stop item |
 | `GitLabImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | GitLab importer, called for each project by the `CallImporter` state of ImportSource's per-project child execution |
 | `ConfluenceImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.confluence.concurrency` (default 1) | Confluence importer, called the same way when spaces are configured |
 | `GitLabImport/Cleanup/Fn`, `ConfluenceImport/Cleanup/Fn` | Node.js 24, 15 min, 512 MB | `CleanupRemovedContent`: removes the documents and the state file of projects and spaces that are not configured |
@@ -109,7 +107,7 @@ The first column holds the CDK construct paths; the CloudFormation logical IDs d
 | `IndexSource/AcceptFn` | Node.js 24, 30 s | The acceptance Lambda: for ImportSource it locks the source, so that only 1 sync of that source runs at a time, and for IndexSource it accepts the index request |
 | `IndexSource/FinaliseFn` | Node.js 24, 30 s | `FinaliseResult`: records the final outcome of every index run |
 | `EvaluationSchedule/Runner` | Node.js 24, 15 min | Opt-in (context `evalSchedule`): runs the Evaluation set through `/query` and reads the audit records |
-| `SourceMock/Fn` | Node.js 24, 25 s | Dev only (context `sourceMock=true`): fake GitLab and Confluence APIs behind 1 HTTP API, for a sync test |
+| `SourceMock/Fn` | Node.js 24, 25 s | Dev only (context `sourceMock=true`): fake GitLab and Confluence APIs behind 1 HTTP API (`SourceMock/Api`), for a sync test |
 | `SeedCorpus` and `Site/Deploy` handlers | CDK-provided | Asset uploads |
 | Custom resource provider | CDK-provided (log group `ConfigLogs`) | Opt-in (context `invocationLogging=on`): calls `PutModelInvocationLoggingConfiguration` |
 | Custom resource provider (`TextSearchConfig`) | CDK-provided | Always: turns on full-text search on the index |
@@ -117,34 +115,31 @@ The first column holds the CDK construct paths; the CloudFormation logical IDs d
 
 ## Amazon API Gateway
 
-The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`. With `docsSite=true`, the same API also serves the documentation site on `GET /docs` and `GET /docs/{proxy+}`, which read from S3 without the Lambda (see [Documentation hosting and endpoint parameters](#documentation-hosting-and-endpoint-parameters)). The stage throttle allows a steady rate and a burst that stay below the reserved Lambda concurrency. To see the values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path). The dev source mock adds a separate HTTP API in dev only.
+The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`. With `docsSite=true`, the same API also serves the documentation site on `GET /docs` and `GET /docs/{proxy+}`, which read from S3 without the Lambda (see [Documentation hosting and endpoint parameters](#documentation-hosting-and-endpoint-parameters)). The stage throttle values are in [Limits on the question path](question-path-reference.md#limits-on-the-question-path).
 
-CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, which allows the session id header, and the Lambda enforces the same origin list on its own. Wildcard origins are rejected. To understand unauthenticated API access, read [API access](answering.md#api-access).
+CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, which allows the session id header, and the Lambda enforces the same origin list on its own. Wildcard origins are rejected. [API access](answering.md#api-access) covers the missing authentication.
 
 | Item | Value |
 |---|---|
 | Construct | `QueryApi/QueryApi` |
 | REST API name and stage | `ask-hiba-query-api`, stage `prod` |
 | Session header allowed on OPTIONS | `x-ask-hiba-session-id` |
-| Source mock API | `SourceMock/Api` |
-| Decision | [the API access ADR](../adr/0020-api-authentication-is-deferred.md) |
 
 ## Amazon CloudWatch Logs
 
-Logs hold the audit trail, the operational logs of every Lambda and sync machine, and the Knowledge Base ingestion logs. Every Lambda and both sync machines get an explicit log group with a fixed retention. The Knowledge Base delivers its application logs to a log group, and a metric filter there counts the documents that failed to ingest. Opt-in Bedrock model invocation logging writes to its own log group, which has its own KMS key and a data-protection policy that masks personal data on read, and a Bedrock delivery role writes to it.
+Every Lambda and both sync machines get an explicit log group with a fixed retention. Opt-in Bedrock model invocation logging writes to its own log group, which has its own KMS key and a data-protection policy that masks personal data on read, and a Bedrock delivery role writes to it.
 
 | Item | Names |
 |---|---|
 | Audit log | `/ask-hiba/audit-retrieval` (`AskHibaRetrievalStack`) |
-| Operational groups | Log groups with a retention of 1 month |
+| Operational groups | Retention 1 month ([Personal data and retention](data-flow-inventory.md) lists each group) |
 | Knowledge Base log delivery | `KbLogs` (log group), `KbLogSource` (`AWS::Logs::DeliverySource`, `logType: APPLICATION_LOGS`, named `<stackName>-kb-logs`), `KbLogDest` (`AWS::Logs::DeliveryDestination`), `KbLogDelivery` (`AWS::Logs::Delivery`) |
 | Ingestion failure metric | `KbIngestionFailures` (`AWS::Logs::MetricFilter` on `$.event.resource_statistics.number_of_resources_failed`), namespace `AskHiba/Ingestion`, metric `KbDocumentIngestionFailures` |
 | Invocation logging | Log group `/ask-hiba/bedrock-invocations` (context `invocationLogging=on`) |
-| Retention | To see the retention of each group, read [Personal data and retention](data-flow-inventory.md) |
 
 ## Amazon CloudWatch alarms and dashboard
 
-Each alarm goes to the ops topic, the SNS topic that emails the alert address, on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. To see every alarm by its full id, with its meaning and what to check or do first, read the [runbook](../RUNBOOK.md).
+Each alarm goes to the ops topic, the SNS topic that emails the alert address, on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. The [runbook](../RUNBOOK.md) lists every alarm by its full id.
 
 ## Amazon SNS
 
@@ -157,7 +152,7 @@ Each alarm goes to the ops topic, the SNS topic that emails the alert address, o
 
 The sync machines call the importers synchronously, so the importers have no dead-letter queue (DLQ).
 
-The sources share 1 index request queue: a Standard queue with SSL enforced and batch size 1. After 5 failed receives, a request goes to a DLQ. The sync schedules share another DLQ. The feedback email has a DLQ too, which uses SQS-managed encryption and enforces SSL. To see how long each queue keeps a message, read [Personal data and retention](data-flow-inventory.md).
+The sources share 1 index request queue: a Standard queue with SSL enforced and batch size 1. After 5 failed receives, a request goes to a DLQ. The sync schedules and the feedback email each have a DLQ too. All 3 DLQs enforce SSL, and the feedback DLQ also uses SQS-managed encryption. [Personal data and retention](data-flow-inventory.md) gives how long each queue keeps a message.
 
 | Queue | Names |
 |---|---|
@@ -167,11 +162,11 @@ The sources share 1 index request queue: a Standard queue with SSL enforced and 
 
 ## Amazon EventBridge Scheduler and Pipes
 
-Each source has its own schedule, and 1 EventBridge Pipe turns thumbs-down feedback into an email. The sync uses no EventBridge rule, because AWS calls scheduled rules a legacy feature; the opt-in eval schedule uses 1 rule.
+The sync uses no EventBridge rule, because AWS calls scheduled rules a legacy feature; the opt-in eval schedule uses 1 rule.
 
-Each schedule starts 1 ImportSource execution twice a day in UTC. The flexible window is off, and a failed start retries 2 times within 1 hour and then goes to the DLQ. The `syncSchedulesEnabled` setting turns the schedules on, and the CDK synth step refuses that setting together with `sourceMock=true`. The schedule role is trusted only for this account, and it can start ImportSource and send to the DLQ, nothing else. The schedules exist when at least 1 GitLab project or Confluence space is configured.
+Each schedule starts 1 ImportSource execution twice a day in UTC. The flexible window is off, and a failed start retries 2 times within 1 hour and then goes to the DLQ. The schedule role is trusted only for this account, and it can start ImportSource and send to the DLQ, nothing else. The schedules exist when at least 1 GitLab project or Confluence space is configured.
 
-The Pipe forwards thumbs-down records to the ops topic ([Feedback on an answer](question-path-reference.md#feedback-on-an-answer)). Its role is trusted only for this account, and can read that stream, publish to the ops topic and send to the DLQ. The Pipe logs errors at level `ERROR`, without the record, to its own log group.
+The Pipe forwards thumbs-down records to the ops topic ([Feedback on an answer](question-path-reference.md#feedback-on-an-answer)). Its role is trusted only for this account and can read that stream, publish to the ops topic and send to the DLQ. It has no grant on `FreshnessTable`. The Pipe logs errors at level `ERROR`, without the record.
 
 | Item | Names |
 |---|---|
@@ -183,15 +178,12 @@ The Pipe forwards thumbs-down records to the ops topic ([Feedback on an answer](
 
 ## AWS Step Functions
 
-The sync runs 2 Step Functions state machines, a state machine being a workflow of steps: ImportSource imports a source, and IndexSource indexes it. They exist only when at least 1 GitLab project or Confluence space is configured, and both machines have these properties:
+The sync runs 2 Step Functions state machines, a state machine being a workflow of steps: ImportSource imports a source, and IndexSource indexes it. They exist only when at least 1 GitLab project or Confluence space is configured. Both are Standard machines with a timeout as a safety limit, and both write execution logs at the error level.
 
-- Both are Standard machines.
-- Both write execution logs at the error level.
-- Each has a timeout as a safety limit.
 - Each has a fixed name, the stack name followed by the machine name, so that its execution role trusts Step Functions for that 1 machine only.
 - The `SyncNoRedrive` managed policy denies redrive for every role on both machines and on the child executions that ImportSource starts ([Limits and trade-offs](sync-reference.md#limits-and-trade-offs)).
 
-[Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) follows the whole sync, and [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state) lists every state.
+[Sync machines, state by state](sync-reference.md#sync-machines-state-by-state) lists every state.
 
 | Item | Names |
 |---|---|
@@ -199,12 +191,11 @@ The sync runs 2 Step Functions state machines, a state machine being a workflow 
 | Per-project or per-space child execution | Starts at `CallImporter` |
 | IndexSource | `IndexSource/Machine`; name `AskHibaIngestionStack-index-source` |
 | Redrive denial | `SyncNoRedrive` |
-| Execution logs | level `ERROR` |
 | Ownership inspection policy | `IndexSourceOwnershipInspection` |
 
 ## AWS Secrets Manager
 
-Secrets Manager holds the source tokens. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, even for a source with nothing configured, and the Owner fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
+CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, even for a source with nothing configured, and the Owner fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
 
 | Item | Where |
 |---|---|
@@ -212,7 +203,7 @@ Secrets Manager holds the source tokens. CDK creates the 2 source token secrets 
 
 ## AWS Budgets and Cost Anomaly Detection
 
-We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scoped to this project with the `project=ask-hiba` cost-allocation tag (checked by architecture tests). [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budgets interact with the Spend stop and daily question cap, [Sharing the AWS account](#sharing-the-aws-account) explains why the tag filter is required, and [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) explains how to activate the tag in Billing before relying on the Budget watcher.
+We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scoped to this project with the `project=ask-hiba` cost-allocation tag (checked by architecture tests). [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budgets interact with the Spend stop and daily question cap, and [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) explains how to activate the tag in Billing before relying on the Budget watcher.
 
 | Item | Value | Names |
 |---|---|---|
@@ -220,15 +211,14 @@ We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scop
 | Daily budget | 1 alert at 100 % actual | `CostControl/DailyBudget`, `timeUnit: DAILY`; context `dailyBudgetUsd` |
 | Anomaly detection | Each anomaly over the fixed amount goes to the ops topic immediately; the monitor watches AWS services, or the project tag in a management account, or reuses an existing monitor | `CostControl/AnomalyMonitor`, context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`IMMEDIATE`) |
 | Tag filter | `project=ask-hiba` | `costFilters: { TagKeyValue: ['user:project$ask-hiba'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>` |
-| Decision | | [the cost layers ADR](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
 ## Documentation hosting and endpoint parameters
 
-With documentation enabled, API Gateway reads the private documentation bucket through a role restricted to `s3:GetObject` on that bucket. `GET /docs` redirects to `GET /docs/index.html`, and `GET /docs/{proxy+}` reads the corresponding object key. S3 supplies the Content-Type. S3 403 and 404 responses return 404, while server failures return 500.
+With documentation enabled, API Gateway reads the private documentation bucket through a role restricted to `s3:GetObject` on that bucket. `GET /docs` redirects to `GET /docs/index.html`, and `GET /docs/{proxy+}` reads the corresponding object key. S3 supplies the Content-Type. S3 403 and 404 responses return 404, and server failures return 500.
 
 Each docs method has a throttle target of 50 requests per second and a burst of 100. Query and feedback keep 3 and 10. All methods share account-level API Gateway capacity, and throttles are best effort. Binary responses use `*/*` media matching to cover browser Accept headers. There is no edge cache or Lambda for object reads.
 
-SSM Parameter Store holds the query API URL and the optional docs URL as standard String parameters, so other services can find the generated API address. The [configuration reference](../deploy/configuration-reference.md#endpoint-discovery) explains how Backstage uses them.
+SSM Parameter Store holds the query API URL and the optional docs URL as standard String parameters. The [configuration reference](../deploy/configuration-reference.md#endpoint-discovery) explains how Backstage uses them.
 
 | Item | Value |
 |---|---|
@@ -244,27 +234,23 @@ SSM Parameter Store holds the query API URL and the optional docs URL as standar
 
 ## AWS IAM
 
-Each notable scoping choice is documented in the CDK file that declares it. The scopes a deployer needs are these:
+The scopes a deployer needs are these:
 
 - The Knowledge Base service role trusts Bedrock only for this account (`aws:SourceAccount`) and only for Knowledge Base ARNs (`ArnLike aws:SourceArn` on `knowledge-base/*`), which guards against the confused deputy problem.
 - Each sync machine's execution role trusts Step Functions only for this account and only for that 1 machine, by its fixed name (`stateMachine:AskHibaIngestionStack-import-source` or `stateMachine:AskHibaIngestionStack-index-source`), for the same reason.
 - S3 grants are per prefix. Each importer gets only its own prefix (`gitlab/*` or `confluence/*`) and state files (`ingestion-state/<source>/*`), and only the actions it calls (`s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`), plus a bucket listing (`s3:ListBucket`) so that a missing key returns 404.
-- The query role may read the source records (`source#<source>`) and the Spend stop (`spend-stop`), and may update only the question counters (`count#*`). It may get and put items on the conversation table only. It may query and read vectors (`s3vectors:QueryVectors`, `s3vectors:GetVectors`) on the 1 index ARN, never a wildcard.
-- Only the opt-in invocation logging custom resource may pass a role (`iam:PassRole` on the delivery role ARN only), and only its own Bedrock delivery role. The default stacks pass no role.
-- The Budget watcher may put only the Spend stop item.
-- The Pipe role has no grant on the system state table (`FreshnessTable`), so it cannot touch the Spend stop or the question counter.
+- The query role may read the source records (`source#<source>`) and the Spend stop (`spend-stop`), update only the question counters (`count#*`), and get and put items on the conversation table. It may query and read vectors (`s3vectors:QueryVectors`, `s3vectors:GetVectors`) on the 1 index ARN, never a wildcard.
+- Only the opt-in invocation logging custom resource may pass a role (`iam:PassRole` on the delivery role ARN only), and only its own Bedrock delivery role.
 
 ## AWS STS
 
-The dev deploy script calls `aws sts get-caller-identity` so that it fails early on invalid credentials. STS is not a runtime dependency.
+The dev deploy script calls `aws sts get-caller-identity` to fail early on invalid credentials. STS is not a runtime dependency.
 
 ## Amazon Bedrock AgentCore Evaluations
 
 The opt-in Eval judge (`pnpm run eval:score --judge agentcore`) scores a run offline on a laptop. No stack deploys anything for it.
 
 ## Models
-
-Every model comes from configuration, and the code holds no model ID.
 
 | Role | Identifier | Detail |
 |---|---|---|
@@ -282,11 +268,11 @@ Every model comes from configuration, and the code holds no model ID.
 
 ## Sharing the AWS account
 
-The Owner states that another project, `project-agent`, deploys into the same AWS account and Region; nothing in the repository confirms it. In order to keep the 2 projects apart, every stack name here carries the `AskHiba` prefix: `AskHibaIngestionStack` and `AskHibaRetrievalStack`. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack named `IngestionStack`.
+The Owner states that another project, `project-agent`, deploys into the same AWS account and Region; nothing in the repository confirms it. In order to keep the 2 projects apart, every stack name here carries the `AskHiba` prefix. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack named `IngestionStack`.
 
-A budget with no cost filter covers the whole account in AWS Budgets. Project-agent's spend would then count against this project's monthly budget, and at 100 % the Budget watcher would set the Spend stop and block every answer. The project tag filter and the project tag on every resource scope the budgets to this project's own resources and prevent this, once the tag is active in the Billing console.
+A budget with no cost filter covers the whole account in AWS Budgets, so project-agent's spend would count against this project's monthly budget, and at 100 % the Budget watcher would set the Spend stop and block every answer. The project tag filter and the project tag on every resource prevent this, once the tag is active in the Billing console.
 
-The tag does not affect the account-level quotas below, which a tag cannot split between projects. Only separate AWS accounts remove this sharing.
+The tag does not affect the account-level quotas below. Only separate AWS accounts remove this sharing.
 
 | Shared item | Why it stays shared | Effect when the other project is busy |
 |---|---|---|

@@ -19,23 +19,21 @@ The pipeline runs 3 stages in order: `validate` (checks code with no AWS credent
 
 ??? note "Reusable setup blocks and version pins"
 
-    `.pnpm-setup` activates the pnpm version pinned in `package.json` (`packageManager`, with its sha512 hash) through Corepack. `.awscli-v2-setup` installs AWS CLI v2 version `AWSCLI_VERSION` only if the zip matches the SHA-256 for the runner architecture (`AWSCLI_SHA256_X86_64` or `AWSCLI_SHA256_AARCH64`), then checks offline that `bedrock` and `s3vectors` exist. To change the version, download both zips, hash them with `shasum -a 256` and edit the 3 variables together. The hashes come from a download of the official URL, not from a published checksum, and the repository does not check the AWS PGP signature. Image tags follow `.nvmrc` and `.python-version`.
+    `.pnpm-setup` activates the pnpm version pinned in `package.json` (`packageManager`, with its sha512 hash) through Corepack. `.awscli-v2-setup` installs AWS CLI v2 version `AWSCLI_VERSION` only if the zip matches the SHA-256 for the runner architecture, then checks offline that `bedrock` and `s3vectors` exist. To change the version, download both zips, hash them with `shasum -a 256` and edit `AWSCLI_VERSION`, `AWSCLI_SHA256_X86_64` and `AWSCLI_SHA256_AARCH64` together. Image tags follow `.nvmrc` and `.python-version`.
 
 ## Rules for the production jobs
 
-Before a production job can run, each of these rules must pass.
-
 1. Both jobs exist only when the CI/CD variable `DEPLOYMENT_ENABLED` is "true" (`$DEPLOYMENT_ENABLED == "true"`); otherwise GitLab sets `when: never`.
-2. Both jobs run only on the default branch, because the rules of both jobs require `$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`. A merge request pipeline (a merge request is a proposed change that waits for review) sets no `CI_COMMIT_BRANCH`, so neither job runs there. Both jobs also have `resource_group: production`, so GitLab runs 1 of them at a time.
+2. Both jobs run only on the default branch, because the rules of both jobs require `$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`. A merge request pipeline sets no `CI_COMMIT_BRANCH`, so neither job runs there. Both jobs also have `resource_group: production`, so GitLab runs 1 of them at a time.
 3. Each job is `when: manual` with `allow_failure: false`, so GitLab waits until a person starts the job by hand, and the pipeline stays blocked until then.
-4. `DEPLOYMENT_ENABLED` must be a protected CI/CD variable, which the Owner sets in the company GitLab project, so only protected branches see it. The YAML cannot enforce this GitLab setting. `deploy-production.ts`, the script that `pnpm run deploy:production` runs, does not read `CI_COMMIT_REF_PROTECTED`, so this variable setting is what keeps the deploy jobs off unprotected branches.
+4. `DEPLOYMENT_ENABLED` must be a protected CI/CD variable, which the Owner sets in the company GitLab project, so only protected branches see it. The YAML cannot enforce this GitLab setting, and `deploy-production.ts` does not read `CI_COMMIT_REF_PROTECTED`, so this variable setting is what keeps the deploy jobs off unprotected branches.
 5. `deployment:production` uses `environment: production`, and the Owner protects that environment in the company GitLab project.
 6. The documentation job publishes `site/`. The review job consumes and republishes that artifact, and the deploy job consumes the review job's copy. Both syntheses use the same built files.
-7. The review job records the revision, the configuration hash, the account, the stacks and the SHA-256 hash of the synthesised CloudFormation templates (the `*.template.json` files that `cdk synth` writes) in the review artifact. Each job synthesises once and its CDK commands read that folder through `--app cdk.out`. The deploy job compares the hash of its own synthesis with the recorded hash, and stops with "the synthesized templates differ from the reviewed templates" if they differ; then run the review job again. `deploy-production.ts` accepts only the revision, configuration hash, account and stacks that `deployment:review` recorded, and refuses to run outside GitLab CI.
+7. The review artifact records the revision, the configuration hash, the account, the stacks and the SHA-256 hash of the synthesised templates. Each job synthesises once and its CDK commands read that folder through `--app cdk.out`. The deploy job stops with "the synthesized templates differ from the reviewed templates" when its own hash differs from the recorded one; then run the review job again. `deploy-production.ts` accepts only what `deployment:review` recorded, and refuses to run outside GitLab CI.
 
 ## The project and its variables
 
-The Owner sets the runner, the protected branch, the protected environment and the CI/CD variables in the company GitLab project, as [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project) lists. The destination project named in the header comment of `.gitlab-ci.yml` is a placeholder that GitLab ignores.
+The Owner sets the runner, the protected branch, the protected environment and the CI/CD variables in the company GitLab project, as [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project) lists.
 
 ## Run the same checks locally
 
@@ -51,7 +49,7 @@ pnpm run deploy:review --config deployment/production.json --review-output deplo
 In the review job, `deploy:review` works in this order:
 
 1. It refuses the placeholders that the review does not accept, which are the destination account and a half-configured source.
-2. It asks AWS STS, the AWS service that tells which account a set of credentials belongs to, which account the job is using, and refuses when that account is not `expectedAccountId`.
+2. It asks AWS STS which account the job is using, and refuses when that account is not `expectedAccountId`.
 3. It checks the `project` cost-allocation tag. Before the first deploy an inactive tag only warns. Once the stacks exist, an inactive tag fails the job. When the job cannot read the tag status from Billing, or cannot tell whether the stacks exist, it only warns.
 4. It reads the vector index mode, which must be `ENHANCED` once the index exists.
 5. It reads the grounding guardrail of the live stack and reports it, and only warns when it is wrong.
@@ -66,7 +64,7 @@ Do not run the production command locally, and do not set `GITLAB_CI` yourself. 
 
 ## What needs a real pipeline run
 
-In order to confirm the production path, which no laptop can run, we make these checks in a real pipeline run in the company project. No local check covers these points. A real run must show that:
+In order to confirm the production path, which no laptop can run, we check these points in a real pipeline run in the company project. A real run must show that:
 
 - `corepack enable` works on `node:24-bookworm`, and Corepack downloads the pinned pnpm and accepts its hash.
 - AWS CLI v2 installs on `node:24-bookworm` and the offline command check passes.
@@ -74,23 +72,19 @@ In order to confirm the production path, which no laptop can run, we make these 
 - The protected variable, protected environment and manual approval behave as described.
 - The AWS identity assumes the intended role and `deploy:review` sees the right account.
 
-The deploy jobs run only in GitLab CI, so nothing detects a fault in the production path before its first run. [Status and risks](system/status-and-risks.md) lists what is outstanding. The 2 checks below use the log and artifacts of the pipeline run.
+[Status and risks](system/status-and-risks.md) lists what is outstanding. The 2 checks below use the log and artifacts of the pipeline run.
 
 ### How to check that the pipeline installs pnpm through Corepack
-
-Corepack checks the sha512 hash of the `packageManager` pin, so no downloaded script runs in a shell. `tests/toolchain-pnpm.test.ts` requires the hash and forbids piping a downloaded installer to a shell in CI.
 
 1. Read the install step in the log of the pipeline run.
 2. Check that the pnpm version from Corepack is the version that the `packageManager` field in `package.json` names, and that there is no `get.pnpm.io` download.
 
-If a Corepack hash error appears, the pinned hash does not match, so stop and report, because `package.json` would need a change.
+If a Corepack hash error appears, the pinned hash does not match, so stop and report, because `package.json` would need a change. The hash in CI must match the hash computed locally, and we have not yet compared the 2 in a CI run.
 
 ### How to check the template hash
 
 1. Open the review job artifact `deployment-review.json` and check that it has the key `templatesSha256` with 64 hex characters. If the key is missing, the job ran an old revision, so run `deployment:review` again.
 2. Run the deploy job after the review job, on the same revision, and check that the job does not print "the synthesized templates differ from the reviewed templates".
-
-The hash in CI must match the hash computed locally, and we have not yet compared the 2 in a CI run.
 
 If the job refuses, the templates changed, so run the review job again and approve the new diff. If the revision did not change, the CI output is not repeatable, so stop and report both hashes.
 

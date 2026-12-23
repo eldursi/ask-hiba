@@ -1,12 +1,12 @@
 # Code
 
-To follow one question through the code, read the [code tour](code-tour.md), and to go from a glossary term to the code that builds it, read [Where each glossary term is built](#where-each-glossary-term-is-built). The [repo explorer](repo-explorer.html) shows the code in 2 more views: [Files](repo-explorer.html#repo) explains every file, and the [Code path map](repo-explorer.html#code-path-map) draws the question, sync and operations paths through the code.
+To follow one question through the code, read the [code tour](code-tour.md); to go from a glossary term to its code, read [Where each glossary term is built](#where-each-glossary-term-is-built). The [repo explorer](repo-explorer.html) has [Files](repo-explorer.html#repo), which explains every file, and the [Code path map](repo-explorer.html#code-path-map).
 
-We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it. Where the prose and the code disagree, the code is right. The [glossary](../glossary.md) defines the terms used here. The system is drawn on the [AWS architecture](architecture.md), [Importing and indexing](importing-and-indexing.md) and [Answering](answering.md) pages.
+We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it. Where the prose and the code disagree, the code is right. The [glossary](../glossary.md) defines the terms used here.
 
 ## Languages and dependency constraints
 
-The manifests and lock files record the packages and resolved versions. We hold these backend development dependencies to a major version for a specific reason:
+We hold these backend development dependencies to a major version:
 
 | Package | Why we hold it |
 |---|---|
@@ -14,21 +14,19 @@ The manifests and lock files record the packages and resolved versions. We hold 
 | `jsonata` | Version 1: version 2 makes `evaluate` async, which needs a rewrite of the test simulator that runs the sync step functions locally |
 | `@types/node` | Version 24, to match the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`) |
 
-`htmlparser2` is the only runtime dependency that is not an AWS SDK package. It parses the Confluence HTML in the script that drafts candidate evaluation questions.
+`htmlparser2`, the only runtime dependency that is not an AWS SDK package, parses the Confluence HTML in the script that drafts candidate evaluation questions.
 
-The frontend uses Material UI v4 to match its Backstage host. `react-markdown` renders answers and `express` runs the backend router; both have exact pins. The frontend tests use `jsdom` version 25. The [dependency risks](status-and-risks.md#dependency-risks) record the remaining constraints, and [Developer getting started](../developer-getting-started.md#toolchain) explains the toolchain.
+The frontend uses Material UI v4 to match its Backstage host, exact pins for `react-markdown` and `express`, and `jsdom` version 25 in its tests. The [dependency risks](status-and-risks.md#dependency-risks) record the remaining constraints, and [Developer getting started](../developer-getting-started.md#toolchain) explains the toolchain.
 
 ## The shape of the code
 
-The code follows 4 rules of structure, and the tests or the lint check each one.
+The tests or the lint check each of these 4 rules of structure.
 
 ### Interfaces and implementations
 
-The application code that holds the rules knows nothing about AWS. Instead, it calls AWS through interfaces, which are TypeScript types that name an operation and hide which service does it, and all AWS SDK use stays in the implementations, the code behind each interface. The code has 9 interface files, and every one of them uses only the domain types and the `Result` type. A lint rule and an architecture test together enforce the rule.
+The application code that holds the rules knows nothing about AWS. It calls AWS through interfaces, which are TypeScript types that name an operation and hide which service does it, and all AWS SDK use stays in the implementations, the code behind each interface. The 9 interface files use only the domain types and the `Result` type. A lint rule and an architecture test enforce this.
 
-An interface to an outside service has 1 production implementation and 1 fake for the tests: `AnswerGeneration`, for example, has `ConverseGeneration` and a fake. We call an interface swappable only when it has 2 production implementations, because a fake does not show that a second service fits, and no interface meets that rule.
-
-A second generation path is one new class and a switch in the wiring file, and `modules/` and `core/` do not change. A replacement of any other interface is one new file plus one line in the wiring file. Operations that can fail return `Result`, and the index age read returns its status and an optional read failure instead. The retriever inside `AnswerGeneration` is a function, not an interface.
+An interface to an outside service has 1 production implementation and 1 fake for the tests. We call an interface swappable only when it has 2 production implementations, and no interface meets that rule. A replacement of an interface is one new file plus one line in the wiring file (a second generation path also needs a switch there), and `modules/` and `core/` do not change. The retriever inside `AnswerGeneration` is a function, not an interface.
 
 | Interface | Method | Production implementation |
 |---|---|---|
@@ -53,7 +51,7 @@ A second generation path is one new class and a switch in the wiring file, and `
 
 ### The wiring file
 
-Only one file, the wiring file, names the concrete implementations. It wires the query Lambda and returns the answer path, the audit log and the feedback object, plus the trusted browser origins. The same file declares the shape of that object, and it reads the environment through one settings reader, so a missing required variable fails at cold start and names the variable. The tests build their own answer path on fakes, without the Non-answer check, so the main query path runs with no AWS.
+Only the wiring file names the concrete implementations. It wires the query Lambda and returns the answer path, the audit log, the feedback object and the trusted browser origins. It reads the environment through one settings reader, so a missing required variable fails at cold start and names the variable. The tests build their own answer path on fakes, without the Non-answer check, so the main query path runs with no AWS.
 
 The feedback email has no code in `src/`. Instead, an EventBridge Pipe reads the feedback table's stream and sends the email.
 
@@ -66,7 +64,7 @@ The feedback email has no code in `src/`. Instead, an EventBridge Pipe reads the
 
 ### How errors are returned
 
-Every interface that can fail returns a `Promise` of a `Result`, and the errors are discriminated unions, so nothing throws across a module boundary. The index age read is the one exception: it returns the index status and an optional read failure, because a failed read still answers. The serving layer maps every error kind, the `kind` value that names each error, to an HTTP status and a message in one table, and the compiler checks that the table lists every kind. As a result, a new error kind is a compile error and not an unexplained 500.
+Every interface that can fail returns a `Promise` of a `Result`, and the errors are discriminated unions, so nothing throws across a module boundary. The index age read is the one exception: it returns the index status and an optional read failure, because a failed read still answers. The serving layer maps every error kind, the `kind` value that names each error, to an HTTP status and a message in one table, and the compiler checks that the table lists every kind.
 
 | What | Exact name |
 |---|---|
@@ -87,7 +85,7 @@ The system deploys as 2 application stacks: the ingestion stack owns the corpus,
 4. the vector index ARN, for hybrid search;
 5. the embedding model ARN, for hybrid search.
 
-The retrieval stack never reads the Corpus bucket or the importer internals, and ingestion never depends on retrieval.
+Ingestion never depends on retrieval.
 
 | What | Exact name |
 |---|---|
@@ -97,7 +95,7 @@ The retrieval stack never reads the Corpus bucket or the importer internals, and
 
 ## What each folder owns
 
-Each top-level folder owns one part of the system, and the source, ingestion, infrastructure, frontend, evaluation and test folders each have their own `AGENTS.md`. The table names the folders, and the [repo explorer](repo-explorer.html) describes each file in them.
+The source, ingestion, infrastructure, frontend, evaluation and test folders each have their own `AGENTS.md`. The [repo explorer](repo-explorer.html) describes each file.
 
 | Folder | What it owns |
 |---|---|
@@ -118,11 +116,11 @@ Each top-level folder owns one part of the system, and the source, ingestion, in
 | `sample-corpus/`, `sample-confluence/` | Invented sample pages for dev and the evaluation cases: a dev deploy copies `sample-corpus/` into the Corpus bucket, and `sample-confluence/` is loaded by hand |
 | `docs/` | This documentation site; its home is the [docs home](../index.md) |
 
-In dev, a source mock can stand in for GitLab and Confluence: it is one HTTP API and one Lambda with fixed data, plus 2 fake secrets that the importers read in place of the real tokens. It exists only with its context flag and only in dev, and synth refuses it together with enabled sync schedules.
+In dev, a source mock (one HTTP API and one Lambda with fixed data, plus 2 fake secrets) can stand in for GitLab and Confluence. It exists only with its context flag, and synth refuses it together with enabled sync schedules.
 
 ## How the code depends on itself
 
-We keep the core (`core/`) in the middle, the interfaces (the types in `src/modules/interfaces`) around it and the implementations (the code in `src/implementations`) outside, and every arrow reads as "depends on". No production file in `modules/` imports from `implementations/`, only `implementations/` touch AWS, and one wiring file, `compose.ts`, names the implementations. To see the rules behind these dependencies, read [The shape of the code](#the-shape-of-the-code) above.
+The core (`core/`) sits in the middle, the interfaces (`src/modules/interfaces`) around it and the implementations (`src/implementations`) outside, and every arrow reads as "depends on". The rules behind these dependencies are in [The shape of the code](#the-shape-of-the-code).
 
 ### Who depends on whom: the API entry, the wiring file and the application
 
@@ -164,7 +162,7 @@ graph TD
 
 ### The application calls the interfaces, and everything depends on `core/`
 
-The application calls 8 of the query Lambda's 9 interfaces directly. The 9th, `Retriever`, is called by `ConverseGeneration`, not by the application. The answer path opens the Conversation before generation and records the question and its answer after the Answer policy.
+The application calls 8 of the 9 interfaces directly; `ConverseGeneration` calls `Retriever`.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -315,7 +313,7 @@ These 6 rules must always hold, and a test checks each one.
 
 ## Where each glossary term is built
 
-In order to find the code behind a glossary term, look up the term in the table below. It lists the code, resource or setting that builds the term. To see how a sync locks a source, keeps the state of each project or space in one file and continues a conversation, read the [AWS architecture](architecture.md) page.
+In order to find the code behind a glossary term, look it up in the table below. The [AWS architecture](architecture.md) page shows how a sync locks a source, keeps state and continues a conversation.
 
 | Term | Built by |
 |---|---|
@@ -353,11 +351,11 @@ In order to find the code behind a glossary term, look up the term in the table 
 
 ## Extension points
 
-The system can change without a redesign at the interfaces (a new implementation attaches through the wiring file, as [Interfaces and implementations](#interfaces-and-implementations) shows), the query Lambda settings and the sync constructs. To find the test that pins each change, read the fuller table in [When you change something](../when-you-change-something.md#where-to-change-the-code).
+The system changes at the interfaces ([Interfaces and implementations](#interfaces-and-implementations)), the query Lambda settings and the sync constructs. [When you change something](../when-you-change-something.md#where-to-change-the-code) names the test that pins each change.
 
 ### Query Lambda settings
 
-The query Lambda reads every setting through one reader, which lists each variable with its context key, parser and default, and the stack writes them to the Lambda environment from the same list. There are 26 variables, and 14 have their own context key; the stack sets the other 12. Missing configuration fails at cold start and the code does not fall back to a guessed value, which is why the model ARN has no default. Every context parser rejects an invalid value and accepts only the documented conversions, such as a number or a boolean given as a string, and an architecture test checks that the Lambda reads no variable that the infrastructure cannot set.
+The query Lambda reads every setting through one reader, which lists each variable with its context key, parser and default, and the stack writes them to the Lambda environment from the same list. There are 26 variables, and 14 have their own context key; the stack sets the other 12. Missing configuration fails at cold start with no guessed fallback, which is why the model ARN has no default. Every context parser rejects an invalid value, and an architecture test checks that the Lambda reads no variable that the infrastructure cannot set.
 
 At cold start, 15 variables are required. Synth runs without `MODEL_ARN`, but a cold start fails. The other 11 are optional: an empty `FRESHNESS_REQUIRED_SOURCES` means no source.
 
@@ -372,6 +370,6 @@ The `groundingThreshold` and `guardrailTier` context keys have no variable of th
 
 ### Sync and sources
 
-Each sync machine takes one entry per source: the index machine takes the source name and its data source id, and the import machine takes the source's import and cleanup Lambdas, its projects or spaces and its settings. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation, the Knowledge Base role grants and the seed path.
+Each sync machine takes one entry per source. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation, the Knowledge Base role grants and the seed path.
 
-In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the 2 operations `list` and `read`, plus a Lambda entry file that calls the import runner; it joins the sync by sending the same index request as the other sources. It still needs more than one array entry, and the "Adding a source" checklist in `ingestion/README.md` lists every step.
+In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the 2 operations `list` and `read`, plus a Lambda entry file that calls the import runner and sends the same index request as the other sources. The "Adding a source" checklist in `ingestion/README.md` lists every step.

@@ -1,6 +1,6 @@
 # Personal data and retention
 
-This page lists every kind of data the system stores, where it lives and how long it stays. The retention values are the values set in the code, not measured values, and the names are CDK construct IDs, to which CloudFormation adds the stack prefix and a hash to form the real name of each resource.
+This page lists every kind of data the system stores, where it lives and how long it stays. The retention values are the values set in the code, not measured values, and the names are CDK construct IDs, to which CloudFormation adds the stack prefix and a hash.
 
 ## Where personal data goes
 
@@ -27,7 +27,7 @@ In the diagram, a red border marks a store that holds personal data, and a blue 
 
 ## EU residency
 
-For each call, the table below gives the Region it runs in. An inference profile is a setting that lets Bedrock pick a Region for a call, and a reranker is a model that puts the found passages in a better order.
+The table gives the Region of each call. An inference profile is a setting that lets Bedrock pick a Region for a call, and a reranker is a model that puts the found passages in a better order.
 
 | Call or resource | Region(s) | When | Remark |
 |---|---|---|---|
@@ -45,8 +45,6 @@ Notes on the table:
 - B. The invocation logging setup creates the log group, which the row "Bedrock model invocation logs" below describes. An account setting can exist outside this repo. We have not read it in the production account.
 
 ## Inventory
-
-The numbered notes are in [Notes on the inventory](#notes-on-the-inventory).
 
 | Data class | Where it lives (construct, Region) | Retention as configured | Writes | Reads |
 |---|---|---|---|---|
@@ -83,7 +81,7 @@ An item holds the trace id, the verdict, a timestamp, and an optional category a
 
 ### 3. Feedback notification
 
-Each thumbs-down email copies 4 fields (`traceId`, timestamp, `category` and `comment`) from `FeedbackTable` into the alarm inbox through `FeedbackNotify` and `OpsAlerts`. To see the full flow to the inbox, read [Feedback emails](../RUNBOOK.md#feedback-emails). The email never copies the question text, and there is no SMS. Because the email sits in an external inbox, it outlives the table's 30-day TTL and cannot be edited later. The Pipe reads the DynamoDB stream of `FeedbackTable`, and DynamoDB keeps each stream record, comment included, for 24 hours.
+Each thumbs-down email copies 4 fields (`traceId`, timestamp, `category` and `comment`) from `FeedbackTable` into the alarm inbox through `FeedbackNotify` and `OpsAlerts`. [Feedback emails](../RUNBOOK.md#feedback-emails) gives the full flow. The email never copies the question text, and there is no SMS. Because the email sits in an external inbox, it outlives the table's 30-day TTL and cannot be edited later. The Pipe reads the DynamoDB stream of `FeedbackTable`, and DynamoDB keeps each stream record, comment included, for 24 hours.
 
 ### 4. Citation snippets
 
@@ -137,13 +135,11 @@ The browser keeps the session id and the questions and answers it shows in memor
 
 ### 13. "New conversation"
 
-The button in the widget only makes the widget stop using the conversation. It does not delete the item in `ConversationTable`, and the item expires by TTL.
+The button only makes the widget stop using the conversation. It does not delete the item in `ConversationTable`, which expires by TTL.
 
 ### 14. Session readers
 
-Anyone holding a conversation session ID can continue that conversation. The backend plugin never logs the session value. These rules apply to the `ConversationTable` session ID.
-
-For the API access decision, read [API authentication is deferred](../adr/0020-api-authentication-is-deferred.md).
+Anyone holding a conversation session ID can continue that conversation. The backend plugin never logs the session value. The reasons are in [API authentication is deferred](../adr/0020-api-authentication-is-deferred.md).
 
 ### 15. Conversation questions and answers
 
@@ -153,11 +149,11 @@ The table keeps one item per conversation with the last questions and answers (s
 
 An answered question stores the raw text of its cited passages: at most 5 per question, for the last 3 answered questions, 60,000 bytes in all, and at most 300,000 bytes for the whole item. The next follow-up sends at most 5 distinct earlier passages to the model (newest question first), and the Grounding check receives only the passages the new answer cites.
 
-Each write sets `ttl` again, so a conversation that keeps citing a passage keeps it. There is no absolute limit, and no removal when the source page is withdrawn. We accept this for an internal tool. A read ignores an expired, missing or invalid `ttl`, so the next question starts a new conversation, and TTL deletion is asynchronous. A page withdrawn from the corpus stays in an active conversation until that expiry.
+Each write sets `ttl` again, so a conversation that keeps citing a passage keeps it. There is no absolute limit, and no removal when the source page is withdrawn. A read ignores an expired, missing or invalid `ttl`, so the next question starts a new conversation, and TTL deletion is asynchronous. A page withdrawn from the corpus stays in an active conversation until that expiry.
 
 ### 17. Other copies of the question
 
-The question text is also kept in `ConversationTable` (row "Conversation questions and answers") and, with `evalSchedule`, in `RunnerLogs` (row "Scheduled evaluation results").
+The question text is also kept in `ConversationTable` and, with `evalSchedule`, in `RunnerLogs` (see their rows).
 
 ### 18. State files
 
@@ -183,10 +179,10 @@ The AWS query path receives no user identity. Backstage request logs use a hash 
 
 ### How personal data is deleted
 
-Deletion is by automatic expiry, and no request-based deletion exists. Audit records and operational logs expire after 30 days, feedback after 30 days, and conversation questions and answers 24 hours after the last question and answer. TTL deletion is asynchronous, so an item can outlive its expiry.
+Deletion is by automatic expiry, at the retention in the inventory above, and no request-based deletion exists. TTL deletion is asynchronous, so an item can outlive its expiry.
 
 A withdrawn source document leaves the index when the next sync successfully indexes its deletion.
 
-The urgent removal procedure deletes the source page, removes stored objects when required, starts a sync by hand and checks a new answer. To follow that procedure, read [Withdrawn content](../operations.md#withdrawn-content).
+The urgent removal procedure deletes the source page, removes stored objects when required, starts a sync by hand and checks a new answer; see [Withdrawn content](../operations.md#withdrawn-content).
 
 Existing conversations can keep cited passages until they expire.

@@ -29,12 +29,12 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="content-owner"></a>
 ??? note "Content owner: the person responsible for the pages of one project or space"
 
-    A Content owner is the person responsible for the pages of one GitLab project or Confluence space.
+    The project is a GitLab project and the space a Confluence space.
 
 <a id="developer"></a>
 ??? note "Developer: the role that changes this repository"
 
-    The Developer is the role that changes this repository: code, tests and docs.
+    A Developer changes code, tests and docs.
 
 <a id="backstage-owner"></a>
 ??? note "Backstage owner: the person who runs Backstage"
@@ -51,7 +51,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="answering"></a>
 ??? note "Answering: takes a Question and returns an Answer or a Refusal"
 
-    Answering is the part of the system that takes a Question, finds Passages, and returns an Answer or a Refusal.
+    It finds Passages for the Question.
 
 
 ## Sources and the corpus
@@ -71,16 +71,12 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 
     Everyone with access to Backstage can read these documents.
 
-    The Corpus is kept in the Corpus bucket.
-
-    HIBA answers from the Corpus.
+    HIBA answers from it.
 
 <a id="corpus-bucket"></a>
 ??? note "Corpus bucket: the S3 bucket that holds the Corpus and the state files"
 
-    The Corpus bucket is the S3 bucket that holds the Corpus, a Metadata file per document, and the state files of the Sync State.
-
-    We can rebuild the index from it.
+    It holds a Metadata file per document and the state files of the Sync State. We can rebuild the index from it.
 
 <a id="metadata-file"></a>
 ??? note "Metadata file: a small file next to a document that holds its metadata"
@@ -92,9 +88,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="sync"></a>
 ??? note "Sync: one refresh of the Corpus: an Import, then an Ingestion job"
 
-    A Sync is one refresh of the Corpus: an Import, then an Ingestion job, the index run. A Sync touches only documents that are new, changed or removed.
-
-    The 2 Sync machines run it, ImportSource for the Import and IndexSource for the Ingestion job.
+    The Ingestion job is the index run. A Sync touches only documents that are new, changed or removed. The 2 Sync machines run it, ImportSource for the Import and IndexSource for the Ingestion job.
 
 <a id="run"></a>
 ??? note "Run: one start of one Sync machine"
@@ -104,9 +98,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="sync-machine"></a>
 ??? note "Sync machine: one of the 2 workflows that run a Sync"
 
-    The import workflow, ImportSource, runs the Import of one Source, and the index workflow, IndexSource, runs one Ingestion job for each Index request.
-
-    Both are workflows in AWS Step Functions, the AWS service that runs a workflow step by step; each Run is one execution of such a workflow.
+    ImportSource runs the Import of one Source, and IndexSource runs one Ingestion job for each Index request. Both are workflows in AWS Step Functions, the AWS service that runs a workflow step by step; each Run is one execution of such a workflow.
 
 <a id="import"></a>
 ??? note "Import: the step that copies changed documents into the Corpus bucket"
@@ -138,96 +130,68 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="source-lock"></a>
 ??? note "Source lock: a record that lets only one Run work on a Source at a time"
 
-    A Source lock is a record in the system state table, a DynamoDB table that holds the system's state, that names the one Run that can work on one Source, so that no other Run works on that Source at the same time.
-
-    The lock has a fixed expiry.
-
-    The next scheduled Run takes over once the Run that holds the lock has ended and its work can be resumed without losing data.
+    The record is in the system state table, a DynamoDB table that holds the system's state, and names the one Run that can work on the Source. The lock has a fixed expiry. The next scheduled Run takes over once the Run that holds the lock has ended and its work can be resumed without losing data.
 
 <a id="skip"></a>
 ??? note "Skip: when a Run leaves one Source alone"
 
-    A Skip is when a Run leaves one Source alone, because another Run has its Source lock, or because an Ingestion job of that Source is still active or its state could not be read.
-
-    A Skip is not a failure.
+    The cause is that another Run has the Source lock, an Ingestion job of that Source is still active, or its state could not be read. A Skip is not a failure.
 
 <a id="child-execution"></a>
 ??? note "Child execution: the execution that imports one project or space"
 
-    A Child execution is the execution that ImportSource starts for each GitLab project or Confluence space, through its Distributed Map state `ImportProjectsOrSpaces`.
-
-    It calls the importer Lambda until it gets a final answer, and it always ends in a Succeed state, even when its answer is Unsafe, so the AWS console shows every child as succeeded.
+    ImportSource starts it for each GitLab project or Confluence space, through its Distributed Map state `ImportProjectsOrSpaces`. It calls the importer Lambda until it gets a final answer, and it always ends in a Succeed state, even when its answer is Unsafe, so the AWS console shows every child as succeeded.
 
 <a id="unsafe"></a>
 ??? note "Unsafe: the answer of a Child execution after which an Importer call may still be writing"
 
-    Unsafe is the status that a Child execution returns when it ends without a valid final answer, for example after an importer error or an answer outside the protocol. A cleanup that ends with a deferred scope, a failed Map Run and a cleanup error have the same meaning for the whole import.
-
-    Because an Importer call may still be writing, ImportSource does not release the Source lock at once. It marks the lock as draining, waits for the Drain, and then releases the lock.
+    A Child execution returns it when it ends without a valid final answer, for example after an importer error or an answer outside the protocol. A cleanup that ends with a deferred scope, a failed Map Run and a cleanup error have the same meaning for the whole import. Because an Importer call may still be writing, ImportSource does not release the Source lock at once. It marks the lock as draining, waits for the Drain, and then releases the lock.
 
 <a id="drain"></a>
 ??? note "Drain: the wait of 960 s that lets an Importer call that is still writing end"
 
-    The Drain is the wait of 960 s (`WaitForDrain`) after ImportSource marks the Source lock as draining. While the lock is marked, no new Importer call can start.
-
-    When the wait ends, no earlier call can still write, so ImportSource releases the lock.
+    ImportSource waits (`WaitForDrain`) after it marks the Source lock as draining, and no new Importer call can start meanwhile. When the wait ends, no earlier call can still write, so ImportSource releases the lock.
 
 <a id="rate-limit"></a>
 ??? note "Rate limit: the most calls per minute that the Imports of one Source make"
 
-    The Rate limit is the most calls per minute that the Imports of one Source make together (`requestsPerMinute`, shared by its concurrent imports).
+    The setting is `requestsPerMinute`, shared by the concurrent imports of the Source.
 
 ## What a sync records
 
 <a id="sync-state"></a>
 ??? note "Sync State: the record of what one Source looked like at its last Import"
 
-    The Sync State is the record of what one Source looked like at its last Import, so the next Import asks only for what changed.
-
-    It is kept as one State file per project or space.
-
-    The Corpus bucket keeps the State files next to the documents.
+    The next Import asks only for what changed. It is kept as one State file per project or space, next to the documents in the Corpus bucket.
 
 <a id="state-file"></a>
 ??? note "State file: the JSON file per project or space that holds paths, ids and hashes"
 
-    A State file is the one JSON file per project or space in the Corpus bucket. It holds paths, ids and hashes, never document text.
-
-    It holds the cursor, the Version identity, SHA-256 and ETag of each stored object, the held-back and failure records, a paused listing, the Owner mark and the keys of the batch that is writing now. The [Code page](system/code.md#where-each-glossary-term-is-built) names each field.
-
-    The next Importer call resumes from it.
+    It holds no document text. The [Sync reference](system/sync-reference.md#what-the-file-holds) lists what the file holds. The next Importer call resumes from it.
 
 <a id="owner-mark"></a>
 ??? note "Owner mark: the field that names the Importer call that can write a project or space"
 
-    The Owner mark is the field in a State file (`ownerMark` in the code) that names the Importer call that can write that project or space now, and the time after which another call can take over.
-
-    It is kept in the State file of each project or space.
-
-    It is not the Source lock, which covers the whole Source.
+    It is the field `ownerMark` in the State file, with the time after which another call can take over. It is not the Source lock, which covers the whole Source.
 
 <a id="version-identity"></a>
 ??? note "Version identity: the value that names one real version of one document"
 
-    The Version identity is the value that names one real version of one document, also called the change token.
-
-    For GitLab it is the blob id, and for Confluence it is the page version with the `deprecated` label flag and a short hash of the title.
+    Also called the change token. For GitLab it is the blob id, and for Confluence it is the page version with the `deprecated` label flag and a short hash of the title.
 
     A new value means the document changed.
 
 <a id="removal-marker"></a>
 ??? note "Removal marker: our name for deleting a document the Source no longer lists"
 
-    A Removal marker is our name for the deletion of a document's S3 object and Metadata file by the Scope run, when the Source no longer lists the document. No marker object exists.
-
-    The Scope run deletes the object and its Metadata file from the Corpus bucket.
+    No marker object exists: the Scope run deletes the document's object and Metadata file from the Corpus bucket.
 
     Old indexed passages can still appear in answers until a Knowledge Base ingestion job of that Source ends `COMPLETE`. For an urgent removal, use the [withdrawal procedure][runbook-withdrawn].
 
 <a id="held-back-document"></a>
 ??? note "Held-back document: a document that an Import does not send to the index"
 
-    A Held-back document is a document that an Import does not send to the index (`heldBack` in the code). The causes are that its metadata is too large for the Knowledge Base, it is not UTF-8, its Metadata file is malformed, or it could not be read in 3 runs. A body has no size cap.
+    The code field is `heldBack`. The causes are that its metadata is too large for the Knowledge Base, it is not UTF-8, its Metadata file is malformed, or it could not be read in 3 runs. A body has no size cap.
 
     The importer reads a document held back after 3 failed reads (`unread-3-runs`) again on every import. It reads a document held back for any other reason again only when its source version changes.
 
@@ -236,18 +200,12 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="import-completeness"></a>
 ??? note "Import completeness: whether an Import read every document the Source listed"
 
-    Import completeness is whether an Import read every document that the Source listed (`importComplete` in the Index request).
-
-    An incomplete Import keeps what it could not read and must not move the Last complete sync.
+    The Index request carries it as `importComplete`. An incomplete Import keeps what it could not read and must not move the Last complete sync.
 
 <a id="last-complete-sync"></a>
 ??? note "Last complete sync: when a Source was last captured completely and indexed without failures"
 
-    The Last complete sync is the time when the system last captured one Source completely and its Ingestion job ended with no failed documents. It is not the time of the last attempt.
-
-    A Run that held back documents still records it, marked Partial.
-
-    We work out the Index age from it.
+    It is the time when the system last captured the Source completely and its Ingestion job ended with no failed documents, not the time of the last attempt. A Run that held back documents still records it, marked Partial. We work out the Index age from it.
 
 ## Index age and warnings
 
@@ -259,9 +217,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="page-edit-date"></a>
 ??? note "Page edit date: the day a source page was last edited"
 
-    The Page edit date is the day a source page was last edited (`modified_at` in the Metadata file).
-
-    The answer prompt shows it as "last updated" next to each passage. It is not the Index age and not the date a rule took effect.
+    The Metadata file holds it as `modified_at`. The answer prompt shows it as "last updated" next to each passage. It is not the Index age and not the date a rule took effect.
 
 <a id="stale"></a>
 ??? note "Stale: the Index age is unknown or over the warning limit"
@@ -282,9 +238,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="knowledge-base"></a>
 ??? note "Knowledge Base: the Amazon Bedrock service that cuts documents into Chunks and stores them"
 
-    The Knowledge Base is the Amazon Bedrock service that cuts documents into Chunks, turns them into embeddings and stores them in the index. An embedding is a list of numbers that stands for the meaning of a text.
-
-    It works at ingestion, in each Ingestion job.
+    It turns the Chunks into embeddings, lists of numbers that stand for the meaning of a text, and stores them in the index. It works in each Ingestion job.
 
 <a id="index"></a>
 ??? note "Index: the searchable store of Chunks that the Knowledge Base fills"
@@ -323,28 +277,24 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="evidence"></a>
 ??? note "Evidence: the Passages that back one Answer, with the Citations"
 
-    The Evidence is the Passages that back one Answer, with the Citations that point into them. It holds no generated text.
+    The Citations point into the Passages. The Evidence holds no generated text.
 
 <a id="identifier"></a>
 ??? note "Identifier: an exact string that names a thing, such as an error code or a repo name"
 
-    An Identifier is an exact string that names a thing, for example a Jira-style key, an error code, a feature-flag name, a route, or a service or repo name.
-
-    Hybrid search finds documents that contain it, and there is no separate lookup.
+    Examples are a Jira-style key, an error code, a feature-flag name, a route, or a service or repo name. Hybrid search finds documents that contain it, and there is no separate lookup.
 
 ## Answers and refusals
 
 <a id="question"></a>
 ??? note "Question: what a User asks the system"
 
-    A Question is what a User asks the system: the text and, for a follow-up, the session id of the Conversation.
+    It holds the text and, for a follow-up, the session id of the Conversation.
 
 <a id="draft"></a>
 ??? note "Draft: the generated text before the Answer policy checks it"
 
-    A Draft is the generated text, its Evidence and its steps, before the Answer policy checks it.
-
-    The Answer policy turns the Draft into an Answer.
+    It holds the Evidence and the steps. The Answer policy turns the Draft into an Answer.
 
 <a id="answer"></a>
 ??? note "Answer: a generated reply that the Evidence supports"
@@ -354,12 +304,12 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="citation"></a>
 ??? note "Citation: a link from a part of an Answer to the supporting Passage"
 
-    A Citation is a link from a part of an Answer to the Passage that supports it.
+    It points to the Passage that supports that part.
 
 <a id="guardrail"></a>
 ??? note "Guardrail: blocks a harmful Question or Answer and hides personal data"
 
-    The Guardrail is the input-output Bedrock Guardrail on the model call that blocks a harmful Question or Answer and hides personal data in an Answer. It is separate from Grounding, which runs afterwards in the Answer policy.
+    It is the input-output Bedrock Guardrail on the model call. It is separate from Grounding, which runs afterwards in the Answer policy.
 
     A blocked Question gets a Refusal with a block message.
 
@@ -387,7 +337,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="refusal"></a>
 ??? note "Refusal: the reply given when the Evidence is not enough"
 
-    A Refusal is the reply "I couldn't find an answer to this in the docs", given when the Evidence is not enough.
+    The reply is "I couldn't find an answer to this in the docs".
 
     A reply that the Non-answer check finds is not an answer shows the model's reply instead, still counted as refused, and a guardrail block shows "I can't help with this request."
 
@@ -418,7 +368,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="audit-record"></a>
 ??? note "Audit record: the record of one Question that the Owner can read"
 
-    An Audit record is the record of one Question that the Owner can read: what was asked, what the system did, and why. It holds no answer text.
+    It records what was asked, what the system did, and why. It holds no answer text.
 
 <a id="trace-id"></a>
 ??? note "Trace id: the id of one Audit record"
@@ -435,9 +385,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="chat-ui"></a>
 ??? note "Chat UI: a screen where a User asks Questions and reads Answers"
 
-    A Chat UI is a screen where a User asks Questions and reads Answers: the Backstage chat widget.
-
-    It only shows what the system returns.
+    It is the Backstage chat widget, and it only shows what the system returns.
 
 <a id="backstage-backend"></a>
 ??? note "Backstage backend: the server part of the Backstage plugin"
@@ -461,27 +409,19 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="budget-watcher"></a>
 ??? note "Budget watcher: sets the Spend stop when the monthly budget is used up"
 
-    The Budget watcher is the automatic check that sets the Spend stop when the monthly budget is used up.
+    It is the Lambda that AWS Budgets notifies at 100 % of the monthly budget.
 
 <a id="spend-stop"></a>
 ??? note "Spend stop: makes the system refuse every Question until a person clears it"
 
-    A Spend stop is a stop that makes the system refuse every Question because spend is too high.
-
-    The Budget watcher sets it, or a person sets it by hand.
-
-    Only a person clears it.
+    The Budget watcher sets it, or a person sets it by hand. Only a person clears it.
 
 ## Release and evaluation
 
 <a id="mvp"></a>
 ??? note "MVP: the first version of the system"
 
-    The MVP is the first version of the system.
-
-    It is open to every employee.
-
-    More features come after it. There is no later release stage that it must pass.
+    It is open to every employee. More features come after it, and there is no later release stage that it must pass.
 
 <a id="quick-check"></a>
 ??? note "Quick check: a short script that a person runs after a deploy"
@@ -503,7 +443,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="pass-mark"></a>
 ??? note "Pass mark: the lowest score that one Evaluation category must reach"
 
-    A Pass mark is the lowest score that one category of the Evaluation set must reach.
+    It applies to one category of the Evaluation set.
 
 <a id="eval-judge"></a>
 ??? note "Eval judge: a model that scores an Answer during an Evaluation"

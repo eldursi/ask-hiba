@@ -3,26 +3,26 @@
 !!! warning "Dev accounts only"
     A laptop deploys to a dev account only. Never deploy to the production account from a laptop: a production deploy starts at the [deployment guide](deployer-guide.md).
 
-In order to update a dev AWS account from a laptop, a developer or a coding agent deploys the new code, tests it and, when a deploy goes wrong, recovers the account. You use this after the first deploy, when the account already holds the 2 stacks, the ingestion stack, `AskHibaIngestionStack`, and the answering stack, `AskHibaRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
+In order to update a dev AWS account from a laptop, a developer or a coding agent deploys the new code, tests it and, when a deploy goes wrong, recovers the account. Use it after the first deploy, when the account already holds the ingestion stack, `AskHibaIngestionStack`, and the answering stack, `AskHibaRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
 
 Run every command from the repo root, in one zsh terminal. If a check fails, stop at that step.
 
 ## Rules that protect the account
 
-In order to keep a laptop from touching anything but the dev stacks, you follow these rules in every command here and in [Set up a new dev account](new-dev-account.md).
+In order to keep a laptop from touching anything but the dev stacks, follow these rules in every command here and in [Set up a new dev account](new-dev-account.md).
 
 - The dev deploy script is the only deploy path. It runs CDK, the AWS tool that builds and deploys the stacks. Do not run `cdk deploy` or `pnpm run deploy:production` yourself.
 - Production deploys run only in GitLab CI. Do not set `GITLAB_CI`.
-- Deploy only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, each with the suffix of your branch copy (see [One copy per branch](#one-copy-per-branch)). The script names them. Never use `--all`. The optional docs stack, which publishes the docs site to dev (see [Publish the docs site to dev](#publish-the-docs-site-to-dev)), is the one exception, and it also goes through the script.
+- Deploy only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, each with the suffix of your branch copy (see [One copy per branch](#one-copy-per-branch)). The script names them. Never use `--all`.
 - Use a dev or sandbox account. Do not index company data in it.
-- The dev account also holds stacks of other projects, and the copies of other branches. Deploy or destroy only the stacks of your own copy, whose names start with `AskHiba` and end with your suffix, and never touch the others.
+- Deploy or destroy only the stacks of your own copy, whose names start with `AskHiba` and end with your suffix. The account also holds the copies of other branches.
 - Everything deploys to eu-west-1. The code refuses any other region.
 
 ## One copy per branch
 
-In order to let several branches run side by side in 1 dev account, each git branch deploys its own copy of HIBA. A copy has its own stacks, Knowledge Base, vector index, buckets, tables, log groups, guardrails, API and alarms, so a deploy of 1 branch never updates or deletes another branch's copy.
+In order to let several branches run side by side in 1 dev account, each git branch deploys its own copy of HIBA, with its own stacks, Knowledge Base, vector index, buckets, tables, log groups, guardrails, API and alarms.
 
-The script `./scripts/deploy-dev.sh` reads the current git branch and turns it into a short suffix of at most 16 characters: lower case letters, digits and single hyphens. When the branch name has other characters or is longer than 16 characters, the suffix ends in a 6-character hash of the full branch name, so `feat/x` and `feat-x` are different copies. The suffix goes after the base name of every fixed name: `AskHibaIngestionStack-<suffix>`, `AskHibaRetrievalStack-<suffix>`, the Knowledge Base `ask-hiba-docs-<suffix>`, the audit log group `/ask-hiba/audit-retrieval-<suffix>`, the query API `ask-hiba-query-api-<suffix>`, the 2 guardrails, the 2 sync machines `AskHibaIngestionStack-<suffix>-import-source` and `AskHibaIngestionStack-<suffix>-index-source`, and the CloudWatch metric namespaces (`AskHiba/Ingestion-<suffix>` and the others), so the alarms of a copy see only the metrics of that copy. Resources that CloudFormation names itself (buckets, tables, roles, functions, secrets) already carry the stack name or a random part. Production has no suffix and keeps its names.
+The script `./scripts/deploy-dev.sh` reads the current git branch and turns it into a short suffix of at most 16 characters: lower case letters, digits and single hyphens. When the branch name has other characters or is longer than 16 characters, the suffix ends in a 6-character hash of the full branch name, so `feat/x` and `feat-x` are different copies. The suffix goes after the base name of every fixed name: `AskHibaIngestionStack-<suffix>`, `AskHibaRetrievalStack-<suffix>`, the Knowledge Base `ask-hiba-docs-<suffix>`, the audit log group `/ask-hiba/audit-retrieval-<suffix>`, the query API `ask-hiba-query-api-<suffix>`, the 2 guardrails, the 2 sync machines `AskHibaIngestionStack-<suffix>-import-source` and `AskHibaIngestionStack-<suffix>-index-source`, and the CloudWatch metric namespaces (`AskHiba/Ingestion-<suffix>` and the others). Production has no suffix and keeps its names.
 
 You can override the name:
 
@@ -41,22 +41,22 @@ AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval${SUFFIX:+-$SUFFIX}
 
 What a copy shares and what it costs:
 
-- Each copy costs money on its own: a Knowledge Base, an S3 Vectors index, Lambda functions, state machines, a dashboard, alarms and the model calls of its questions. Delete a copy when its branch is merged ([Delete a copy](#delete-a-copy)).
+- Each copy costs money on its own (Knowledge Base, S3 Vectors index, Lambda functions, state machines, dashboard, alarms and model calls). Delete a copy when its branch is merged ([Delete a copy](#delete-a-copy)).
 - Each copy has its own settings, its own daily question cap and its own monthly and daily budgets, because each copy sets them in its own `$CTX`. The budgets keep the filter `user:project$ask-hiba`, so the budget of every copy sees all tagged spend of the account, not only its own. The Spend stop of 1 copy can therefore engage because of the spend of another copy.
 - An account holds 1 AWS-services Cost Anomaly monitor. The first copy creates it. Every other copy needs `--context anomalyMonitorArn=<arn of that monitor>` in its `$CTX`, or its deploy fails with "Limit exceeded" (the pre-deploy check reports this). Do not delete the copy that created the monitor while other copies subscribe to it.
 - Bedrock model invocation logging (context `invocationLogging`) is a setting of the account, not of a copy. Only 1 copy at a time can own it.
-- A copy starts with an empty corpus. Run a sync in each copy that needs documents.
+- A copy starts with an empty corpus.
 - A new copy has no ops topic yet, so [Set the deploy inputs](#set-the-deploy-inputs) cannot read the alert email from it. Set `OPS_ALERT_EMAIL` by hand, or read it from the topic of another copy.
 
 ## Deploy a change
 
-In order to deploy new code to an existing dev account, run the 7 steps below in order: [Sign in](#sign-in), [Set the deploy inputs](#set-the-deploy-inputs), [Write your settings](#write-your-settings), [Run the pre-deploy checks](#run-the-pre-deploy-checks), [Preview](#preview), [Deploy the change](#deploy-the-change), and [Check the result](#check-the-result).
+In order to deploy new code to an existing dev account, run the 7 steps below in order.
 
 Each deploy replaces the whole configuration because CDK does not remember earlier `--context` values. `./scripts/deploy-dev.sh` supplies only `env`, `modelArn`, `embeddingModelArn` (when `EMBEDDING_MODEL_ARN` is set), `opsAlertEmail` (from `OPS_ALERT_EMAIL`) and `nonAnswerCheckModelArn`. Pass all remaining settings in `$CTX` on every deploy, because omitting source settings deletes `ImportSource` and `IndexSource`.
 
-`AskHibaRetrievalStack` requires `modelArn` on every deploy (otherwise the query Lambda fails at cold start with `missing required env var: MODEL_ARN`), which is why `./scripts/deploy-dev.sh` is the only laptop deploy path.
+`AskHibaRetrievalStack` requires `modelArn` on every deploy; without it the query Lambda fails at cold start with `missing required env var: MODEL_ARN`.
 
-The dev account also needs the AWS Marketplace agreement for the reranker model in `eu-central-1`, because `cdk.json` sets a reranker for every dev deploy. Item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) names the model and gives the one-time commands. Without the agreement, the Rerank step fails and every question returns a 502 error.
+The dev account also needs the AWS Marketplace agreement for the reranker model in `eu-central-1`. Item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) gives the one-time commands. Without the agreement, every question returns a 502 error.
 
 ### Sign in
 
@@ -82,13 +82,13 @@ export OPS_ALERT_EMAIL=$(aws sns list-subscriptions-by-topic --topic-arn "$TOPIC
 [ "$OPS_ALERT_EMAIL" != None ] && [ -n "$OPS_ALERT_EMAIL" ] && echo "alert email loaded"
 ```
 
-The last command prints `alert email loaded`. If it prints nothing, stop: without the email the deploy deletes the alert subscription. The commands use the variables of [One copy per branch](#one-copy-per-branch). On the first deploy of a new copy no topic exists yet: set `OPS_ALERT_EMAIL` by hand.
+The last command prints `alert email loaded`. If it prints nothing, stop. On the first deploy of a new copy no topic exists yet: set `OPS_ALERT_EMAIL` by hand.
 
 ### Write your settings
 
-You write the settings of the account once, as a zsh array, with the values that the account had at its last deploy, and you pick one of the 3 variants. Each variant sets `groundingThreshold=0.6`, the production value; without it, the stack uses the code default.
+Write the settings of the account once, as a zsh array, with the values that the account had at its last deploy, and pick one of the 3 variants. Each variant sets `groundingThreshold=0.6`, the production value.
 
-The mock variant replaces GitLab and Confluence with 2 small fake sources. It needs no token and no `confluenceBaseUrl`, and the stack creates no real token secret. The `gitlabProjects` and `confluenceSpaces` settings must name the mock project and space. Because the mock cannot combine with `syncSchedulesEnabled=true`, you start each sync by hand.
+The mock variant replaces GitLab and Confluence with 2 small fake sources. It needs no token and no `confluenceBaseUrl`. The `gitlabProjects` and `confluenceSpaces` settings must name the mock project and space. The mock cannot combine with `syncSchedulesEnabled=true`, so you start each sync by hand.
 
 ```bash
 CTX=(
@@ -114,15 +114,15 @@ CTX=(
 )
 ```
 
-The no-source variant keeps only the `anomalyMonitorArn` and `groundingThreshold` lines, and the deploy then uploads the sample corpus, the small set of test documents that a no-source deploy uploads. To see what that deploy gives you, read [What a no-source deploy gives you](new-dev-account.md#what-a-no-source-deploy-gives-you). To go back to no source, deploy with this variant; the deploy then destroys the 2 sync machines.
+The no-source variant keeps only the `anomalyMonitorArn` and `groundingThreshold` lines, and the deploy then uploads the sample corpus, the small set of test documents that a no-source deploy uploads. [What a no-source deploy gives you](new-dev-account.md#what-a-no-source-deploy-gives-you) lists the result. To go back to no source, deploy with this variant; the deploy then destroys the 2 sync machines.
 
-Without `anomalyMonitorArn`, the pre-deploy checks fail with `the account already holds an AWS-services Cost Anomaly monitor`. A source setting creates the 2 sync machines, and with no source the stack has no sync machines. With a GitLab project set, the deploy does not upload the sample corpus. Without the source mock, the stack creates the GitLab token secret and the Confluence token secret, including for a source with nothing configured. With the mock, it creates only the mock's 2 secrets.
+Without `anomalyMonitorArn`, the pre-deploy checks fail with `the account already holds an AWS-services Cost Anomaly monitor`. A source setting creates the 2 sync machines. With a GitLab project set, the deploy does not upload the sample corpus. Without the source mock, the stack creates the GitLab and Confluence token secrets, even for a source with nothing configured; with the mock, it creates only the mock's 2 secrets.
 
 To check the array, run `print -l -- $CTX`: it shows `anomalyMonitorArn=arn:aws:ce::...`, not `None`, and a real-sources array has no `sourceMock` line.
 
 ### Run the pre-deploy checks
 
-Before you deploy, the pre-deploy checks read the account and the settings, and each FAIL line has a `fix:` line under it.
+The pre-deploy checks read the account and the settings, and each FAIL line has a `fix:` line under it.
 
 ```bash
 ./scripts/deploy-dev.sh --checks $CTX
@@ -138,7 +138,7 @@ In order to see what a deploy would change, the preview runs `cdk diff`, and it 
 ./scripts/deploy-dev.sh $CTX
 ```
 
-Read the diff and check that it holds nothing you did not expect. Stop if it destroys or replaces a resource you did not expect; a missing source setting shows as the sync machines being destroyed.
+Stop if the diff destroys or replaces a resource you did not expect; a missing source setting shows as the sync machines being destroyed.
 
 ### Deploy the change
 
@@ -165,13 +165,13 @@ In order to stop paying for a copy whose branch is merged or abandoned, tear dow
 
 ## When a deploy fails on an export in use
 
-In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read. An example is the system state table, the DynamoDB table that holds the system state (CDK id `FreshnessTable`), after a key change. The full message is:
+In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read; an example is the system state table (CDK id `FreshnessTable`) after a key change. The full message is:
 
 ```text
 Cannot update export AskHibaIngestionStack:ExportsOutputRef<name> as it is in use by AskHibaRetrievalStack
 ```
 
-CloudFormation refuses the change and rolls `AskHibaIngestionStack` back, so nothing changes. Deploying the stacks in another order does not help, because `AskHibaRetrievalStack` depends on `AskHibaIngestionStack` and the ingestion stack always deploys first.
+CloudFormation refuses the change and rolls `AskHibaIngestionStack` back, so nothing changes. Another deploy order does not help, because the ingestion stack always deploys first.
 
 The recovery below is for dev only. In the production account, stop and report, as the [deployment guide](deployer-guide.md) describes.
 
@@ -185,7 +185,7 @@ The recovery below is for dev only. In the production account, stop and report, 
 
    The get-item command prints nothing when no Spend stop is set. If it prints an engaged item, set the Spend stop again after step 3, as "Spend stop" in the [operations procedures](operations.md#spend-stop) describes.
 
-2. Wait until `AskHibaIngestionStack` finishes its rollback, then delete `AskHibaRetrievalStack`, so that nothing reads the export any more. The delete also removes the query API, the conversation and feedback tables, and the `/ask-hiba/audit-retrieval` log group (with your suffix), while `AskHibaIngestionStack` keeps the corpus and the Knowledge Base, the Bedrock Knowledge Base that builds the vector index.
+2. Wait until `AskHibaIngestionStack` finishes its rollback, then delete `AskHibaRetrievalStack`, so that nothing reads the export any more. The delete also removes the query API, the conversation and feedback tables, and the audit log group, while `AskHibaIngestionStack` keeps the corpus and the Knowledge Base.
 
    ```bash
    aws cloudformation wait stack-rollback-complete --stack-name "$INGESTION_STACK"
@@ -199,7 +199,7 @@ The recovery below is for dev only. In the production account, stop and report, 
 
 ## Roll back a bad deploy
 
-When `/query` behaves badly after a deploy, you redeploy `AskHibaRetrievalStack`, the answering stack, from the last good commit with the laptop script; in production we roll back with a revert commit through GitLab CI instead, and the corpus has no rollback in either account, as "Roll back" in the [operations procedures](operations.md#roll-back) describes.
+When `/query` behaves badly after a deploy, redeploy `AskHibaRetrievalStack` from the last good commit with the laptop script. Production rolls back with a revert commit through GitLab CI, and the corpus has no rollback in either account, as [Roll back](operations.md#roll-back) describes.
 
 1. Find the last good commit and check it out.
 
@@ -228,11 +228,11 @@ When `/query` behaves badly after a deploy, you redeploy `AskHibaRetrievalStack`
 
 ## Test a deployed account
 
-In order to check a deployed dev account, run the quick check after each deploy, and also run the Bruno collection and a sync when you changed query or sync code.
+In order to check a deployed dev account, run the quick check after each deploy, and also the Bruno collection and a sync when you changed query or sync code.
 
 ### Quick check
 
-In order to confirm that the deployed API answers, refuses and accepts feedback correctly, the quick check script, `pnpm run quick-check`, sends requests to `/query` and `/feedback`. It asks 2 questions that count against the daily question cap, so run it once. The daily question cap is the number of questions the whole organisation may ask each UTC day. With the mock, first [run a sync](#run-a-sync), so that the mock pages are in the index.
+In order to confirm that the deployed API answers, refuses and accepts feedback correctly, the quick check script, `pnpm run quick-check`, sends requests to `/query` and `/feedback`. It asks 2 questions that count against the daily question cap, so run it once. With the mock, first [run a sync](#run-a-sync), so that the mock pages are in the index.
 
 1. Set the 2 questions. The default grounded question is about the sample corpus, which the deploy does not upload when a GitLab project or the mock is set. With the mock, use these:
 
@@ -266,8 +266,6 @@ Guarded attempts consumed by this run: 2 (org-wide daily cap defaults to 40)
 QUICK CHECK OK
 ```
 
-If you leave the questions unset against a real corpus, 2 checks fail, the not-refused check and the citation check, because the document was never indexed. The `grounded answer is NOT refused` line then says "the endpoint ANSWERED and chose to refuse, so the deploy works". The refusal is correct, because the corpus holds no document that answers the sample question.
-
 The mock sources hold these pages:
 
 - GitLab `README.md`: "The team ships every Tuesday". GitLab `docs/onboarding.md`: laptop on day 1, buddy for 2 weeks.
@@ -278,7 +276,7 @@ Any other result means a real fault, and these are the common ones:
 - A transport error or a `status=404` means that the URL is wrong or the stack is not ready.
 - A `status=429` means that the daily question cap is spent, so wait for the next UTC day.
 - A `status=403` means that something in front of the API refuses the request, so report it.
-- When `grounded answer is NOT refused` fails with "the endpoint ANSWERED and chose to refuse", the index holds no page that answers the question. For the sample corpus, the Knowledge Base ingestion job, which copies the sample documents into the index, did not complete. [Set up a new dev account](new-dev-account.md) starts that job in the step "Index the sample corpus, then run the quick check". For a source, no sync completed.
+- When `grounded answer is NOT refused` fails with "the endpoint ANSWERED and chose to refuse", the index holds no page that answers the question (this also happens when you leave the questions unset against a real corpus). For the sample corpus, the Knowledge Base ingestion job, which copies the sample documents into the index, did not complete. [Set up a new dev account](new-dev-account.md) starts that job in the step "Index the sample corpus, then run the quick check". For a source, no sync completed.
 - A `status=502` with a `traceId` on the `response v2 envelope present` line means that the API ran and a step failed. The audit record for that `traceId` names the step in `errorKind` and the cause in `errorDetail`:
 
   ```bash
@@ -293,7 +291,7 @@ Any other result means a real fault, and these are the common ones:
 
 ### Run the Bruno collection
 
-The Bruno collection calls the API by hand with a fixed set of requests. To run it, set `baseUrl` in `bruno/ask-hiba/environments/dev.bru` to the printed `$ASK_HIBA_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
+To run the Bruno collection, set `baseUrl` in `bruno/ask-hiba/environments/dev.bru` to the printed `$ASK_HIBA_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
 
 Against the sample corpus, every request passes. Against the dev source mock, all requests pass except `Query - grounded question` and `Query - identifier`, which ask about sample-corpus pages and are expected to fail.
 
@@ -305,7 +303,7 @@ Confirm `ImportSource` ends `SUCCEEDED` without `"acquired":false` (a skipped ru
 
 ### Run the evaluation
 
-In order to score the deployed system, the Evaluation asks every case of the evaluation set to the deployed `/query` and scores the citations and the refusals. It reports a result and blocks nothing, and each case uses 1 unit of the daily question cap.
+In order to score the deployed system, the Evaluation asks every case of the evaluation set to the deployed `/query` and scores the citations and the refusals. It blocks nothing, and each case uses 1 unit of the daily question cap.
 
 1. Use the `ASK_HIBA_BASE_URL` of the quick check, and set `EVAL_OBSERVATIONS_OUT` to the file that keeps the run. The command sets `ASK_HIBA_AUDIT_LOG_GROUP` so that the run reads each audit record too, which needs `logs:FilterLogEvents` on the log group; leave it out to skip that.
 
@@ -321,11 +319,11 @@ In order to score the deployed system, the Evaluation asks every case of the eva
 
    The exit code is 0 at the pass marks, 1 below a pass mark and 2 when the run is inconclusive.
 
-The sample cases and pass marks are placeholders. To see how to change the cases and pass marks, and to turn on the optional Eval judges, read `eval/README.md`.
+The sample cases and pass marks are placeholders; `eval/README.md` describes how to change them and turn on the optional Eval judges.
 
 ## Try it with the wizard
 
-In order to test HIBA in the shared dev account in `eu-west-1` without typing each command, you run the wizard, which goes through the test one stage at a time. Each stage first says in one sentence what it does, then runs, shows the lines its result depends on and says PASS or FAIL with the reason. At the end the wizard prints a summary table and the number of questions it spent.
+In order to test HIBA in the dev account without typing each command, you run the wizard, which goes through the test one stage at a time. Each stage says what it does, runs, shows the lines its result depends on and says PASS or FAIL with the reason. At the end it prints a summary table and the number of questions it spent.
 
 Before you start:
 
@@ -341,7 +339,7 @@ AWS_PROFILE=<your dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/tr
 
 The wizard waits for Enter after each stage, and you can stop it at any time with Ctrl-C. To run it without stops, add `--yes`, and the wizard then answers No to the optional sync stage.
 
-Each question the wizard sends uses one unit of the daily question cap that the whole organisation shares, and when the cap is reached the API answers 429 until midnight UTC; to see which questions count, read the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget). Stage 1 reads the cap from the deployed query Lambda and shows it. A normal run spends 4 questions: 2 in the quick check of stage 2 and 2 in stage 3.
+Each question the wizard sends uses one unit of the daily question cap that the whole organisation shares, and at the cap the API answers 429 until midnight UTC ([cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Stage 1 shows the cap. A normal run spends 4 questions: 2 in the quick check of stage 2 and 2 in stage 3.
 
 | Stage | What it does | PASS means |
 | --- | --- | --- |
@@ -352,11 +350,11 @@ Each question the wizard sends uses one unit of the daily question cap that the 
 | 5 | Lists every alarm whose name starts with `AskHiba`, with its state; this includes the alarms of other copies. | The alarms exist. The table shows which alarms fire (`ALARM`). The [alarm runbook](RUNBOOK.md) says what each alarm means. |
 | 6 | Optional, asks y/N first. Starts 1 ImportSource run for GitLab and checks it every 10 seconds for up to 3 minutes. | ImportSource ended `SUCCEEDED`. The wizard prints the list of states the run went through. On a failure it also prints the error. |
 
-Stages 1 to 5 only read from AWS, apart from the questions they spend and the 1 feedback item that the quick check writes. Stage 6 starts 1 ImportSource run for GitLab, and its index request starts 1 IndexSource run, `gitlab-<run name>`. With the source mock the run ends in time. With a real source the run can still be running when the wizard stops checking, so a FAIL that says the run is still running is expected. Read both runs as in [Run a sync](#run-a-sync) to see how they end. The wizard never prints a secret.
+Stages 1 to 5 only read from AWS, apart from the questions they spend and the 1 feedback item that the quick check writes. Stage 6 starts 1 ImportSource run for GitLab, and its index request starts 1 IndexSource run, `gitlab-<run name>`. With a real source the run can still be running when the wizard stops checking, so a FAIL that says so is expected; read both runs as in [Run a sync](#run-a-sync). The wizard never prints a secret.
 
 ## Publish the docs site to dev
 
-In order to read documentation under the API address, the retrieval stack uploads the built site to a private S3 bucket and API Gateway reads its objects. The flag enables the docs routes; the presence of `site/` alone changes nothing. Production uses the same construct through its reviewed configuration.
+In order to read documentation under the API address, the retrieval stack uploads the built site to a private S3 bucket and API Gateway reads its objects. The flag enables the docs routes; the presence of `site/` alone changes nothing.
 
 1. Build the site. Synth with the flag fails when the build folder is absent.
 
@@ -381,4 +379,4 @@ In order to read documentation under the API address, the retrieval stack upload
 
 4. Run `node scripts/check-docs.mjs --url <docs-url>` against the returned docs URL. It checks the redirect, every generated file's bytes, response media types, and missing-object handling. Open the URL in a browser and check nested navigation, search, images and fonts. Run the [quick check](#quick-check). These requests incur API Gateway and S3 charges.
 
-Re-supply `--context docsSite=true` on subsequent deploys to keep the routes. Omitting it removes the docs integration. In dev, removing the construct empties its bucket. Production retains the bucket for explicit cleanup.
+Re-supply `--context docsSite=true` on later deploys: omitting it removes the docs integration and, in dev, empties its bucket.

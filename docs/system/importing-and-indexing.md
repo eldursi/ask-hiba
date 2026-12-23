@@ -1,6 +1,6 @@
 # Importing and indexing
 
-In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. Each source has 1 [Source lock](../glossary.md#source-lock), held from the start of the import to the commit or release at the end of indexing, so 2 runs never write the same source at once ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)).
+In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. Each source has 1 [Source lock](../glossary.md#source-lock), held from the start of the import to the end of indexing ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)).
 
 ??? example "Step through a sync"
 
@@ -8,9 +8,9 @@ In order to keep the index in line with the sources, a [Sync](../glossary.md#syn
 
 ## How the sync keeps the index up to date
 
-A sync runs twice a day for each source when the schedules are enabled: the import machine (ImportSource) copies changed documents, then the index machine (IndexSource) runs 1 Bedrock [Ingestion job](../glossary.md#ingestion-job) for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#last-complete-sync) (the time of the last import that was fully indexed) in the system state table and releases the lock.
+A sync runs twice a day for each source when the schedules are enabled: ImportSource copies changed documents, then IndexSource runs 1 Bedrock [Ingestion job](../glossary.md#ingestion-job) for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#last-complete-sync) in the system state table and releases the lock.
 
-The sync machines and the queue exist only when at least one GitLab project or Confluence space is configured for import. The diagram has the schedule, the ImportSource execution and the IndexSource run of each source, with the queue and the Knowledge Base that both sources share.
+The sync machines and the queue exist only when at least one GitLab project or Confluence space is configured for import.
 
 ??? example "The sync on AWS"
 
@@ -20,11 +20,11 @@ The sync machines and the queue exist only when at least one GitLab project or C
 
 ## How a sync starts
 
-In order to start a sync at fixed times, each source has its own schedule in EventBridge Scheduler, the AWS service that starts actions at set times. At 03:00 and 12:00 UTC, the schedule of a source starts one ImportSource execution with the name of the source as its input, and these 2 times are fixed in the code. When a schedule cannot start the machine, EventBridge Scheduler retries and then puts the event on a dead-letter queue, an SQS queue that keeps events that could not be delivered. Because each source runs in its own execution and no step waits for the other source, a GitLab failure does not stop Confluence.
+In order to start a sync at fixed times, each source has its own schedule in EventBridge Scheduler. At 03:00 and 12:00 UTC, the schedule of a source starts one ImportSource execution with the name of the source as its input. When a schedule cannot start the machine, EventBridge Scheduler retries and then puts the event on a dead-letter queue, an SQS queue that keeps events that could not be delivered. Because each source runs in its own execution, a GitLab failure does not stop Confluence.
 
 ## How ImportSource imports a source
 
-In order to copy the changed documents of a source into the Corpus bucket while no other run writes them, ImportSource first locks the source. It calls the acceptance Lambda, the function that guards the source lock, and the acceptance Lambda writes the lock with a fixed expiry, so that only one sync of that source runs at a time.
+In order to copy the changed documents of a source into the Corpus bucket while no other run writes them, ImportSource first locks the source. It calls the acceptance Lambda, the function that guards the source lock, which writes the lock with a fixed expiry.
 
 ??? example "ImportSource locks the source or skips"
 
@@ -51,7 +51,7 @@ In order to copy the changed documents of a source into the Corpus bucket while 
         end
     ```
 
-With the source locked, ImportSource starts one child execution, a separate Step Functions run, for each project or space of the source, and a setting of each source caps how many children run at once. Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, repeatedly until the importer answers that the project or space is complete or has failed. The importer can also answer that it stopped at its time margin (the child calls again) or that the source asked for a pause (the child waits, then calls again). A held-back document, a document that the importer did not write because it could not read it or its metadata was invalid, marks the result as partial. If the importer returns any other answer, or fails, the child reports its project or space as unsafe, because the call can still be writing.
+With the source locked, ImportSource starts one child execution, a separate Step Functions run, for each project or space, and a setting of each source caps how many children run at once. Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, until the importer answers `complete` or `failed`. A held-back document (one the importer did not write because it could not read it or its metadata was invalid) marks the result as partial. Any other answer, or an importer failure, makes the child report the scope as unsafe, because the call can still be writing ([ImportSource](sync-reference.md#importsource)).
 
 ??? example "A child execution for each project or space"
 
@@ -79,11 +79,11 @@ With the source locked, ImportSource starts one child execution, a separate Step
         end
     ```
 
-When every child execution ends, ImportSource checks the results. If any scope returned `unsafe`, ImportSource marks the lock as draining, waits for the drain, releases the lock, emails `OpsAlerts` and ends failed ([ImportSource](sync-reference.md#importsource)). Otherwise it runs cleanup for removed projects or spaces and puts 1 index request on SQS (marking whether the import was complete and whether it was partial; it sends a request even when nothing changed so the next run repairs a failed Ingestion job). The lock stays held until IndexSource takes it over.
+When every child ends, ImportSource checks the results. If any scope returned `unsafe`, it marks the lock as draining, waits for the drain, releases the lock, emails `OpsAlerts` and ends failed. Otherwise it runs cleanup for removed projects or spaces and puts 1 index request on SQS, even when nothing changed, so the next run repairs a failed Ingestion job. The lock stays held until IndexSource takes it over.
 
 ## How an importer call resumes after a stop
 
-In order to let a large project or space span multiple Lambda calls, the importer keeps 1 conditional-write state file per project or space outside the indexed folders (storing the change cursor, stored document versions and an owner mark). Each call checks the source lock, processes changed documents in batches of 25, records in-flight keys before writing so a stop loses at most 1 batch, and exits cleanly before its timeout so the next call resumes. If a call times out or crashes, the run fails safely and the next scheduled run recovers from the state file.
+In order to let a large project or space span multiple Lambda calls, the importer keeps 1 conditional-write state file per project or space outside the indexed folders. Each call checks the source lock, processes changed documents in batches of 25, records in-flight keys before writing so a stop loses at most 1 batch, and exits cleanly before its timeout so the next call resumes. If a call times out or crashes, the next scheduled run recovers from the state file.
 
 ??? example "An importer call works on one project or space"
 
@@ -123,8 +123,6 @@ In order to let a large project or space span multiple Lambda calls, the importe
 
 ??? example "The scope run handles each batch of up to 25 documents"
 
-    The owner check comes before each batch, so a call that lost the source lock writes nothing more. A document that fails a check is held back, not written.
-
     ```mermaid
     %%{init: {"sequence": {"wrap": true, "width": 170, "actorMargin": 25, "messageMargin": 22}}}%%
     sequenceDiagram
@@ -148,13 +146,11 @@ In order to let a large project or space span multiple Lambda calls, the importe
         end
     ```
 
-For the write rules, half-written safety and held-back conditions, read [The state file of a scope](sync-reference.md#the-state-file-of-a-scope).
+The write rules and held-back conditions are in [The state file of a scope](sync-reference.md#the-state-file-of-a-scope).
 
 ## How IndexSource indexes the source
 
-In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. A duplicate request starts nothing new, and 5 failures send the message to `IndexSourceDlq`.
-
-IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base (1 concurrent Ingestion job), so if both IndexSource runs meet, Bedrock refuses the second start and IndexSource retries 3 times, 300 s apart. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"ask-hiba sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)).
+In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base, so Bedrock refuses a second concurrent start and IndexSource retries 3 times, 300 s apart. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"ask-hiba sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)). The queue is described in [The index request queue](sync-reference.md#the-index-request-queue).
 
 ??? example "The consumer starts IndexSource, which owns the source lock and runs the ingestion job"
 
@@ -185,11 +181,11 @@ IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls
 
 ## How a document becomes a retrievable chunk
 
-In order to make a GitLab Markdown file or Confluence page searchable without re-embedding unchanged bytes, the importer writes only changed bodies and metadata files to S3. The Knowledge Base runs semantic chunking, embeds chunks into S3 Vectors, and marks held-back documents `deprecated: true` so questions skip them ([Answering](answering.md)).
+The importer writes only changed bodies and metadata files to S3, so unchanged bytes are never embedded again. The Knowledge Base runs semantic chunking and embeds the chunks into S3 Vectors; held-back documents carry `deprecated: true`, so questions skip them ([Answering](answering.md)). See [Stages 1 to 4](sync-reference.md#stages-1-to-4-of-the-rag-pipeline).
 
 ## What Content owners and the Owner see
 
-A failed run sends 1 email (`"ask-hiba sync: import failed"` or `"ask-hiba sync: index failed"`). The diagram shows which resource raises which alarm; [Alarms](../RUNBOOK.md#sync-alarms) lists every alarm id, threshold and action.
+A failed run sends 1 email. The diagram shows which resource raises which alarm; [Alarms](../RUNBOOK.md#sync-alarms) lists every alarm id, threshold and action.
 
 ??? example "Alarms of the ingestion stack"
 

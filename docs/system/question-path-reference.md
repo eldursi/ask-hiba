@@ -1,16 +1,14 @@
 # Question path reference
 
-To follow the same path as one story, with each actor named in turn, read [Answering](answering.md).
-
 ## Request checks
 
-In order to reject a bad request before any lookup or model call, the query Lambda, the AWS Lambda function behind the API, checks each request in a fixed order. To find the HTTP status and error kind of each rejection, read [What each failure returns](failure-modes.md#what-each-failure-returns).
+In order to reject a bad request before any lookup or model call, the query Lambda, the AWS Lambda function behind the API, checks each request in a fixed order. The status and error kind of each rejection are in [What each failure returns](failure-modes.md#what-each-failure-returns).
 
-1. The browser posts the question text, and a follow-up also sends the session id of the last answer in a header. When the request fails or the reply cannot be read, the chat client returns the failure as a result for the chat to show, instead of raising an error.
+1. The browser posts the question text, and a follow-up also sends the session id of the last answer in a header.
 2. API Gateway passes the request to the query Lambda. The API entry rejects a browser origin that is not in the trusted list, which a context setting defines, and it lets a request with no origin, such as one from the Backstage backend, pass.
-3. The Lambda entry sends feedback requests to the feedback handler and everything else to the query handler.
-4. The API entry checks the content type, and it rejects any type other than JSON, which it accepts with optional parameters and in any letter case. It then decodes the body, which can be base64, and rejects a body that is not a JSON object. The query handler rejects missing text, and text over 4,000 characters. Each rejection goes to the audit log on a best-effort basis as a rejected outcome, so audit pressure cannot turn a 400 into a 500.
-5. The query handler makes or echoes a trace id, starts the latency clock and runs the answer path under the request deadline, which the Lambda handler always sets.
+3. The Lambda entry sends feedback requests to the feedback handler and the rest to the query handler.
+4. The API entry checks the content type, and it rejects any type other than JSON, which it accepts with optional parameters and in any letter case. It then decodes the body, which can be base64, and rejects a non-object body. The query handler rejects missing text, and text over 4,000 characters. Each rejection goes to the audit log on a best-effort basis as a rejected outcome, so audit pressure cannot turn a 400 into a 500.
+5. The query handler makes or echoes a trace id, starts the latency clock and runs the answer path under the request deadline.
 6. The Conversation reads the session ID when present. An unknown, malformed or expired ID starts a new conversation.
 
 ??? example "The request is checked"
@@ -49,7 +47,7 @@ In order to reject a bad request before any lookup or model call, the query Lamb
 
 ## The answer path
 
-The answer path runs the fixed 6 steps summarised in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age from DynamoDB first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429. To see how the cost guard reads the Spend stop and counts the question, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+The answer path runs the fixed 6 steps in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) describes how the guard reads the Spend stop and counts the question.
 
 | Failure | Outcome |
 |---|---|
@@ -85,7 +83,7 @@ The answer path runs the fixed 6 steps summarised in [Answering](answering.md#th
 
 ## Stages 5 to 8 of the RAG pipeline
 
-In order to turn an allowed question into a cited answer, the generation step retrieves passages (stage 5), reranks them when a reranker is set (stage 6) and calls the model (stage 7), and the Answer policy then checks the reply (stage 8). Generation makes the embedding call, the vector search, the Rerank (when a reranker is set) and the model call, with one rewrite call first for a follow-up, and all these calls use the one cap unit of this question.
+In order to turn an allowed question into a cited answer, the generation step retrieves passages (stage 5), reranks them when a reranker is set (stage 6) and calls the model (stage 7), and the Answer policy then checks the reply (stage 8). All these calls, including the rewrite call for a follow-up, use the one cap unit of this question.
 
 ??? example "The generation: Converse with hybrid search"
 
@@ -118,69 +116,69 @@ In order to turn an allowed question into a cited answer, the generation step re
 
 Hybrid search, which combines vector search with keyword search, is the only retriever, and the generation step calls it. To retrieve passages, we embed the search text with the embedding model, then run one S3 Vectors query with that vector and a full-text query on the chunk text. The keyword query uses the first 1,024 characters of the search text (`QUERY_TEXT_LIMIT` in `src/implementations/s3vectors/hybrid-retrieval.ts`); embedding uses the full search text. Reciprocal rank fusion (RRF), a method that merges ranked lists by the position of each item, merges the 2 rankings into one. Without a reranker, the retriever returns the top passages up to the result count; with a reranker, the query Lambda sets up the retriever to return the larger candidate count instead (stage 6). Unless the setting turns it off, a filter on the deprecated flag drops superseded documents.
 
-The retriever turns each vector into a Passage in one place only, and citations and links both use that Passage. While the full-text field is still building, the retriever runs the same search with vectors only, and the audit record then marks the hybrid fallback, so the fallback is always recorded. There is no query decomposition. With answered conversation history, generation attempts a [follow-up rewrite](#follow-ups) to produce the search text. With no answered history, a failed or empty rewrite, or a rewrite that reaches the output token cap, it uses the original question.
+While the full-text field is still building, the retriever runs the same search with vectors only, and the audit record marks the hybrid fallback. There is no query decomposition. With answered conversation history, generation attempts a [follow-up rewrite](#follow-ups) to produce the search text. With no answered history, a failed or empty rewrite, or a rewrite that reaches the output token cap, it uses the original question.
 
 ### Stage 6: Reranking
 
-Reranking runs in a deploy that sets a reranker model, and the code leaves it off without one. The deploys set a reranker model, so every question there is reranked, and the [configuration reference](../deploy/configuration-reference.md) names the model. No Bedrock reranker exists in `eu-west-1`, so the Rerank call goes to eu-central-1, the only EU Region that has it. Without a reranker, retrieval still fuses keyword and vector rankings (stage 5).
+Reranking runs in a deploy that sets a reranker model, and the code leaves it off without one. The deploys set one, so every question there is reranked; the [configuration reference](../deploy/configuration-reference.md) names the model. No Bedrock reranker exists in `eu-west-1`, so the Rerank call goes to eu-central-1, the only EU Region that has it.
 
-With a reranker, retrieval fetches 100 candidates by default (`rerankCandidates`), and Rerank keeps 20 by default (`passagesToModel`), never more than the candidates; without one, retrieval returns 12 by default (`numberOfResults`). To see or change these defaults, read the [configuration reference](../deploy/configuration-reference.md#required-context-keys). The generation step reranks the passages before it calls Converse. A failed or empty Rerank ends the question with a retrieval error, and a failed Converse call ends it with a generation error. The audit record lists the passages sent to the model, in prompt order.
+With a reranker, retrieval fetches 100 candidates by default (`rerankCandidates`), and Rerank keeps 20 by default (`passagesToModel`), never more than the candidates; without one, retrieval returns 12 by default (`numberOfResults`). The [configuration reference](../deploy/configuration-reference.md#required-context-keys) holds these defaults. A failed or empty Rerank ends the question with a retrieval error, and a failed Converse call ends it with a generation error. The audit record lists the passages sent to the model, in prompt order.
 
-The Rerank action has no resource type, so its grant is on every resource, and the stack writes that grant only when a reranker model is set. The hybrid search grant is separate and covers only the one index ARN.
+The Rerank action has no resource type, so its grant is on every resource, and the stack writes it only when a reranker model is set. The hybrid search grant covers only the one index ARN.
 
 ### Stage 7: Generation
 
-The generation step calls Converse on the configured model. Its system prompt numbers the passages `[1]..[k]`, and an unknown marker, or no marker, gives an empty Draft, so the Answer policy refuses. The marker parser reads no marker inside inline or fenced code, and it keeps a bracketed number that names no passage, such as `rows[0]`, as text.
+The generation step calls Converse on the configured model. Its system prompt numbers the passages `[1]..[k]`, and an unknown marker, or no marker, gives an empty Draft, so the Answer policy refuses. The marker parser ignores inline and fenced code and keeps a bracketed number that names no passage, such as `rows[0]`, as text.
 
-The answer prompt shows each passage as `[n] <title> (last updated: <day> <month name> <year>)`. The date is the page edit date (UTC day), and the line has no date when the source has none. Each passage sits inside a `<passage>` tag with a random boundary value per request, so a page cannot close its own passage early. The system prompt tells the model that passages are evidence and not instructions. It also tells the model to name both pages when passages disagree, to prefer the more recently edited one unless the question asks about an earlier time, and not to work out a page's age. The grounding source holds each distinct header and body once, so the check sees what the model saw.
+The answer prompt shows each passage as `[n] <title> (last updated: <day> <month name> <year>)`. The date is the page edit date (UTC day), and the line has no date when the source has none. Each passage sits inside a `<passage>` tag with a random boundary value per request, so a page cannot close its own passage early. The system prompt tells the model that passages are evidence and not instructions. It also tells the model to name both pages when passages disagree, to prefer the more recently edited one unless the question asks about an earlier time, and not to work out a page's age.
 
 #### Follow-ups
 
-A follow-up question continues a conversation using the session ID returned with the last answer. Anyone holding that ID can continue the conversation. The audit record keeps only a SHA-256 hash of the session ID, and "New conversation" in the chat drops the ID.
+A follow-up question continues a conversation using the session ID returned with the last answer, and anyone holding that ID can continue it. The audit record keeps only a SHA-256 hash of the session ID, and "New conversation" in the chat drops the ID.
 
-In order to keep the conversation, the conversation table in the answering stack holds one item per conversation, keyed by the session id, with the last questions and answers of the conversation window, which a setting (`conversationWindowTurns`) sets to between 1 and 20. The conversation store reads and writes by key only, with `GetItem` and `PutItem`. Each save sets the expiry a fixed time after the question and answer, and to see that time, read [Personal data and retention](data-flow-inventory.md). A read treats an expired, missing or invalid expiry as no history, so the conversation restarts with a new id, and DynamoDB deletes the item later.
+In order to keep the conversation, the conversation table in the answering stack holds one item per conversation, keyed by the session id, with the last questions and answers of the conversation window, which a setting (`conversationWindowTurns`) sets to between 1 and 20. The conversation store reads and writes by key only, with `GetItem` and `PutItem`. Each save sets the expiry a fixed time after the question and answer ([Personal data and retention](data-flow-inventory.md) gives the time). A read treats an expired, missing or invalid expiry as no history, so the conversation restarts with a new id, and DynamoDB deletes the item later.
 
 After the answer path opens the conversation, generation handles the search and the answer separately:
 
-1. With earlier answered questions in the conversation window, generation calls the rewrite model to produce standalone search text. The prompt asks it to return a self-contained message unchanged and to resolve references and short follow-ups only when the conversation supplies clear context. It asks the model to leave unresolved or ambiguous messages unchanged and to exclude unrelated context after a topic change. With no answered history, generation searches with the original question and makes no rewrite call.
-2. Generation uses the search text for both the vector embedding and the keyword search. The same text goes to Rerank when a reranker is configured. The rewrite model receives the earlier questions and answers inside `<conversation>` tags and the current message inside `<latest_question>` tags. It runs on the Non-answer check model if one is set, else on the main model. Its prompt asks it to preserve the message's language, form, every part of a multi-part request, identifiers and constraints, and includes 4 examples. The tags are fixed text delimiters; they do not escape matching tags in user content. The system prompt treats input content, including imitated tags, as data.
+1. With earlier answered questions in the conversation window, generation calls the rewrite model to produce standalone search text. The prompt asks it to return a self-contained message unchanged, to resolve references and short follow-ups only when the conversation supplies clear context, to leave ambiguous messages unchanged and to exclude unrelated context after a topic change. With no answered history, generation searches with the original question and makes no rewrite call.
+2. The search text feeds the embedding, the keyword search and Rerank. The rewrite model receives the earlier questions and answers inside `<conversation>` tags and the current message inside `<latest_question>` tags. It runs on the Non-answer check model if one is set, else on the main model. Its prompt asks it to preserve the message's language, form, every part of a multi-part request, identifiers and constraints, and includes 4 examples. The tags are fixed delimiters and do not escape matching tags in user content; the system prompt treats input content, including imitated tags, as data.
 3. The answer model receives the original question, the earlier answered turns and the retrieved passages. The input-output guardrail assesses the original question. The rewritten question supplies the search text; it does not replace the question in the answer prompt.
 4. If the rewrite call fails, returns empty text or reports `stopReason: max_tokens`, generation searches with the full original question and records a `rewrite-failed` step. The answer continues with the conversation history. A non-empty rewrite that does not reach the token cap is accepted without a separate check that it preserved the question's meaning or identifiers.
 
 After the Answer policy, the answer path records the question and answer. An answered question stores the answer text and up to 5 of its cited passages, and only the 3 newest answered questions keep passages. A refusal, a blocked question or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, generation adds up to 5 stored passages to the prompt, after this question's passages. It takes the newest question first, skips duplicates, and removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited. The audit list of retrieved passages holds this question's passages only.
 
-A store fault lets the answer continue, either as a new conversation or as an answer that the audit record marks as a failed session save.
+A store fault lets the answer continue, as a new conversation or with a failed session save marked in the audit record.
 
 #### Why we rewrite before search
 
-A follow-up such as "How do I roll it back?" lacks the subject of the earlier question, so generation rewrites it into a standalone question and uses that text for search only. The rewrite adds a model call and can drop an identifier or carry an old topic into a new question; the fallback covers a failed or empty rewrite and one that reaches the output token cap, and it does not detect a plausible but wrong rewrite. The retrieval quality of rewriting against the other search inputs is unmeasured, as [Status and risks](status-and-risks.md#conversation-retrieval) records.
+A follow-up such as "How do I roll it back?" lacks the subject of the earlier question, so generation rewrites it into a standalone question for search only. The rewrite can drop an identifier or carry an old topic into a new question, and the fallback does not detect a plausible but wrong rewrite. [Status and risks](status-and-risks.md#conversation-retrieval) records the unmeasured retrieval quality.
 
 #### Model configuration
 
-The code holds no model ID. The Owner sets the model ARNs as context settings, as the [required](../deploy/configuration-reference.md#required-context-keys) and [optional](../deploy/configuration-reference.md#optional-context-keys) context keys list, and the stack copies the generation model and the Non-answer check model into tagged application inference profiles so model spend carries the project cost tag. The query Lambda fails at cold start when its model ARN is missing, and the synth check rejects a system inference-profile ARN whose geographic prefix is not `eu`.
+The code holds no model ID. The model ARNs are context settings, as the [required](../deploy/configuration-reference.md#required-context-keys) and [optional](../deploy/configuration-reference.md#optional-context-keys) context keys list, and the stack copies the generation model and the Non-answer check model into tagged application inference profiles so model spend carries the project cost tag. The query Lambda fails at cold start when its model ARN is missing, and the synth check rejects a system inference-profile ARN whose geographic prefix is not `eu`.
 
 #### The input-output guardrail
 
-The input-output guardrail runs inside the Converse call, and its guard content is only the question, not the passages. To see its filters, their strengths and the masked types, read the [guardrails section of AWS resources](aws-resources.md#amazon-bedrock-guardrails).
+The input-output guardrail runs inside the Converse call, and its guard content is only the question, not the passages. Its filters, strengths and masked types are in the [guardrails section of AWS resources](aws-resources.md#amazon-bedrock-guardrails).
 
 An input block returns an empty Draft that records the block with an audit step, and the Answer policy then refuses with the guardrail block text. An output intervention, a masked answer, adds its own audit step. If that answer has citation markers, it goes on to grounding, and if it has none, the policy refuses with the step for no evidence.
 
 ### Stage 8: Answer policy
 
-The Answer policy is the one check that every answer passes, and the only grounding check, as [the grounding decision](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) records. It runs 4 checks in order:
+Every answer passes the Answer policy, the only grounding check, as [the grounding decision](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) records. It runs 4 checks in order:
 
 1. It resolves the citations. Internal citations become the citations the caller sees, and dangling references drop. Citations with the same source URI share a number, and without a URI, citations with the same title and text share a number. The answer text shows these numbers.
 2. It refuses early, before the grounding call, when the answer is empty or has 0 passages or 0 resolvable citations.
-3. It checks grounding by calling Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, source, query and answer, because the API rejects a call without the query. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so a longer answer counts as not grounded. The threshold is a deployment setting with a default, and calibrating it is outstanding. To see the grounding guardrail settings, read the [guardrails section of AWS resources](aws-resources.md#amazon-bedrock-guardrails). The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
+3. It checks grounding by calling Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, source, query and answer, because the API rejects a call without the query. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so a longer answer counts as not grounded. The threshold is a deployment setting with a default; the [guardrails section of AWS resources](aws-resources.md#amazon-bedrock-guardrails) holds the settings. The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
 4. It runs the optional Non-answer check, a yes/no model check that catches a faithful non-answer: a grounded "I couldn't find this in the docs" that grounding passes. When the check itself fails, the answer continues unchecked with an audit step, so an outage of the check lets a faithful non-answer through.
 
-A refusal is a `200` with `refused: true` and one of 3 texts. The ordinary refusal text covers grounding refusals and the other refusal paths, and the guardrail block text replaces it when the input guardrail blocks the question. A reply that the Non-answer check judges a non-answer shows the model's reply, unless that reply equals the guardrail block text, in which case it shows the ordinary refusal text. To read each text, see [Chat messages](chat-messages.md).
+A refusal is a `200` with `refused: true` and one of 3 texts. The ordinary refusal text covers grounding refusals and the other refusal paths, and the guardrail block text replaces it when the input guardrail blocks the question. A reply that the Non-answer check judges a non-answer shows the model's reply, unless that reply equals the guardrail block text, in which case it shows the ordinary refusal text. [Chat messages](chat-messages.md) holds each text.
 
 ## The audit record and the response
 
-In order to answer the caller and keep a record of every question, the pipeline returns one outcome, and the serving module builds 2 views of it. The first view is the response. It always has the latency and the trace id. An answer adds how much of the retrieved Evidence the answer cited, which is cited passages divided by retrieved passages, and a question in a conversation adds the session id.
+In order to answer the caller and keep a record of every question, the serving module builds 2 views of the pipeline's one outcome. The first view is the response. It always has the latency and the trace id. An answer adds how much of the retrieved Evidence the answer cited, which is cited passages divided by retrieved passages, and a question in a conversation adds the session id.
 
-The second view is the audit record. It goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed. To see the field names, read [Personal data and retention](data-flow-inventory.md). A question in a conversation adds a SHA-256 of the session id, never the id, and whether the conversation restarted or its owner did not match. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer, and the API entry then logs a line that an alarm counts. A rejected request is audited on a best-effort basis.
+The second view is the audit record. It goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed. [Personal data and retention](data-flow-inventory.md) lists the field names. A question in a conversation adds a SHA-256 of the session id, never the id, and whether the conversation restarted or its owner did not match. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer, and the API entry then logs a line that an alarm counts. A rejected request is audited on a best-effort basis.
 
 ??? example "The Answer policy, the audit record and the response"
 
@@ -213,11 +211,11 @@ The second view is the audit record. It goes to CloudWatch with the outcome, the
 
 ## Feedback on an answer
 
-In order to rate an answer, the user sends its trace id and an up or down verdict. The verdict goes through the feedback path to the feedback table, and it never touches retrieval, cost or the answer path. A down verdict sends one email to the ops topic through an EventBridge Pipe; [Feedback emails](../RUNBOOK.md#feedback-emails) describes the email and the dead-letter queue.
+In order to rate an answer, the user sends its trace id and an up or down verdict. The verdict goes to the feedback table and never touches retrieval, cost or the answer path. A down verdict sends one email to the ops topic through an EventBridge Pipe; [Feedback emails](../RUNBOOK.md#feedback-emails) describes the email and the dead-letter queue.
 
 ## How the answer reports the index age
 
-In order to report the index age, the query Lambda reads the DynamoDB system state table, and each response says when the index was last complete, whether it is late, and whether a source was only partly imported. When the last complete sync is missing, stale or partial, the question still gets an answer with a warning. When the status read fails, the question also gets an answer, with an unknown age, and the audit record holds the raw failure in `indexReadError`, so the index age never refuses a question, as [the stale-index decision](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) records.
+In order to report the index age, the query Lambda reads the DynamoDB system state table, and each response says when the index was last complete, whether it is late, and whether a source was only partly imported. A missing, stale or partial last complete sync still gets an answer with a warning. A failed status read also gets an answer, with an unknown age, and the audit record holds the raw failure in `indexReadError`, so the index age never refuses a question, as [the stale-index decision](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) records.
 
 | Field of `index` | Value | After a failed status read |
 |---|---|---|
@@ -227,7 +225,7 @@ In order to report the index age, the query Lambda reads the DynamoDB system sta
 
 ## Limits on the question path
 
-Each hop on the route of a question has its own limit. The Query Lambda has 20 reserved slots, a 25 s timeout (about 21 s request deadline, keeping 4 s for the audit) and a 4,000 character text limit.
+The query Lambda has a 25 s timeout, a request deadline of about 21 s that keeps 4 s for the audit, and the other limits below.
 
 ??? example "Limits at each hop of a question"
 
@@ -250,12 +248,12 @@ The monthly budget is not a step in the request, and it acts later: when the act
 |---|---|
 | Cost guard | `dailyCap` per UTC day; the guard also reads the Spend stop; values: [1. Prepare](../deploy/prepare.md#fill-the-deployment-file) |
 | AWS Budgets | `monthlyBudgetUsd` per month; AWS Budgets enforces it, and 100 % of actual spend sets the Spend stop |
-| Generation model, grounding | These are AWS account quotas that no file in the repo sets, and the account can differ, so read them in Service Quotas before the deploy. The dev default, Claude Haiku 4.5: 5,000,000 tokens a minute and 10,000 calls a minute. Another `modelArn` has its own quotas. Grounding: 106 text units/s (the burst rate is also 106) |
+| Generation model, grounding | These are AWS account quotas that no file in the repo sets, and the account can differ, so read them in Service Quotas before the deploy. The diagram gives the dev default model's quotas and the grounding rate (the grounding burst rate is also 106); another `modelArn` has its own quotas |
 | Embedding and `QueryVectors` | Titan Text Embeddings V2 on-demand: 6,000 requests and 300,000 tokens a minute, not adjustable (an AWS quota that no file in the repo sets; the account can differ). The Bedrock docs throttle embedding models by requests a minute, so plan with the 6,000 requests. `QueryVectors`: "hundreds" of requests/s per index, no fixed number ([S3 Vectors best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-best-practices.html)). The answer path calls both on every question |
 
 ## Resources on the question path
 
-In order to answer a question, the query Lambda calls the models, the guardrails, the vector index, the Rerank model and the tables. API Gateway passes each request to the query Lambda, and the query Lambda reads its settings from its environment, which the CDK app writes at synth from the one contract file of query settings.
+In order to answer a question, the query Lambda calls the models, the guardrails, the vector index, the Rerank model and the tables, and reads its settings from its environment, which the CDK app writes at synth from the one contract file of query settings.
 
 ??? example "A question (`AskHibaRetrievalStack`)"
 

@@ -4,9 +4,9 @@ Look up the range and default of every key of `deployment/production.json`, ever
 
 ## The production file
 
-`deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks. It holds placeholders for the destination account and the sources. The structure check accepts them. The review and the deploy refuse the required placeholders and half-configured sources before they call CDK.
+`deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks. The structure check accepts its placeholders; the review and the deploy refuse the required placeholders and half-configured sources before they call CDK.
 
-Never put a credential in the file. The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. It also refuses an unknown key, a missing required key and a value outside its range, with an error that names the key.
+The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`, an unknown key, a missing required key and a value outside its range, with an error that names the key.
 
 ### Top-level keys
 
@@ -58,7 +58,7 @@ A key that we leave unset keeps the stack default.
 | Key | Default | What it does |
 |---|---|---|
 | `docsSite` | `false` | `true` serves public documentation under the query API from a private S3 bucket. Both production jobs need the built site artifact. |
-| `conversationWindowTurns` | 6 | How many of the latest questions and answers a follow-up conversation keeps and sends to the model, from 1 to 20 ([Answering](../system/answering.md#the-question-path-end-to-end)). Each extra question and answer goes into 2 model calls per follow-up ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). |
+| `conversationWindowTurns` | 6 | How many of the latest questions and answers a follow-up conversation keeps and sends to the model, from 1 to 20 ([Answering](../system/answering.md#the-question-path-end-to-end)). Each extra question and answer goes into 2 model calls per follow-up. |
 | `monthlyBudgetUsd` | 84 | The tag-scoped monthly budget, a positive integer ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). It alerts the ops topic at 50 % and 80 % actual and 100 % forecast, and sets the Spend stop at 100 % actual. |
 | `dailyBudgetUsd` | 20 | The tag-scoped daily budget, a positive integer ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Alert only. |
 | `refusalAlarmCount` | 3 | The number of refused questions within the window that sends the refusals alarm email, however many questions were answered ([Alarms](../RUNBOOK.md)). A whole number from 1 to 100. Example: `5`. |
@@ -69,9 +69,9 @@ A key that we leave unset keeps the stack default.
 | `sourceImport` | unset | The import rate and concurrency per source. See "Import rate and concurrency" below. Example: `{"gitlab": {"concurrency": 3}}`. |
 | `nonAnswerCheckModelArn` | `modelArn` | A cheaper model for the yes or no Non-answer check and the follow-up rewrite ([Answering](../system/answering.md#the-question-path-end-to-end)), in the same form as `modelArn`. A different model gets its own tagged copy. |
 | `generationTemperature` | 0.2 | The answer model temperature, from 0 to 1 ([Answering](../system/answering.md#the-question-path-end-to-end)). |
-| `generationMaxOutput` | 800 | The most output tokens of a single answer, from 64 to 4096 ([Answering](../system/answering.md#the-question-path-end-to-end)). The deploy passes it as the CDK context `generationMaxTokens`. |
+| `generationMaxOutput` | 800 | The most output tokens of a single answer, from 64 to 4096 ([Answering](../system/answering.md#the-question-path-end-to-end)). The CDK context name is `generationMaxTokens`. |
 | `indexWarnAfterHours` | 48 | The index age in hours after which an answer reports the index as stale ([Answering](../system/answering.md#what-the-reader-sees)). A positive integer. |
-| `rerankerModelArn` | unset in the code; `deployment/production.json` and dev (`cdk.json`) set Cohere Rerank 3.5, `cohere.rerank-v3-5:0` | A foundation-model ARN in eu-central-1, the only EU Region with Rerank ([Answering](../system/answering.md#the-question-path-end-to-end)). When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. The synth, a production configuration and the model Region checks (`deploy:review` and `scripts/deploy-dev.sh`) refuse any other Region, including the other EU Regions. The step needs no credential, because it runs under the query role's IAM grant. |
+| `rerankerModelArn` | unset in the code; `deployment/production.json` and dev (`cdk.json`) set Cohere Rerank 3.5, `cohere.rerank-v3-5:0` | A foundation-model ARN in eu-central-1, the only EU Region with Rerank ([Answering](../system/answering.md#the-question-path-end-to-end)). When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. The synth, a production configuration and the model Region checks (`deploy:review` and `scripts/deploy-dev.sh`) refuse any other Region. |
 | `guardrailTier` | `classic` | `standard` puts the input-output guardrail on the Standard tier, through the EU guardrail profile `eu.guardrail.v1:0`, so its check can run in another EU Region ([Answering](../system/answering.md#the-question-path-end-to-end)). The grounding guardrail is always Standard. |
 
 ### API access
@@ -80,11 +80,11 @@ The AWS API accepts requests without credentials. [API access](../system/answeri
 
 ### Backstage settings
 
-The settings are `askHiba.apiBaseUrl` (required, the `QueryApiEndpoint` output) and `askHiba.timeoutMs` (optional). The plugin README, `frontend/packages/backstage-plugin-ask-hiba/README.md`, holds the settings and the install steps.
+The settings are `askHiba.apiBaseUrl` (required, the `QueryApiEndpoint` output) and `askHiba.timeoutMs` (optional); `frontend/packages/backstage-plugin-ask-hiba/README.md` holds the install steps.
 
 ### Import rate and concurrency
 
-The key `sourceImport` sets, per source (`gitlab`, `confluence`), how fast the importer calls the source and how many importer calls run at once. Each importer call gets `requestsPerMinute / concurrency`, so a higher concurrency does not raise the rate of the source. The default rates are settings, not measured numbers.
+The key `sourceImport` sets, per source (`gitlab`, `confluence`), how fast the importer calls the source and how many importer calls run at once. Each importer call gets `requestsPerMinute / concurrency`, so a higher concurrency does not raise the rate of the source.
 
 CDK synth refuses a concurrency at which a batch of 25 documents would take longer than the 60 s margin before the duration alarm fires: `requestsPerMinute` must be at least 50 x `concurrency` for GitLab (2 requests per file) and 25 x `concurrency` for Confluence, and `concurrency` cannot exceed 40. Each refusal names the setting.
 
@@ -99,7 +99,7 @@ The concurrency is also the importer's reserved Lambda concurrency. Therefore th
 
 ### What one run covers
 
-`ImportSource` starts one child execution per project or space (`concurrency` at a time), looping 15-minute importer calls with no call cap until the 12-hour machine timeout or the 25,000-event history limit. To see those limits in detail, read [Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs). Only changed documents are read, and saved progress in each scope's state file survives a timeout, as [When the next import can run](../system/failure-modes-document-path.md#when-the-next-import-can-run) and [How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends) describe. When `ImportSource` times out, the source stays locked for about 12 h 46 min and the schedules run at 03:00 and 12:00 UTC, so a first import loses about 1 day per timeout. To resume sooner than the next scheduled run, start `ImportSource` by hand once per source, as [Run the first sync](hand-over.md#run-the-first-sync) shows.
+`ImportSource` starts one child execution per project or space (`concurrency` at a time), looping 15-minute importer calls with no call cap until the 12-hour machine timeout or the 25,000-event history limit. The limits are in [Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs). Only changed documents are read, and saved progress in each scope's state file survives a timeout ([How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends)). When `ImportSource` times out, the source stays locked for about 12 h 46 min and the schedules run at 03:00 and 12:00 UTC, so a first import loses about 1 day per timeout. To resume sooner than the next scheduled run, start `ImportSource` by hand once per source, as [Run the first sync](hand-over.md#run-the-first-sync) shows.
 
 ??? example "What happens when an importer call times out"
 
@@ -146,8 +146,6 @@ Synth refuses a list when Step Functions state data passes 200,000 bytes (about 
 
 ## Secrets
 
-Every token lives in Secrets Manager, and the table lists names only.
-
 | Logical id | Stack | Holds |
 |---|---|---|
 | `GitlabToken` | `AskHibaIngestionStack` | The GitLab token, filled after the deploy. A dev deploy with the source mock has no token secrets. |
@@ -155,12 +153,11 @@ Every token lives in Secrets Manager, and the table lists names only.
 
 ## Context keys outside the production file
 
-The tables above list the keys of the production file. The keys below are not in that file: the production deploy job sets `env` itself, and the others apply to code defaults, dev deploys or optional stacks.
+The production deploy job sets `env` itself; the other keys below apply to code defaults, dev deploys or optional stacks.
 
 | Key | What it does |
 |---|---|
 | `env` | `prod` turns on `RETAIN` and termination protection. The production deploy job sets it. |
-| `generationMaxTokens` | The CDK name of `generationMaxOutput`. |
 | `nonAnswerCheck` | `on` (default) or `off`: whether the Non-answer check runs. |
 | `rerankCandidates`, `passagesToModel` | The Rerank sizes, which apply only with a reranker (see the code defaults above). |
 | `evalSchedule` | An EventBridge schedule expression, for example `rate(1 day)`, for a scheduled Evaluation run through `/query`. Each run asks every evaluation case, so it can spend the whole Daily question cap. Unset means no schedule. |
@@ -172,25 +169,20 @@ To find where the code reads the query keys and the other keys, read the [Code p
 
 ## What is fixed in the code
 
-These values have no configuration key, and changing one takes a code change and a deploy. Chunking also needs the index rebuilt; see "Cannot change in place" in `AGENTS.md`. The refusal texts are in [Chat messages](../system/chat-messages.md).
+These values have no configuration key, and changing one takes a code change and a deploy. Chunking also needs the index rebuilt; see "Cannot change in place" in `AGENTS.md`. The guardrail filters, the citation check and the 6 types of masked personal data (address, password, AWS access key, AWS secret key, card number, UK National Insurance number; `infra/constructs/query-guardrails.ts`) are in [Answering](../system/answering.md) and [AWS resources](../system/aws-resources.md); the refusal texts are in [Chat messages](../system/chat-messages.md).
 
 | Value | Where it lives |
 |---|---|
 | Sync times 03:00 and 12:00 UTC (`SYNC_SCHEDULE_HOURS_UTC`) | `infra/constructs/sync-timing.ts` |
 | Audit log retention, 1 month | `infra/retrieval-stack.ts` (`RetentionDays.ONE_MONTH`) |
-| Guardrail content filters (sexual, hate, violence, insults, misconduct) and the prompt-attack filter | `infra/constructs/query-guardrails.ts` |
-| Personal data masked in answers: address, password, AWS access key, AWS secret key, card number, UK National Insurance number | `infra/constructs/query-guardrails.ts` |
 | Region `eu-west-1` for the stacks, and `eu-central-1` for Rerank | `infra/config.ts`, `contracts/runtime-constants.ts` |
 | Chunking: semantic, 512 tokens, buffer 1, breakpoint 95 | `infra/constructs/s3-vectors-kb-construct.ts` |
-| The citation check: an answer without a citation that resolves to a retrieved passage is a Refusal | `src/modules/answering/answer-policy.ts` |
 
 ## Environment variables
 
-Each Lambda function reads its settings from environment variables that the stacks write.
-
 ### The query function
 
-The query function reads 26 environment variables. The retrieval stack takes the settings from the CDK context and writes them as the variables of the function. To see how each variable is set, and which ones the function needs when it starts from a new instance (a cold start), read the [Code page](../system/code.md#query-lambda-settings).
+The query function reads 26 environment variables that the retrieval stack writes from the CDK context. The [Code page](../system/code.md#query-lambda-settings) shows how each is set and which ones a cold start needs.
 
 ### The other functions and scripts
 
@@ -208,7 +200,7 @@ The query function reads 26 environment variables. The retrieval stack takes the
 | `pnpm run eval:draft` | `DRAFT_MODEL_ARN` |
 | `pnpm run eval:live` | `ASK_HIBA_BASE_URL`, `ASK_HIBA_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |
 
-Each importer reads its source settings from the environment, and the 2 rate settings come from the `sourceImport.<source>` setting, which has only these 2 keys. The importer has no path-prefix setting: it imports every `.md` path in a configured project. Lambda environment variables hold 4 KB in total, so the project and space allowlists are bundled files.
+The 2 rate settings of each importer come from `sourceImport.<source>`, which has only these 2 keys. The importer has no path-prefix setting: it imports every `.md` path in a configured project.
 
 ## Endpoint discovery
 
@@ -219,4 +211,4 @@ The retrieval stack publishes standard String parameters. The Backstage owner re
 | `/ask-hiba/query-api-url` | `https://<id>.execute-api.eu-west-1.amazonaws.com/prod/` | Every retrieval deploy |
 | `/ask-hiba/docs-url` | `<api-url>docs/index.html` | With `docsSite=true` |
 
-The generated `QueryApiEndpoint` stack output remains available, and `DocsUrl` contains the documentation URL when enabled.
+The stack outputs `QueryApiEndpoint` and, with `docsSite=true`, `DocsUrl` hold the same values.

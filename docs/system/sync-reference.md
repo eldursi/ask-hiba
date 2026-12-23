@@ -6,12 +6,12 @@ To follow a sync in the order it happens, with the actor of each step, read [Imp
 
 A sync relies on these parts:
 
-- ImportSource is the AWS Step Functions state machine, the AWS service that runs workflows as a set of states, that copies the changed documents of one source into S3. It has 15 states. For each project or space it starts a child execution, which runs a child state machine with 5 states. The ImportSource run that starts the children is the parent execution.
+- ImportSource is the AWS Step Functions state machine, the AWS service that runs workflows as a set of states, that copies the changed documents of one source into S3. It has 15 states. For each project or space it starts a child execution, which runs a child state machine with 5 states; the ImportSource run that starts the children is the parent execution.
 - IndexSource is the state machine that indexes one source in the Knowledge Base and records its last complete sync. It has 10 states.
 - The source lock is one item per source in the system state table (`FreshnessTable`), the DynamoDB table of the system. It names its owner, and only the owner writes the documents of the source or indexes them.
 - An index request is the message, in Amazon SQS (the AWS message queue service), that ImportSource sends after a usable import, an import that finished without an unsafe result and without deferred cleanup. It has 5 keys.
 
-Both machines have fixed names in the AWS console, and the sync parts exist only when at least one GitLab project or Confluence space is configured for import. To read why each import ends with a queued index request, see [the ADR on queued index requests](../adr/0022-each-source-import-ends-with-a-queued-index-request.md).
+The sync parts exist only when at least one GitLab project or Confluence space is configured for import. The reason each import ends with a queued index request is in [the ADR on queued index requests](../adr/0022-each-source-import-ends-with-a-queued-index-request.md).
 
 | Part | Exact name |
 |---|---|
@@ -25,7 +25,7 @@ Both machines have fixed names in the AWS console, and the sync parts exist only
 
 ### The sync machines and the importers
 
-Each source has its own schedule, ImportSource execution, importer and cleanup Lambda, whereas the queue, the acceptance Lambda, IndexSource and the Knowledge Base are shared. The importers, the cleanup Lambdas and the Knowledge Base always exist. Each importer has its own reserved concurrency (a fixed number of runs that AWS keeps for that Lambda), set per source.
+Each source has its own schedule, ImportSource execution, importer and cleanup Lambda, and each importer has its own reserved concurrency (a fixed number of runs that AWS keeps for that Lambda), set per source. The queue, the acceptance Lambda, IndexSource and the Knowledge Base are shared. The importers, the cleanup Lambdas and the Knowledge Base always exist.
 
 ??? example "The sync machines and the importers"
 
@@ -96,7 +96,7 @@ Each source has its own schedule, ImportSource execution, importer and cleanup L
 
 ## Schedules
 
-Each source has its own EventBridge Scheduler schedule, which starts one ImportSource execution at fixed times. To see when and why a GitLab failure does not stop Confluence, read [How a sync starts](importing-and-indexing.md#how-a-sync-starts). The schedules are disabled until a context setting turns them on. When a schedule cannot start the machine, it retries 2 times within 1 hour and then puts the event on the dead-letter queue of the schedules.
+Each source has its own EventBridge Scheduler schedule, which starts one ImportSource execution at fixed times. The schedules are disabled until a context setting turns them on. When a schedule cannot start the machine, it retries 2 times within 1 hour and then puts the event on the dead-letter queue of the schedules.
 
 | Item | Exact name or value |
 |---|---|
@@ -107,15 +107,11 @@ Each source has its own EventBridge Scheduler schedule, which starts one ImportS
 
 ## Sync machines, state by state
 
-The tables and flowcharts below give every state of the 2 sync step functions, ImportSource and IndexSource. Each state uses its name from the synthesised definition, which is also the name the AWS console shows.
-
 To see the failure cases and when the next import can run, read the [failure modes](failure-modes.md).
 
 ### Reading the machines
 
-In order to read the conditions in the machines, this part explains the 3 words they use. A Choice is a state that picks the next state from conditions, and it runs the first condition that is true. The conditions are written in JSONata, the expression language of the machines, and they read the state data, the JSON that moves from state to state, through `$states.input`. Each state adds fields to the state data.
-
-The word `status` has 4 different meanings, depending on the object it belongs to. The conditions always read it from 1 named field.
+In order to read the conditions in the machines, note that a Choice is a state that picks the next state from conditions and runs the first one that is true. The conditions are written in JSONata, the expression language of the machines, and read the state data, the JSON that moves from state to state, through `$states.input`. The word `status` has 4 meanings, depending on the object it belongs to, and the conditions always read it from 1 named field.
 
 | Where | Values | Meaning |
 |---|---|---|
@@ -124,28 +120,22 @@ The word `status` has 4 different meanings, depending on the object it belongs t
 | `results[].status`, the answer of 1 child execution | `complete`, `failed`, `unsafe` | The importer's final answer, or `unsafe` when the child ended without a valid final answer, so a call may still be writing. |
 | `outcome.status`, the answer of `FinaliseResult` | `indexed`, `superseded`, `released`, `retained` | The run committed the Last complete sync, found a newer import already recorded, released the source lock, or kept it. |
 
-These words have a fixed meaning in the machines:
-
-- Unsafe: a child, or the cleanup, ended in a way that leaves an importer call that may still be writing to the Corpus bucket. The execution does not release the source lock at once.
-- Drain: the wait of 960 s (`WaitForDrain`) after `MarkLockDraining`. During it no new call can start, so a call that is still writing ends before `ReleaseSourceLock` frees the lock.
-- Child execution: the Standard execution that the Distributed Map `ImportProjectsOrSpaces` starts for 1 project or space. It runs the 5 states of the child, and it always ends in a Succeed state, even when its answer is `unsafe`, so the console shows every child as succeeded.
-
-A results list is valid when it is a non-empty list, every child answered `complete` or `failed`, and cleanup is `done` with 0 deferred scopes. It is all unreadable when every child failed with `ListingUnavailable`, which means the source is unavailable and not that the import is partial.
+Unsafe means that a child, or the cleanup, ended in a way that leaves an importer call that may still be writing to the Corpus bucket, so the execution does not release the source lock at once. The drain is the wait of 960 s (`WaitForDrain`) after `MarkLockDraining`, during which no new call can start. A child execution always ends in a Succeed state, even when its answer is `unsafe`, so the console shows every child as succeeded.
 
 ### ImportSource
 
-ImportSource locks the source, imports each project or space in a child execution, cleans up the projects or spaces that left the allowlist, and sends the index request. The machine has 3 endings: `Skipped` and `RequestSent` succeed, and `ImportFailed` follows a failure and an email.
+The machine has 3 endings: `Skipped` and `RequestSent` succeed, and `ImportFailed` follows a failure and an email.
 
 | State | What it does |
 |---|---|
-| `SelectSource` | Picks the configuration of the source, which is fixed when we build the CloudFormation template (the CDK synth). An unknown source fails here. |
-| `AcquireSourceLock` | Calls the acceptance Lambda, the function that guards the source lock, which locks the source for this execution, so that only one sync of that source runs at a time, with an expiry 45,000 s after the execution start. When the acceptance Lambda fails after 3 retries, the execution goes to `ReleaseSourceLock`. |
+| `SelectSource` | Picks the configuration of the source, fixed at CDK synth. An unknown source fails here. |
+| `AcquireSourceLock` | Calls the acceptance Lambda, which locks the source for this execution, with an expiry 45,000 s after the execution start, so that only one sync of that source runs at a time. When the acceptance Lambda fails after 3 retries, the execution goes to `ReleaseSourceLock`. |
 | `SourceLockAcquired?` | Goes on to `ImportProjectsOrSpaces` when the source is locked. When another run holds the lock (its execution has not ended, or an Ingestion job of the source is active), it goes to `Skipped`. |
 | `Skipped` | Ends the execution with success and no email. |
-| `ImportProjectsOrSpaces` | A Distributed Map, a Step Functions state that runs a child execution for each item. It starts one child execution for each project or space, and the per-source concurrency setting `sourceImport.<source>.concurrency` caps how many children run at once. A failed Map Run goes to `MarkLockDraining`. |
+| `ImportProjectsOrSpaces` | A Distributed Map that starts one child execution for each project or space; `sourceImport.<source>.concurrency` caps how many children run at once. A failed Map Run goes to `MarkLockDraining`. |
 | `ImportSafe?` | Checks the results first. Any child that returned `unsafe` sends the run to `MarkLockDraining`, and cleanup does not run. A `results` value that is not a list, or is empty, goes on to cleanup, and `CheckCleanupAndResults` rejects it there. |
 | `CleanupRemovedContent` | Calls the cleanup Lambda of the source, which removes the projects or spaces that left the allowlist, as [Removal of a scope](#removal-of-a-scope) describes. It returns `done` or `more`. An error goes to `MarkLockDraining`. |
-| `CheckCleanupAndResults` | Routes on the results. While cleanup returns `more`, the machine calls it again. A `done` with a deferred scope goes to `MarkLockDraining`. A usable import goes to `SendIndexRequest`. It has a valid result (a non-empty list in which every child answered `complete` or `failed` and cleanup is `done` with 0 deferred) that is not all unreadable. When every project or space is unreadable (error `ListingUnavailable`), or the result is not valid (error `InvalidImportResult`), it goes to `ReleaseSourceLock`. [Reading the machines](#reading-the-machines) lists the 4 branches. |
+| `CheckCleanupAndResults` | Routes on the results. While cleanup returns `more`, the machine calls it again. A `done` with a deferred scope goes to `MarkLockDraining`. A usable import goes to `SendIndexRequest`: a valid result (a non-empty list in which every child answered `complete` or `failed` and cleanup is `done` with 0 deferred) that is not all unreadable. When every project or space is unreadable (error `ListingUnavailable`), or the result is not valid (error `InvalidImportResult`), it goes to `ReleaseSourceLock`. |
 | `SendIndexRequest` | Puts one index request on the queue. A send that fails after 3 retries goes to `ReleaseSourceLock`. |
 | `RequestSent` | Ends the execution with success. The source lock stays held for IndexSource. |
 | `MarkLockDraining` | Marks the lock as draining, with `draining` and `drainUntil` on the lock item, so that no new call starts. |
@@ -154,7 +144,7 @@ ImportSource locks the source, imports each project or space in a child executio
 | `NotifyImportFailed` | Sends one email, "ask-hiba sync: import failed", with the error that ended the import. When `MarkLockDraining` or `ReleaseSourceLock` fails too, the email adds that error after it. |
 | `ImportFailed` | Ends the execution as failed. |
 
-Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, and calls it again until it gets a final result. The importer returns one of 4 statuses: `more`, `retry`, `complete` and `failed`. The table lists `failed` once for each of its 2 errors, so it has 5 rows.
+Each child calls the importer Lambda until it gets a final result. The importer returns `more`, `retry`, `complete` or `failed`; the table lists `failed` once for each of its 2 errors, so it has 5 rows.
 
 | Result | Meaning | What the child does |
 |---|---|---|
@@ -164,23 +154,23 @@ Each child calls the importer Lambda, the function that reads one project or spa
 | `failed`, with `ListingUnavailable` | The listing failed, or the source asked for a pause of more than 3,600 s while it was listed. | Returns the result. |
 | `failed`, with `DocumentReadFailed` | A listed document was unread, or the source asked for a pause of more than 3,600 s while a document was read. | Returns the result. |
 
-The importer never returns a `retry` above 3,600 s. A longer `Retry-After` fails that project or space at once, so the child never waits more than 1 hour, and the other children continue. The importer does not shorten the wait: it does not call the source again before the requested time. Exactly 3,600 s still waits. A listing keeps its saved progress and is recorded as unreadable, with the seconds asked for in the reason. A read keeps its saved list of documents and logs 1 `ASK_HIBA_INGEST_WAIT_TOO_LONG` line, and no failure is counted for the document. The next scheduled import tries again.
+The importer never returns a `retry` above 3,600 s. A longer `Retry-After` fails that project or space at once, and the other children continue. Exactly 3,600 s still waits. A listing keeps its saved progress and is recorded as unreadable, with the seconds asked for in the reason. A read keeps its saved list of documents and logs 1 `ASK_HIBA_INGEST_WAIT_TOO_LONG` line, and no failure is counted for the document. The next scheduled import tries again.
 
 Any other result, or an importer error, ends the child as `unsafe`, because the call can still be writing. A child never ends as failed. The only error the machine retries is a Lambda throttle (`Lambda.TooManyRequestsException`), up to 6 times with a wait that starts at 30 s, doubles and stops at 300 s, because a throttled call never ran.
 
 | Child state | What it does |
 |---|---|
 | `CallImporter` | Calls the importer Lambda. An error after the throttle retries goes to `ReturnUnsafeWrites`. |
-| `ImporterAnswer?` | Sends `more` back to `CallImporter`, `retry` to `WaitForRetryAfter`, `complete` or `failed` to `ReturnImportResult`, and anything else to `ReturnUnsafeWrites`. A `retry` counts only with `retryAfterSeconds` a whole number above 0, a `complete` only with `partial` true or false, and a `failed` only with one of the 2 errors in the table. Any other answer is `unsafe`. |
+| `ImporterAnswer?` | Sends `more` back to `CallImporter`, `retry` to `WaitForRetryAfter`, `complete` or `failed` to `ReturnImportResult`, and anything else to `ReturnUnsafeWrites`. A `retry` counts only with `retryAfterSeconds` a whole number above 0, a `complete` only with `partial` true or false, and a `failed` only with one of the 2 errors in the table. |
 | `WaitForRetryAfter` | Waits the number of seconds the importer returned (`retryAfterSeconds`), then calls again. |
 | `ReturnImportResult` | Returns the project or space, the status, and `partial` or the error. |
 | `ReturnUnsafeWrites` | Returns the status `unsafe`: a call may still write, so the parent execution drains. |
 
-The cleanup Lambda removes documents and state files for projects or spaces that left the allowlist ([Removal of a scope](#removal-of-a-scope)). It also reports how many removed scopes it deferred because another call holds a live owner mark on them. A `done` result with a deferred scope ends the run as an unsafe import: removed content can still be in the corpus, so no index request goes out, and the next scheduled import cleans the scope.
+The cleanup Lambda removes documents and state files for projects or spaces that left the allowlist ([Removal of a scope](#removal-of-a-scope)). It also reports how many removed scopes it deferred because another call holds a live owner mark on them. A `done` result with a deferred scope ends the run as an unsafe import: removed content can still be in the corpus, so no index request goes out.
 
-The index request sets 2 flags. The import-complete flag, `importComplete`, is true when every child either finished its project or space or could not get its listing, and one child that could not read a listed document makes it false. The partial flag is true when any child finished with a held-back document, or any child could not get its listing. The request goes out even when nothing changed, so the next run repairs a failed Ingestion job. IndexSource starts the Ingestion job, and the importers never do.
+The index request sets 2 flags. The import-complete flag, `importComplete`, is true when every child either finished its project or space or could not get its listing, and one child that could not read a listed document makes it false. The partial flag is true when any child finished with a held-back document, or any child could not get its listing. The request goes out even when nothing changed, so the next run repairs a failed Ingestion job.
 
-For an unsafe import (the `MarkLockDraining` rows above), the execution marks the lock as draining, so that no new call starts, then waits for the drain, for importer calls that can still be writing. It then releases the lock, sends one email and ends in `ImportFailed`. Any other failure releases the lock at once. If the draining mark itself fails, the execution does not drain or release: it sends an email and keeps the lock until the expiry plus the drain. To see how each run ends, read [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends) in the failure modes.
+If the draining mark itself fails, the execution does not drain or release: it sends an email and keeps the lock until the expiry plus the drain. To see how each run ends, read [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends) in the failure modes.
 
 ??? example "The import phase on AWS"
 
@@ -219,8 +209,6 @@ For an unsafe import (the `MarkLockDraining` rows above), the execution marks th
 
 ??? example "The ImportSource child execution"
 
-    `ImportProjectsOrSpaces` starts a child execution for each project or space. Each child execution calls the importer until it gets a final answer. It has 2 endings, and the parent execution drains when any child ends in `ReturnUnsafeWrites`, because a call may still write.
-
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 40}}}%%
     flowchart TD
@@ -234,20 +222,17 @@ For an unsafe import (the `MarkLockDraining` rows above), the execution marks th
 
 ### Resume rules of an importer call
 
-An importer call has 900 s, and a large project or space needs many calls. In order to let each call continue where the last one stopped, the importer follows the rules below. To see the full rules of the state file, read [The state file of a scope](#the-state-file-of-a-scope).
+An importer call has 900 s, and a large project or space needs many calls. In order to let each call continue where the last one stopped, the importer follows these rules. The sequence is in [How an importer call resumes after a stop](importing-and-indexing.md#how-an-importer-call-resumes-after-a-stop), and the state file rules are in [The state file of a scope](#the-state-file-of-a-scope).
 
-1. The call first checks the event and the source lock: the owner, the expiry and the draining flag. It checks the lock again before every batch, and a call that lost the lock (`LockLost`) writes nothing more. A batch already in flight finishes.
-2. The call reads the state file. If nothing is left to do (for GitLab, the head equals the stored cursor), it returns `complete` with 0 writes. A live owner mark of another call refuses the new call (`ScopeOwned`), and the child ends `unsafe`.
-3. A call with in-flight keys, or with documents to fetch or remove, writes its owner mark in the state file before it writes them. A call that only saves a listing or moves the cursor writes the state file once, with no owner mark, on the same ETag condition. The owner mark write also moves the keys that an earlier dead call left in flight into a refetch list, and logs a recovery event (`ASK_HIBA_INGEST_RECOVERED`). It deletes nothing.
-4. The call lists the changes, or resumes the listing that a paused call saved in the state file. It plans the work with rules that read no data from the source and write nothing, removes the gone documents, then fetches and writes the rest in batches of 25 documents. Before each batch the state file names the keys of the batch as in flight, and after the batch it records the new versions, SHA-256 values and ETags. As a result, a stop loses at most 25 documents of work.
-5. When less than 120 s of the call is left, the call stops between documents, saves the listing, clears the owner mark and returns `more`.
-6. The cursor moves only when no document of the scope is unread or pending. At the end of every normal call the owner mark is cleared.
+1. A call that lost the source lock (`LockLost`) writes nothing more, and a batch already in flight finishes. A live owner mark of another call refuses the new call (`ScopeOwned`), and the child ends `unsafe`.
+2. The call plans the work with rules that read no data from the source and write nothing, then fetches and writes documents in batches of 25, so a stop loses at most 25 documents of work.
+3. When less than 120 s of the call is left, the call stops between documents, saves the listing, clears the owner mark and returns `more`.
 
-A call that times out or crashes does not resume inside the same run. The child ends `unsafe`, so the whole source run fails. The call of the next run then finds the expired owner mark, treats the in-flight keys as keys to refetch, and continues from the last saved state.
+A call that times out or crashes does not resume inside the same run. The child ends `unsafe`, so the whole source run fails. The call of the next run then finds the expired owner mark, treats the in-flight keys as keys to refetch, and continues from the last saved state. The owner mark write of that call moves the in-flight keys into the refetch list, empties the in-flight list and logs `ASK_HIBA_INGEST_RECOVERED`. It deletes nothing and does not block indexing.
 
 ### The index request queue
 
-The index request goes to one shared SQS queue, with a visibility timeout of 180 s. A consumer Lambda, the function that reads the queue, takes one message at a time and starts one IndexSource run named after the source and the import id, or a hash when the name is over 80 characters. A duplicate message with the same input starts nothing new, while the same name with another input fails the message. After 5 failed receives, the message goes to the dead-letter queue of the queue, a second queue that keeps the messages that failed. SQS delivery within 30 minutes is not guaranteed, so a late request can fail, and then the next schedule imports again.
+The index request goes to one shared SQS queue, with a visibility timeout of 180 s. A consumer Lambda, the function that reads the queue, takes one message at a time and starts one IndexSource run named after the source and the import id, or a hash when the name is over 80 characters. A duplicate message with the same input starts nothing new, while the same name with another input fails the message. After 5 failed receives, the message goes to the dead-letter queue. SQS delivery within 30 minutes is not guaranteed, so a late request can fail, and then the next schedule imports again.
 
 | Item | Exact name |
 |---|---|
@@ -256,14 +241,14 @@ The index request goes to one shared SQS queue, with a visibility timeout of 180
 
 ### IndexSource
 
-In order to index the imported documents and record the last complete sync, IndexSource runs these states. An error before the job exists, or a failed save of the job id, goes straight to `NotifyIndexFailed`. A start or status error goes to `FinaliseResult`, which decides whether the source lock is released or kept.
+In order to index the imported documents and record the last complete sync, IndexSource runs these states.
 
 | State | What it does |
 |---|---|
 | `AcceptIndexRequest` | Calls the acceptance Lambda, and is the only step of the index run that checks the request. It moves the source lock from the import owner to this run, with an expiry 86,400 s after the run start. A lost lock, a rejected request or a Lambda error after 3 retries goes to `NotifyIndexFailed`. |
 | `StartIngestionJob` | Starts one Knowledge Base ingestion job for the source's data source. A start error goes to `FinaliseResult`. |
 | `SaveJobIdOnLock` | Writes the job id (`indexJobId`) to the source lock, only while this run owns it. Any error on that write, except a throttle, sends an email and keeps the lock. |
-| `WaitJob` | Waits 60 s. |
+| `WaitJob` | Waits 60 s. There is no poll limit; the 24-hour timeout is the bound. |
 | `GetJob` | Reads the job. A transient read error (a timeout, a server error or a throttle) waits for the next poll, and any other error goes to `FinaliseResult`. |
 | `CheckJobAndOutcome` | Sends a running job back to `WaitJob`, and an ended job (COMPLETE, FAILED or STOPPED) to `FinaliseResult`. It runs a second time after `FinaliseResult`, and reads the outcome: `indexed`, `superseded` or `released` with the reason `importIncomplete` go to `Done`, and any other outcome goes to `NotifyIndexFailed`, with the reason, or the status when there is no reason, as the error of the email. |
 | `FinaliseResult` | Calls the FinaliseResult Lambda, which decides the result. When the Lambda itself fails after 3 retries, IndexSource sends the email and keeps the lock. |
@@ -273,11 +258,9 @@ In order to index the imported documents and record the last complete sync, Inde
 
 The acceptance Lambda can hand over an expired import lock that nobody reclaimed. The move fails when another owner holds the lock or when no lock exists, and a rejected request never takes a free or expired lock from another owner.
 
-The client token of the ingestion job (`ClientToken`) is the SHA-256 of the run name, so a retry cannot start a second paid job while the first runs. The same token did start a new job after the first one completed, so the token is not a way to find an earlier job. When a refusal shows that no job started (a conflict, a quota refusal or a throttle: `ConflictException`, `ServiceQuotaExceededException` or `ThrottlingException`), IndexSource retries the start 3 times, 300 s apart. A busy Knowledge Base refuses a second job with a conflict (HTTP 409). Any other error goes to `FinaliseResult`. IndexSource does not repeat an uncertain start, and the next schedule inspects Bedrock instead.
+The client token of the ingestion job (`ClientToken`) is the SHA-256 of the run name, so a retry cannot start a second paid job while the first runs. The same token did start a new job after the first one completed. When a refusal shows that no job started (a conflict, a quota refusal or a throttle: `ConflictException`, `ServiceQuotaExceededException` or `ThrottlingException`), IndexSource retries the start 3 times, 300 s apart. A busy Knowledge Base refuses a second job with a conflict (HTTP 409). Any other error goes to `FinaliseResult`. IndexSource does not repeat an uncertain start, and the next schedule inspects Bedrock instead.
 
-IndexSource polls the job every 60 s. There is no poll limit; the 24-hour timeout is the bound.
-
-When the job ends, the FinaliseResult Lambda decides the outcome as listed in [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult) and [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends). A rejected request never releases another owner's lock. After a clean commit, FinaliseResult publishes the metric of the last complete sync (`LastCompleteSyncUpdated`) on a best-effort basis. A failed publish logs `ASK_HIBA_SYNC_METRIC_FAILED`, returns success with `metricPublished: false`, and changes nothing else: it cannot start a job, reverse the commit or restore the lock.
+When the job ends, the FinaliseResult Lambda decides the outcome as listed in [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult) and [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends). After a clean commit, FinaliseResult publishes the metric of the last complete sync (`LastCompleteSyncUpdated`) on a best-effort basis. A failed publish logs `ASK_HIBA_SYNC_METRIC_FAILED`, returns success with `metricPublished: false`, and changes nothing else: it cannot start a job, reverse the commit or restore the lock.
 
 ??? example "The index phase on AWS"
 
@@ -311,7 +294,7 @@ When the job ends, the FinaliseResult Lambda decides the outcome as listed in [T
 
 IndexSource sends the job status and the index request to the FinaliseResult Lambda. Only the first row moves the Last complete sync: one `TransactWriteItems` call puts the source item, which holds `snapshotCapturedAt`, `indexedAt`, `jobId` and `partial`, and deletes the lock item if this run is the owner.
 
-When the lock is kept, the next scheduled `AcquireSourceLock` takes it back. To see how, read [The source lock and its recovery](#the-source-lock-and-its-recovery).
+When the lock is kept, the next scheduled `AcquireSourceLock` takes it back ([The source lock and its recovery](#the-source-lock-and-its-recovery)).
 
 | Input | Outcome | Source lock | Email | Run ends |
 |---|---|---|---|---|
@@ -330,9 +313,9 @@ When the lock is kept, the next scheduled `AcquireSourceLock` takes it back. To 
 
 In order to keep 2 runs from importing and indexing the same source at once, each source has one source lock. The system has no global lock; Bedrock enforces its own limit of 1 job.
 
-`AcquireSourceLock` locks the source before the first write, and IndexSource takes the lock over and deletes it at the end, so the lock is held from the start of the import to the index commit or release. Our Lambda code writes the source item and the lock, and so do 3 Step Functions states that write to DynamoDB directly: `MarkLockDraining`, `ReleaseSourceLock` and `SaveJobIdOnLock`.
+`AcquireSourceLock` locks the source before the first write, and IndexSource takes the lock over and deletes it at the end. Our Lambda code writes the source item and the lock, and so do 3 Step Functions states that write to DynamoDB directly: `MarkLockDraining`, `ReleaseSourceLock` and `SaveJobIdOnLock`.
 
-The lock has a fixed expiry that nothing renews, so a run never extends its lock. A new execution that finds the source locked does not wait or fail: it ends at `Skipped`.
+The lock has a fixed expiry that nothing renews. A new execution that finds the source locked ends at `Skipped`.
 
 - An import lock expires 45,000 s after the execution start: the 12-hour timeout plus 30 minutes for the queue hand-off.
 - An index lock expires 86,400 s after the IndexSource start: the 24-hour timeout.
@@ -343,7 +326,7 @@ An expired lock does not show that a Bedrock job stopped, so `AcquireSourceLock`
 - When the holder is an import run, the new run locks the source only after the expiry plus the 960 s drain, or after the end of its draining (`drainUntil`).
 - The read of the status of an execution is eventually consistent, so an execution that does not exist (`ExecutionDoesNotExist`) counts as an ended holder only after the expiry of the lock.
 
-Recovery is one conditional write that names the exact lock it inspected, so when a concurrent recovery or hand-off changes the lock first, the recovery write fails. No step stops a job or an execution. After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes. This is an accepted risk. Workers check the owner, the expiry and the draining flag before each write. A lock read cannot make a later S3 write conditional on the lock, so these checks do not depend on what Bedrock shows.
+Recovery is one conditional write that names the exact lock it inspected, so when a concurrent recovery or hand-off changes the lock first, the recovery write fails. No step stops a job or an execution. After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes. This is an accepted risk. Workers check the owner, the expiry and the draining flag before each write.
 
 `AcquireSourceLock` writes the record with a condition. When that write is refused, it reads the record again: its own live record (same owner, same execution, not draining, not expired) counts as acquired, because the first attempt of a retried write may have been applied. Any other record, or none, means another run won and the schedule skips. `AcquireSourceLock` never overwrites a record it cannot read. A record with no owner, execution or expiry, an expiry or draining time that is not a time, or an unknown owner fails the acceptance Lambda with `LockRecordInvalid`. The record stays as it is, and every later schedule fails the same way until the Owner resets the record.
 
@@ -369,42 +352,36 @@ Recovery is one conditional write that names the exact lock it inspected, so whe
 
 ## The state file of a scope
 
-In order to write only changed content, delete removed documents, survive a crash and keep 2 calls from writing the same scope, the importer keeps a state file for each scope. The importer Lambda calls run in parallel and can stop at any point, so a call can die between writing the body of a document and writing its metadata file. We keep one object per scope, and every write to it must name the ETag of the previous write, the identifier S3 gives each stored version of an object. Indexing continues after a crash.
+In order to write only changed content, delete removed documents, survive a crash and keep 2 calls from writing the same scope, the importer keeps one state file for each scope. Every write to it names the ETag of the previous write, the identifier S3 gives each stored version of an object. A call can die between writing the body of a document and writing its metadata file, and indexing continues after such a crash.
 
 ### Why a half-written pair is safe to index
 
-The write order relies on how the Knowledge Base treats a body and a metadata file that do not match. A check on a dev Knowledge Base observed the behaviours below; the repository does not record that check.
-
-- A metadata-only change applies `deprecated=true` without re-embedding, and the `$ne: true` filter then hides the vector.
-- A body without a metadata file, a body with a stale metadata file and an orphan metadata file never fail a job.
-- The Knowledge Base never serves content that its own metadata file marks deprecated.
-- `$ne: true` returns a vector that has no `deprecated` key.
-- Identical bytes rewritten cost no re-embedding, because the Knowledge Base skips unchanged content.
+The write order relies on how the Knowledge Base treats a body and a metadata file that do not match: a body without a metadata file, a body with a stale metadata file and an orphan metadata file never fail a job, and a metadata-only change applies `deprecated=true` without re-embedding. The filter `$ne: true` still returns a vector that has no `deprecated` key. The Knowledge Base never serves content that its own metadata file marks deprecated. A dev Knowledge Base showed these behaviours; the repository does not record that check.
 
 ### What the file holds
 
 One state file for each scope sits in the Corpus bucket, under a key outside every indexed prefix, `ingestion-state/<source>/<URL-encoded scope>.json`. The importer writes it as stable JSON, so its bytes change only when its content changes. It has no format version number, and a strict parser rejects any other shape. It holds paths, ids and hashes, never document text.
 
-The file holds the change cursor (for GitLab the default branch and HEAD SHA, for Confluence the space id) and the owner mark, which names the call that is allowed to write the scope. For each document it holds the version identity, plus the SHA-256 and ETag of the body and of the metadata file. It also holds the held-back records, the failure counts, the unreadable records, which name a document or scope that cannot be read, the saved listing of a paused call, the in-flight keys of the current batch and the keys to refetch. Keys in the file are relative to the scope prefix, so a state file can never name a key outside its scope. The importer logs the size of the file on every call (`stateBytes`), and no size limit applies until we measure the size.
+The file holds the change cursor (for GitLab the default branch and HEAD SHA, for Confluence the space id), the owner mark, which names the call that is allowed to write the scope, and for each document the version identity plus the SHA-256 and ETag of the body and of the metadata file. It also holds the held-back records, the failure counts, the unreadable records, the saved listing of a paused call, the in-flight keys of the current batch and the keys to refetch. Keys in the file are relative to the scope prefix, so a state file can never name a key outside its scope. The importer logs the size of the file on every call (`stateBytes`).
 
 ### Writes
 
-1. Every state write is conditional on the ETag of the previous write (`If-Match`), and the first write is conditional on the object not existing (`If-None-Match: *`). A refused write, or a write whose answer is lost, ends the call (`ScopeOwned`), because the write may have been applied. One refusal proves that S3 applied nothing: `AccessDenied` or `NoSuchBucket`. The call then ends under that name and writes nothing more. Every other error of a state write stays `ScopeOwned`.
+1. Every state write is conditional on the ETag of the previous write (`If-Match`), and the first write on the object not existing (`If-None-Match: *`). A refused write, or a write whose answer is lost, ends the call (`ScopeOwned`), because the write may have been applied. Only `AccessDenied` or `NoSuchBucket` proves that S3 applied nothing: the call then ends under that name and writes nothing more.
 2. Every corpus write is conditional. A known stored ETag is the condition for a replacement (`If-Match`), and a new object is conditional on not existing (`If-None-Match: *`). For an in-flight or refetch key, the importer first reads the headers of the object (`HEAD`) and then writes conditionally.
 3. After a refusal (HTTP 412), the importer reads the ETag of the object. If it equals the MD5 of the bytes the importer meant to write, the importer adopts the object and writes nothing; otherwise the write fails (`CorpusWriteRefused`). The bucket uses SSE-S3 and single-part writes, so the ETag is the MD5 of the bytes.
-4. A call writes the owner mark only when it has in-flight keys or documents to fetch or remove, so an unchanged scope costs 1 state read and 0 writes. Every normal exit clears the owner mark in its last state write. The owner mark expires at the call start plus the remaining Lambda time plus 60 seconds.
+4. A call writes the owner mark only when it has in-flight keys or documents to fetch or remove; a call that only saves a listing or moves the cursor writes the state file once, on the same ETag condition, with no owner mark. An unchanged scope costs 1 state read and 0 writes. Every normal exit clears the owner mark in its last state write. The owner mark expires at the call start plus the remaining Lambda time plus 60 seconds.
 5. The write order inside one document makes a half-written pair safe to index. A new version that is deprecated writes its metadata file first, then the body. A removal deletes the body first, then the metadata file. Anything else writes the body first, then the metadata file.
-6. A batch has up to 25 documents. The state file lists the keys of the batch as in flight before the first corpus write of those keys, so a state file exists before any corpus object of its scope.
-7. After a crash, the next call moves the in-flight keys to the refetch list, empties the in-flight list and logs a recovery event. It deletes nothing and does not block indexing. The next read of a refetch key skips the SHA check: the importer reads the headers of each object and adopts it when the ETag equals the MD5 of the new bytes, and otherwise writes it conditionally. Recovery is by refetch from the source, and no bytes are staged outside the corpus.
+6. A batch has up to 25 documents. A state file exists before any corpus object of its scope, because it lists the keys of the batch as in flight before the first corpus write of those keys.
+7. The next read of a refetch key skips the SHA check: the importer reads the headers of each object and adopts it when the ETag equals the MD5 of the new bytes, and otherwise writes it conditionally. Recovery is by refetch from the source, and no bytes are staged outside the corpus.
 ### Version identity and listings
 
-Every record of a document, a held-back document or a failure has a real version identity, which names one real version of one document; it is never empty or unknown. GitLab uses the blob id. Confluence joins 3 parts with colons: the version, 0 or 1 for the deprecated label, and the first 8 hex characters of the SHA-256 of the title; the parent id is not part of it. A GitLab path that a compare names has no blob id before its read, and if that read fails, the record gets the head commit with a `commit:` prefix, which never equals a listed blob id. A path that a compare names is always read.
+Every record of a document, a held-back document or a failure has a version identity that is never empty or unknown. GitLab uses the blob id. Confluence joins 3 parts with colons: the version, 0 or 1 for the deprecated label, and the first 8 hex characters of the SHA-256 of the title; the parent id is not part of it. A GitLab path that a compare names has no blob id before its read, and if that read fails, the record gets the head commit with a `commit:` prefix, which never equals a listed blob id. A path that a compare names is always read.
 
 A listing is either a complete inventory (a tree walk or a full Confluence listing) or a delta (a GitLab compare). Only an inventory drops a record because nobody listed the key. After a delta, a record goes only on an explicit removal or a successful read.
 
 ### Failures and held-back documents
 
-A document that fails to read in 3 import runs in a row is held back. The count rises once per document per import run, a success resets it, and a failed listing neither counts nor resets. The import still counts as complete, the scope is marked partial, and the held-back alarm and email stay. The importer reads each document that is held back for repeated read failures again once on every scheduled import: a success releases the document, and a failure keeps it held back with no new alarm. A document held back because it is not UTF-8, or because its metadata is malformed or over budget, is not read again while the listed version identity equals that of the record. When the source goes back to the version that is held back after a newer version failed to read, a complete listing clears the failure record of the document, because the importer plans no read for it. A document that the listing still plans for a read keeps its failure record. A possible half-written pair does not block indexing.
+A document that fails to read in 3 import runs in a row is held back. The count rises once per document per import run, a success resets it, and a failed listing neither counts nor resets. The import still counts as complete, the scope is marked partial, and the held-back alarm and email stay. The importer reads each such document again once on every scheduled import: a success releases it, and a failure keeps it held back with no new alarm. A document held back because it is not UTF-8, or because its metadata is malformed or over budget, is not read again while the listed version identity equals that of the record. When the source goes back to the version that is held back after a newer version failed to read, a complete listing clears the failure record, because the importer plans no read for it. A document that the listing still plans for a read keeps its failure record.
 
 The importer sets no size cap on a document body. Bedrock has a per-file quota, "Ingestion job file size with text content", set at 50 MB and not adjustable.
 
@@ -414,10 +391,9 @@ To read why each project or space keeps its state in one file, see [the ADR on k
 
 1. A removed project or space is deleted by S3 prefix: the cleanup lists the keys, then deletes them in batches of 1,000 keys. The state file is deleted last, conditional on its ETag.
 2. Before it deletes anything, cleanup writes its owner mark on a removed scope with a conditional state write. The owner mark names the cleanup after the import owner, so a later cleanup call of the same import recognises it and resumes. The owner mark reads `cleanup:<import owner>`.
-3. A scope whose state file holds a live owner mark of anyone else is deferred and is not cleaned. A late importer call for a scope under the owner mark of the cleanup fails (`ScopeOwned`). A scope is deferred too when its owner mark write is refused by a concurrent writer or its answer is lost, and when the write answers with no ETag, because the cleanup then has no `If-Match` for the delete of the state file. When S3 answers the owner mark write with `AccessDenied` or `NoSuchBucket`, the cleanup call fails instead of deferring: the scopes after it wait for the next call, and the run ends as an unsafe import with that error name.
-4. ImportSource runs cleanup only after a clean Map, which means that no child answered that its scope is unsafe. It loops while cleanup answers that more work remains.
-5. When cleanup ends done with a deferred scope, the run ends as a failed import with the error `CleanupDeferred`. It sends no index request, and the next scheduled import tries again.
-6. The allowlist parser rejects a path that is a `/`-prefix of another path, and cleanup refuses a removed scope that overlaps a configured one.
+3. A scope whose state file holds a live owner mark of anyone else is deferred and is not cleaned. A late importer call for a scope under the owner mark of the cleanup fails (`ScopeOwned`). A scope is deferred too when its owner mark write is refused or its answer is lost, or when the answer has no ETag, because the cleanup then has no `If-Match` for the delete of the state file. When S3 answers the owner mark write with `AccessDenied` or `NoSuchBucket`, the cleanup call fails instead: the scopes after it wait for the next call, and the run ends as an unsafe import with that error name.
+4. When cleanup ends done with a deferred scope, the run ends as a failed import with the error `CleanupDeferred`. It sends no index request, and the next scheduled import tries again.
+5. The allowlist parser rejects a path that is a `/`-prefix of another path, and cleanup refuses a removed scope that overlaps a configured one.
 
 To reset one scope by hand, the Owner follows [Reset a scope or a source](../operations.md#reset-a-scope-or-a-source), a procedure with no script.
 
@@ -425,14 +401,14 @@ To reset one scope by hand, the Owner follows [Reset a scope or a source](../ope
 
 The sync works within these limits:
 
-- The concurrent imports of a source share its rate limit. Each importer call paces itself at the source's rate limit in calls per minute divided by the concurrency. More concurrency does not raise the total rate; it only overlaps the wait for each source response. Each source call makes up to 4 attempts, which is one attempt and up to 3 retries. The shared retry policy of the run holds a 180 s budget for backoff waits. A wait that the source asks for does not count against it: the call sleeps it when it fits the remaining sleep budget of the Lambda, and otherwise hands the wait to Step Functions.
+- The concurrent imports of a source share its rate limit. Each importer call paces itself at the source's rate limit in calls per minute divided by the concurrency, so more concurrency does not raise the total rate. Each source call makes up to 4 attempts, and the shared retry policy of the run holds a 180 s budget for backoff waits. A wait that the source asks for does not count against it: the call sleeps it when it fits the remaining sleep budget of the Lambda, and otherwise hands the wait to Step Functions.
 - Concurrency is a cost cap. The reserved concurrency of the importer equals the concurrency setting of the source, which has a default and an application cap. At the default rates, the build refuses a higher concurrency per source, as the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency) shows.
-- The allowlist size is limited. The project list and the child results share the 256 KiB Step Functions state data quota, which AWS cannot raise. The Map output drops the list, because each result names its entry, so the state data carries the names once. The build refuses an allowlist whose estimate is over 200,000 bytes: 960 GitLab paths of 48 characters fit, and about 1,145 is the most at that length. Lambda environment variables hold 4 KB in total, while 960 GitLab project paths are about 49 KB. Therefore the stack writes the allowlist into the package of the importer as a JSON file, `allowed-projects.json` or `allowed-spaces.json`, and the importer reads it on each invocation; a missing, empty or malformed file raises an error. The file is part of the asset hash, so a changed list redeploys the function.
-- The 2 sources share one Knowledge Base, and only 1 ingestion job runs per Knowledge Base, because the Service Quotas default for concurrent ingestion jobs per Knowledge Base is 1 and not adjustable (eu-west-1). So the later IndexSource run gets a conflict, waits 3 times 300 s, and then ends as `startRejected` or `activeJob`.
+- The allowlist size is limited. The project list and the child results share the 256 KiB Step Functions state data quota, which AWS cannot raise. The Map output drops the list, because each result names its entry. The build refuses an allowlist whose estimate is over 200,000 bytes: 960 GitLab paths of 48 characters fit, and about 1,145 is the most at that length. Lambda environment variables hold 4 KB in total, so the stack writes the allowlist into the package of the importer as a JSON file, `allowed-projects.json` or `allowed-spaces.json`, which the importer reads on each invocation; a missing, empty or malformed file raises an error. The file is part of the asset hash, so a changed list redeploys the function.
+- The 2 sources share one Knowledge Base, and only 1 ingestion job runs per Knowledge Base (the Service Quotas default is 1 and not adjustable in eu-west-1). The later IndexSource run gets a conflict, waits 3 times 300 s, and then ends as `startRejected` or `activeJob`.
 - The cleanup Lambda has no alarm and no reserved concurrency. Its failures show only in the "import failed" email.
 - Redrive is denied for both machines and the Map children by a managed policy, `SyncNoRedrive`, and the Distributed Map role also has no `states:RedriveExecution`. A redrive would reset the machine timeout.
 
-AWS limits the history of an execution to 25,000 events, and we keep no application counter for it. The 12-hour timeout normally ends a run first. A very large cleanup workload can still reach the limit, and the parent execution then fails with no email, sends no index request and does not release the lock. Saved progress stays in S3 in the state files, and the next schedule resumes the import after the lock expires. The estimates are in the table below. To see the quota, read the [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) page. The counts are: a Task state adds 5 events for one attempt and 3 more per retried attempt, Pass, Wait, Choice and Succeed add 2 each, a Distributed Map adds 6 and Fail adds 1.
+AWS limits the history of an execution to 25,000 events, and we keep no application counter for it. The 12-hour timeout normally ends a run first. A very large cleanup workload can still reach the limit, and the parent execution then fails with no email, sends no index request and does not release the lock. The next schedule resumes from the state files after the lock expires. A Task state adds 5 events for one attempt and 3 more per retried attempt, Pass, Wait, Choice and Succeed add 2 each, a Distributed Map adds 6 and Fail adds 1 ([Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html)). The estimates are in the table below.
 
 | Machine | Events | When the limit is reached |
 |---|---|---|
@@ -442,7 +418,7 @@ AWS limits the history of an execution to 25,000 events, and we keep no applicat
 
 ## Limits on the sync path at company size
 
-The company list holds about 960 GitLab projects and 127 Confluence spaces, and the import rates are settings. Each source runs in its own ImportSource execution, so the sources run at the same time.
+The company list holds about 960 GitLab projects and 127 Confluence spaces, and the import rates are settings.
 
 ??? example "The sync path at company size"
 
@@ -460,7 +436,7 @@ The company list holds about 960 GitLab projects and 127 Confluence spaces, and 
       IC --> W
     ```
 
-At steady state, a project or space with no change needs one importer call. The default rates, the default concurrency and its cap are in the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency).
+A project or space with no change needs one importer call. The default rates, the default concurrency and its cap are in the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency).
 
 ## Stages 1 to 4 of the RAG pipeline
 
@@ -468,17 +444,16 @@ At steady state, a project or space with no change needs one importer call. The 
 
 ### Stage 1: Ingestion
 
-Every source runs on one shared scope run. A scope is one GitLab project or one Confluence space, and the scope run is the loop that imports one scope: it reads the state file, lists, plans, removes, fetches and writes in batches, and saves the state file. Each source is an adapter, the source-specific code that the scope run calls through 2 operations, listing and reading. To see the machines that run the loop, read [Sync machines, state by state](#sync-machines-state-by-state).
+Every source runs on one shared scope run. A scope is one GitLab project or one Confluence space, and the scope run is the loop that imports one scope. Each source is an adapter, the source-specific code that the scope run calls through 2 operations, listing and reading. The machines that run the loop are in [Sync machines, state by state](#sync-machines-state-by-state).
 
-We index only content that every employee can read, as [the ADR on employee-readable content](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) records. Every importer is closed by default: with no configured projects or spaces, the Lambda refuses each invocation, and the sync machines do not exist. The seed corpus loads only in dev, and only while no GitLab project is configured. Production needs at least one configured source and refuses a configuration with none. There is no document-level access control.
+We index only content that every employee can read ([the ADR on employee-readable content](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md)). Every importer is closed by default: with no configured projects or spaces, the Lambda refuses each invocation, and the sync machines do not exist. The seed corpus loads only in dev, and only while no GitLab project is configured. Production needs at least one configured source and refuses a configuration with none. There is no document-level access control.
 
-The scope run keeps 5 rules:
+The scope run keeps these rules:
 
-- The importer writes only changed bytes. It normalises the text (line endings and trailing whitespace), then hashes it, and it never rewrites unchanged bytes, so the Bedrock Knowledge Base, which builds the vector index that questions search, never embeds them again. The state file holds the SHA-256 and the ETag of each object.
-- A deleted document loses its object. A key that a finished inventory does not list loses its object and its metadata file, body first. After a GitLab compare, a key goes only on an explicit removal. The data source deletes the vectors of a removed object (`dataDeletionPolicy: 'DELETE'`).
-- A listing error stops the call. A project or space that the source cannot list ends its call `failed` with `ListingUnavailable`, before any removal. The state file keeps its documents and records the scope as unreadable, so a source outage never deletes the corpus. A state file that does not parse also stops the call (`StateCorruptError`).
-- The listing asks only for changes. GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), which takes 2 source calls when nothing changed. It fetches only the paths that the compare reports, and it walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed. In each space, the Confluence importer also lists the pages that carry the deprecated label. The parent id is not a change token.
-- A document that cannot be indexed is held back. The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget ([stage 4](#stage-4-index)). A body has no size cap. The importer keeps any stored older version, marks it `deprecated: true`, and writes one log line for the document (`ASK_HIBA_INGEST_HELD_BACK`). A held-back document does not make the import incomplete, but it makes `partial` true. To see the retry rules, read [The state file of a scope](#the-state-file-of-a-scope).
+- The importer normalises the text (line endings and trailing whitespace), hashes it and writes only changed bytes, so the Knowledge Base never embeds unchanged bytes again.
+- A key that a finished inventory does not list loses its object and its metadata file, body first; after a GitLab compare, a key goes only on an explicit removal. The data source deletes the vectors of a removed object (`dataDeletionPolicy: 'DELETE'`). A project or space that the source cannot list ends its call `failed` with `ListingUnavailable` before any removal, so a source outage never deletes the corpus. A state file that does not parse also stops the call (`StateCorruptError`).
+- GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), which takes 2 source calls when nothing changed, fetches only the paths that the compare reports, and walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed, and also lists the pages that carry the deprecated label. The parent id is not a change token.
+- The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget ([stage 4](#stage-4-index)). It keeps any stored older version, marks it `deprecated: true` and writes one log line (`ASK_HIBA_INGEST_HELD_BACK`). A held-back document makes `partial` true but does not make the import incomplete. The retry rules are in [Failures and held-back documents](#failures-and-held-back-documents).
 
 Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer keeps identifier metadata from the front matter for evaluation drafting.
 
@@ -506,10 +481,10 @@ Bedrock calls the model under the Knowledge Base service role, which can invoke 
 
 The index lives in Amazon S3 Vectors, declared natively: a vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic `VECTOR` Knowledge Base.
 
-A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count. Therefore the importer checks first: it holds back a document whose metadata file is over 921 bytes or is not valid JSON, so the byte limit always applies before the 35-key limit. For a Confluence page, the importer first replaces a long address with the short address of the page (`/pages/viewpage.action?pageId=<id>`), then, only when the metadata is still over the size limit, removes characters from the end of the title one at a time and ends the title with `…`, until the metadata fits, so a long title does not hold the page back. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) is never reached here.
+A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count. Therefore the importer holds back a document whose metadata file is over 921 bytes or is not valid JSON, so the byte limit always applies before the 35-key limit. For a Confluence page, the importer first replaces a long address with the short address of the page (`/pages/viewpage.action?pageId=<id>`), then, only when the metadata is still over the size limit, removes characters from the end of the title one at a time and ends the title with `…`, so a long title does not hold the page back.
 
-The Knowledge Base writes the chunk body and its own metadata into every vector, and the index declares both of these keys (`AMAZON_BEDROCK_TEXT` and `AMAZON_BEDROCK_METADATA`), plus `url`, `title` and `commit`, as non-filterable (`nonFilterableMetadataKeys`). Without them the Knowledge Base rejects the chunks: 8 of 10 seed documents failed on the first ingestion, a dev result that no file in the repo records. This list is fixed when the index is created, and a change replaces the index.
+The Knowledge Base writes the chunk body and its own metadata into every vector, and the index declares both of these keys (`AMAZON_BEDROCK_TEXT` and `AMAZON_BEDROCK_METADATA`), plus `url`, `title` and `commit`, as non-filterable (`nonFilterableMetadataKeys`). Without them the Knowledge Base rejects the chunks. This list is fixed when the index is created, and a change replaces the index.
 
-We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because, as a code comment in the construct records, the native CloudFormation property fails in eu-west-1 with a 403 (measured on dev). Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode.
+We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because, as a code comment in the construct records, the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode.
 
 A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data source per prefix. The Knowledge Base sends its per-document ingestion results to CloudWatch Logs, and a metric filter on the failed count (`number_of_resources_failed`) raises an alarm, which catches a job that ends `COMPLETE` while some documents failed to embed.

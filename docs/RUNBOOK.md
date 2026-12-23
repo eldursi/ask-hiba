@@ -1,6 +1,6 @@
 # Alarms
 
-In order to respond to an alarm email, find its id in the table below and do what the row says first. Each link leads to the detailed steps for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns with probes, and [Operations](operations.md) holds the underlying operational procedures.
+In order to respond to an alarm email, find its id in the table below and do what the row says first. Each link leads to the steps for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns, and [Operations](operations.md) holds the procedures.
 
 | Alarm | Meaning | What to check or do first |
 |---|---|---|
@@ -39,15 +39,13 @@ In order to respond to an alarm email, find its id in the table below and do wha
 
 ## Alarm names, periods and alert emails
 
-To find an alarm in the AWS console, search for the id that the alarm email shows. The console name is `<stack>-<logical id>-<suffix>`, where the stack is `AskHibaIngestionStack` or `AskHibaRetrievalStack`; the table gives the logical id without its 8-character suffix. The number of alarms depends on which sources are configured.
+In the AWS console, search for the id that the alarm email shows. The console name is `<stack>-<logical id>-<suffix>`, where the stack is `AskHibaIngestionStack` or `AskHibaRetrievalStack`; the table gives the logical id without its 8-character suffix. The number of alarms depends on which sources are configured.
 
-Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. An alarm returns to `OK` after 1 quiet period of its own length. No recovery from a live incident has been recorded, so the recovery checks below are unverified. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
+Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. An alarm returns to `OK` after 1 quiet period of its own length. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
 
 Every alarm goes to the shared `OpsAlerts` topic in `AskHibaIngestionStack`, which sends alert emails through SNS. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
-The names below are the production names. In a dev branch copy, every fixed name carries the suffix of the branch after its base name (`AskHibaIngestionStack-<suffix>-import-source`, `/ask-hiba/audit-retrieval-<suffix>`).
-
-The step functions have fixed console names, and the other console names contain the CDK ids plus generated parts:
+The names below are the production names. A dev branch copy adds the branch suffix to every fixed name (`AskHibaIngestionStack-<suffix>-import-source`, `/ask-hiba/audit-retrieval-<suffix>`). The step functions have fixed console names; the others contain the CDK ids plus generated parts:
 
 | Plain name | What the console shows |
 |---|---|
@@ -56,9 +54,7 @@ The step functions have fixed console names, and the other console names contain
 | GitLab and Confluence importer Lambdas | `GitLabImportFn`, `ConfluenceImportFn` |
 | FinaliseResult Lambda | `IndexSourceFinaliseFn` |
 
-[Sync machines, state by state](system/sync-reference.md#sync-machines-state-by-state) describes each step that the sync tables below name, such as `AcquireSourceLock`, `MarkLockDraining`, `SendIndexRequest`, `SaveJobIdOnLock` and `FinaliseResult`.
-
-The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
+[Sync machines, state by state](system/sync-reference.md#sync-machines-state-by-state) describes each step that the sync tables below name. The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
 
 ## When no alarm fired
 
@@ -80,7 +76,7 @@ The org-wide daily question cap is spent: an audit record has `errorKind = cost/
 1. Search `/ask-hiba/audit-retrieval` for the senders by `sourceIp`, using the query in [Audit record queries](operations.md#audit-record-queries).
 2. Raise `dailyCap` only after a cost review, as [Daily question cap](operations.md#daily-question-cap) describes.
 
-The alarm returns to `OK` with no `cost/over-cap` record (after 00:00 UTC, or after a higher `dailyCap` is deployed), and a test `/query` returns HTTP 200. API authentication remains a separate ticket, as [API access](system/answering.md#api-access) describes.
+The alarm returns to `OK` with no `cost/over-cap` record (after 00:00 UTC, or after a higher `dailyCap` is deployed), and a test `/query` returns HTTP 200. For authentication, see [API access](system/answering.md#api-access).
 
 ### Every question fails with a permanent error
 
@@ -89,7 +85,7 @@ Every question fails with 502 `generation/permanent` or `retrieval/permanent`, f
 1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Fix `modelArn`, or redeploy both stacks so that `VECTOR_INDEX_ARN` names the index.
 
-After the fix, a test `/query` (or `pnpm run quick-check`) returns HTTP 200 with citations, and no new `generation/permanent` or `retrieval/permanent` records appear in `/ask-hiba/audit-retrieval`.
+After the fix, a test `/query` (or `pnpm run quick-check`) returns HTTP 200 with citations.
 
 ### The Grounding check fails
 
@@ -100,7 +96,7 @@ The [Grounding](glossary.md#answers-and-refusals) check itself fails (`errorKind
 3. Run `GetGuardrail` with that version. Expect status `READY`, tier `STANDARD`, and a `GROUNDING` filter with action `BLOCK`. Some AWS CLI versions omit the tier field; then read the tier with the SDK or the console.
 4. Read the log group of the `GroundingGuardrail` custom resource (`QueryApiGroundingGuardrailLogs*`) and the last CloudFormation events of `AskHibaRetrievalStack`.
 
-After the fix, `GetGuardrail` shows `READY` with tier `STANDARD` and `GROUNDING` `BLOCK`, and a test `/query` returns HTTP 200 with no new `grounding/backend-unavailable` record.
+After the fix, a test `/query` returns HTTP 200 with no new `grounding/backend-unavailable` record.
 
 ### An audit record cannot be written
 
@@ -110,7 +106,7 @@ The query Lambda could not write an audit record, and it logged `audit-delivery-
 2. Check that `/ask-hiba/audit-retrieval` exists.
 3. If many lines come in a row, treat it as an outage.
 
-After the fix, `/ask-hiba/audit-retrieval` exists and receives a new record for a test `/query` (HTTP 200, not 502), and no new `audit-delivery-failed` lines appear in the query Lambda log.
+After the fix, a test `/query` returns HTTP 200 and adds a record to `/ask-hiba/audit-retrieval`.
 
 ### Many questions are refused
 
@@ -120,11 +116,11 @@ The alarm fires when the number of refused questions in `refusalAlarmMinutes` (d
 2. Read `steps` in the refused audit records ([Audit record queries](operations.md#audit-record-queries)).
 3. If a deploy came just before, [roll back](operations.md#roll-back).
 
-A stale or broken index, a changed prompt or a changed guardrail can cause it. `steps` holds the refusal reason (`guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`), and `retrievedSources` holds the retrieved keys, scores and a `cited` flag. A single guardrail block fires no alarm ([A refusal with the block text](operations.md#a-refusal-with-the-block-text)). After the fix, a known-answerable question returns `"refused":false` with citations, refused questions stay below `refusalAlarmCount` for 1 full `refusalAlarmMinutes` window, and the alarm returns to `OK`.
+`steps` holds the refusal reason (`guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`), and `retrievedSources` holds the retrieved keys, scores and a `cited` flag. A single guardrail block fires no alarm ([A refusal with the block text](operations.md#a-refusal-with-the-block-text)). After the fix, a known-answerable question returns `"refused":false` with citations, and refused questions stay below `refusalAlarmCount` for 1 full `refusalAlarmMinutes` window.
 
 ### Bedrock throttles model calls
 
-Bedrock refused 5 or more model calls in 5 minutes for a rate limit. The alarm counts every model in the Region, including the calls of other workloads in the account.
+Bedrock refused 5 or more model calls in 5 minutes for a rate limit. The alarm counts every model in the Region, including other workloads.
 
 1. Check `QueryApiApi5xxAlarm`.
 2. If users are affected, compare the load with the Bedrock quotas in Service Quotas.
@@ -139,7 +135,7 @@ The API returned 5 or more server errors (HTTP 5xx) in 5 minutes, and users see 
 2. If no audit record exists, the Lambda did not run or failed start-up (throttle 500 or cold-start failure 502): read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
 3. If a deploy came just before, [roll back](operations.md#roll-back).
 
-After the fix, a test `/query` returns HTTP 200, no new `status` 500 to 504 records appear in `/ask-hiba/audit-retrieval`, and fewer than 5 errors come in 5 minutes.
+After the fix, a test `/query` returns HTTP 200 and fewer than 5 errors come in 5 minutes.
 
 ### The query Lambda fails
 
@@ -149,7 +145,7 @@ The query Lambda failed 5 or more times in 5 minutes. The cause is a crash, a ti
 2. A start-up error names the missing setting. Fix it and redeploy `AskHibaRetrievalStack`.
 3. Otherwise, [roll back](operations.md#roll-back).
 
-After the fix, query Lambda logs show clean invocations with no crash, timeout or start-up errors, a test `/query` returns HTTP 200, and fewer than 5 errors come in 5 minutes.
+After the fix, a test `/query` returns HTTP 200 and fewer than 5 errors come in 5 minutes.
 
 ### All query Lambda instances are busy
 
@@ -158,7 +154,7 @@ All reserved query Lambda instances were busy. API Gateway then returns HTTP 500
 1. Search `/ask-hiba/audit-retrieval` for the senders by `sourceIp` ([Audit record queries](operations.md#audit-record-queries)).
 2. If it is real demand, report it, because more concurrency is a code change.
 
-The stage burst does not stop a sudden parallel burst; the Backstage backend retries that 500 once and then returns 503. Confirm recovery by checking that Lambda `Throttles` stays at 0 for 1 full 5-minute period and both `QueryApiApi5xxAlarm` and this alarm return to `OK`.
+The stage burst does not stop a sudden parallel burst; the Backstage backend retries that 500 once and then returns 503. Confirm recovery when Lambda `Throttles` stays at 0 for 1 full 5-minute period.
 
 ### Answers are slow
 
@@ -171,7 +167,7 @@ Confirm recovery by checking that query Lambda `p95` duration drops below 20,000
 
 ### The Backstage backend cannot get an answer from the API
 
-No alarm covers this failure. The Backstage backend writes the warning "ask-hiba upstream call failed" to its own log, not to CloudWatch, when a call to the API ends without a JSON response. The user sees "Backstage could not reach HIBA" (502) or "HIBA did not answer in time" (504).
+No alarm covers this failure. The Backstage backend writes the warning "ask-hiba upstream call failed" to its own log, not to CloudWatch, when an API call ends without a JSON response. The user sees "Backstage could not reach HIBA" (502) or "HIBA did not answer in time" (504).
 
 1. Read `failure` in the log line and follow its row below. `route` says whether a question (`/query`) or a feedback report (`/feedback`) failed.
 2. Look in `/ask-hiba/audit-retrieval` for a record of the question at the same time ([Audit record queries](operations.md#audit-record-queries)). If there is one, the question reached the query Lambda, and only the response was lost.
@@ -182,20 +178,18 @@ No alarm covers this failure. The Backstage backend writes the warning "ask-hiba
 | `timeout` | The API did not answer within `askHiba.timeoutMs` (default 35 seconds). | The chat itself stops waiting after 35 seconds, so this value normally appears only when `askHiba.timeoutMs` is set lower. Check that setting, then follow [Answers are slow](#answers-are-slow). |
 | `invalid-body` | Something answered, but the body is not JSON, for example an HTML page from a proxy. | Check that `askHiba.apiBaseUrl` is the API address, and whether a proxy answers in its place. |
 
-The line holds the route and failure type, and never the question or the user identity. When the API itself returns an error as JSON, the backend does not write this line: it writes "ask-hiba request forwarded" with the `status`. A user who closes the chat or stops a question does not cause this line either.
-
-After the fix, a question asked in Backstage gets an answer, and the log shows "ask-hiba request forwarded" with `status` 200 and no new "ask-hiba upstream call failed" lines.
+The line holds the route and failure type, never the question or the user identity. When the API returns an error as JSON, the backend writes "ask-hiba request forwarded" with the `status` instead. A user who closes the chat or stops a question does not cause this line. After the fix, the log shows "ask-hiba request forwarded" with `status` 200.
 
 ## Cost alarms
 
 ### The Spend stop is set
 
-The Budget watcher sets the Spend stop at 100 % of the monthly budget ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)), and every question then gets 429 `cost/spend-stop`. The alarm counts over a 1-minute period and fires only when the Budget watcher sets the item, not when a person sets it.
+The Budget watcher sets the Spend stop at 100 % of the monthly budget ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)), and every question then gets 429 `cost/spend-stop`. The alarm fires only when the Budget watcher sets the item, not when a person sets it.
 
 1. Confirm the spend in the Billing console.
 2. Reset the Spend stop only after a cost review, as [Spend stop](operations.md#spend-stop) describes.
 
-The alarm itself returns to `OK` even while the Spend stop stays engaged. To confirm answering has resumed after a manual reset, run the `get-item --consistent-read` check in [Spend stop](operations.md#spend-stop) (expect `null`, or `None` with text output) and confirm a `/query` returns HTTP 200 instead of 429 `cost/spend-stop` (the automatic Budget watcher path has not run live).
+The alarm returns to `OK` even while the Spend stop stays engaged. After a manual reset, run the `get-item --consistent-read` check in [Spend stop](operations.md#spend-stop) (expect `null`, or `None` with text output) and confirm a `/query` returns HTTP 200 instead of 429 `cost/spend-stop`.
 
 ### The Budget watcher fails
 
@@ -209,7 +203,7 @@ During a real breach, confirm the manual Spend stop reads back `true` with `get-
 
 ### The Budget watcher cannot read a message
 
-The Budget watcher could not identify a message as a Budgets notification and logged `ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage. The alarm counts over a 1-minute period.
+The Budget watcher could not identify a message as a Budgets notification and logged `ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage.
 
 1. Read the log line.
 2. If it was a real breach, set the [Spend stop](operations.md#spend-stop) by hand.
@@ -223,15 +217,15 @@ During a real breach, confirm the manual Spend stop reads back `true` with `get-
 
 A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in `FeedbackTable`. Undelivered records go to `FeedbackNotifyDlq`, which keeps them for 14 days.
 
-1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason. That is what the code shows, and we have not yet seen a lost email.
+1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason.
 2. Read the reason in the Pipe error log group (level `ERROR`). A permission error points to the Pipe role or the `OpsAlerts` topic policy.
 3. Find the missed reports in `FeedbackTable` (retained 30 days): look for items with `verdict = down` by `timestamp`.
 
-[Feedback emails](#feedback-emails) describes the email itself. After fixing the Pipe fault and deleting handled messages from `FeedbackNotifyDlq`, confirm `ApproximateNumberOfMessages` is `0`, the alarm returns to `OK`, and a test thumbs-down sends 1 email.
+After fixing the Pipe fault and deleting handled messages from `FeedbackNotifyDlq`, confirm `ApproximateNumberOfMessages` is `0` and a test thumbs-down sends 1 email ([Feedback emails](#feedback-emails)).
 
 ## Sync alarms
 
-ImportSource runs the importer Lambda once for each project or space in a scope run. When an importer call returns `unsafe`, ImportSource marks the source lock as draining and releases it after a wait. To see how each run ends, read [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends).
+To see how each run ends, read [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends).
 
 ### An importer fails
 
@@ -240,11 +234,11 @@ The GitLab or Confluence importer Lambda failed with `LockLost`, `StateCorruptEr
 1. Read the importer log and the "import failed" email.
 2. Follow the row of its `error` in [Sync failure emails](#sync-failure-emails).
 
-Confirm the underlying fix by starting a sync ([Start a sync by hand](operations.md#start-a-sync-by-hand)): `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"outcome":{"status":"indexed"` and no new failure email.
+Confirm the fix by [starting a sync](operations.md#start-a-sync-by-hand): `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"outcome":{"status":"indexed"`.
 
 ??? note "What does and does not fire this alarm"
 
-    A Lambda error emails "ask-hiba sync: import failed" and ends the run in `ImportFailed`. Each project or space keeps its own state file, and the next schedule resumes from it. A rejected token (HTTP 401) does not fire this alarm, because the listing fails without a Lambda error.
+    A rejected token (HTTP 401) does not fire this alarm, because the listing fails without a Lambda error. The next schedule resumes from each project's state file.
 
 ### An importer call runs long
 
@@ -253,7 +247,7 @@ A GitLab or Confluence importer call ran for 840 s or longer (its timeout is 900
 1. Act only if the errors alarm of the same importer fires with it, which means a timeout.
 2. Then report the `ASK_HIBA_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer (the fix is a code change to the batch size or time margin, not a setting).
 
-The alarm returns to `OK` once no invocation reaches 840 s. Confirm the fix on the next run by checking `REPORT Duration` stays under 840 s and the errors alarm stays `OK` (never observed live).
+Confirm the fix on the next run when `REPORT Duration` stays under 840 s.
 
 ### A project or space cannot be listed
 
@@ -264,7 +258,7 @@ A GitLab project or a Confluence space could not be listed, and it keeps its doc
 3. If the project or space was withdrawn on purpose, follow [Withdrawn content](operations.md#withdrawn-content).
 4. If the reason reads "the source asked to wait N s, more than the limit of 3600 s", follow [A source asked for a wait of more than 1 hour while it was read](#a-source-asked-for-a-wait-of-more-than-1-hour-while-it-was-read).
 
-Confirm the fix by starting a sync: the project or space's last `ASK_HIBA_INGEST_SCOPE_DONE` line shows `"status":"complete"`, with no new `ASK_HIBA_INGEST_PROJECT_STALE` line. The line shows `"partial":false` only when no document of that project or space is held back, so a held-back document makes it `true` for an unrelated reason.
+Confirm the fix by starting a sync: the last `ASK_HIBA_INGEST_SCOPE_DONE` line of the project or space shows `"status":"complete"`, with no new `ASK_HIBA_INGEST_PROJECT_STALE` line.
 
 ??? note "Partial imports and access revocations"
 
@@ -272,11 +266,10 @@ Confirm the fix by starting a sync: the project or space's last `ASK_HIBA_INGEST
 
 ### A source asked for a wait of more than 1 hour while it was read
 
-The importer log has 1 `ASK_HIBA_INGEST_WAIT_TOO_LONG` line with the source, the project or space and `retryAfterSeconds`. No alarm and no email go out. That project or space ends the call with `failed` and `DocumentReadFailed`, the import is incomplete, and the last complete sync does not move. The documents already read stay written, and the document that was waiting is not counted as a failed read.
+The importer log has 1 `ASK_HIBA_INGEST_WAIT_TOO_LONG` line with the source, the project or space and `retryAfterSeconds`. No alarm and no email go out. That project or space ends the call with `failed` and `DocumentReadFailed`, the import is incomplete, and the last complete sync does not move.
 
-1. Do nothing at once. The next scheduled import resumes at the saved list of documents.
+1. Do nothing at once: the next scheduled import resumes at the saved list of documents.
 2. If the line comes back on 3 imports in a row, ask the owner of the GitLab or Confluence site whether a rate limit or an outage is active, and check the requests-per-minute setting of the source.
-3. If the last complete sync gets older than `indexWarnAfterHours`, the stale warning shows. It clears after the next import completes.
 
 ### A document is held back
 
@@ -285,11 +278,11 @@ A document was held back because it is not UTF-8 text, its metadata file is malf
 1. Read `ASK_HIBA_INGEST_HELD_BACK` in the importer log.
 2. Fix the document at the source.
 
-Confirm the fix after the next sync by checking no new `ASK_HIBA_INGEST_HELD_BACK` line appears for that document and `ASK_HIBA_INGEST_SCOPE_DONE` shows `"partial":false` (that holds only when no other document of the project or space is held back).
+Confirm the fix after the next sync: no new `ASK_HIBA_INGEST_HELD_BACK` line appears for that document, and `ASK_HIBA_INGEST_SCOPE_DONE` shows `"partial":false` when no other document of the project or space is held back.
 
 ??? note "Metadata size limit cause"
 
-    A metadata file that is too large is held back before it reaches Bedrock, usually because of a long URL or title. Shorten the title or path, or remove that document from the configured scope. The metadata budget and byte limit live in [Stage 4: Index](system/sync-reference.md#stage-4-index).
+    A metadata file that is too large is held back before it reaches Bedrock, usually because of a long URL or title. Shorten the title or path, or remove the document from the configured scope ([Stage 4: Index](system/sync-reference.md#stage-4-index)).
 
 ### The ingestion job cannot index some documents
 
@@ -308,29 +301,29 @@ A Knowledge Base ingestion job could not index 1 or more documents: `number_of_r
      --ingestion-job-id "$JOB_ID" --query 'ingestionJob.[status,statistics,failureReasons]'
    ```
 
-2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `AskHibaIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. We have not yet read this log group on a deployed system, so we do not know which field holds the reason for each document.
+2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `AskHibaIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. The field that holds the reason for each document is not yet known from a deployed system.
 3. If a reason names `identifiers`, stop and report it with the document keys, because code would need to change ([When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy) holds the cause list).
 4. Otherwise fix the document at the source, then [start ImportSource](operations.md#start-a-sync-by-hand).
 
-Confirm the fix on the next sync by checking `get-ingestion-job` returns status `COMPLETE` with `numberOfDocumentsFailed` equal to `0` and `IndexSource` ends `SUCCEEDED` with `"status":"indexed"`.
+Confirm the fix on the next sync: `get-ingestion-job` returns `COMPLETE` with `numberOfDocumentsFailed` equal to `0`.
 
 ### An ImportSource run times out
 
-An ImportSource run hit its 12-hour timeout. No email went out, because a step function cannot catch its own timeout. Its source lock stays until its expiry plus 960 s. This alarm counts over a period of 6 hours.
+An ImportSource run hit its 12-hour timeout. No email went out, because a step function cannot catch its own timeout. Its source lock stays until its expiry plus 960 s.
 
 1. Read the last child executions in the run history.
 2. Do not redrive (`SyncNoRedrive` denies redrive; start a new run instead). To see why redrive breaks the fixed lock expiry, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs).
 
-The next schedule recovers the lock after its expiry plus the 960 s drain ([When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run)), and each project or space resumes from its state file. Confirm recovery once the next ImportSource run acquires the lock (`"acquired":true`) and IndexSource ends `"status":"indexed"`.
+The next schedule recovers the lock after its expiry plus the 960 s drain ([When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run)). Confirm recovery when the next ImportSource run acquires the lock (`"acquired":true`) and IndexSource ends `"status":"indexed"`.
 
 ### An ImportSource run is stopped
 
-Someone stopped an ImportSource run. Its source lock and the old last complete sync stay. This alarm counts over a period of 6 hours.
+Someone stopped an ImportSource run. Its source lock and the old last complete sync stay.
 
 1. Confirm that the stop was intended.
 2. Stop any child execution that still runs, as step 4 of [Stop the sync](operations.md#stop-the-sync) describes.
 
-The lock recovers after the expiry plus 960 s, and each project or space resumes from its state file. Confirm `list-executions --status-filter RUNNING` for Map runs prints nothing, and the next run after expiry plus 960 s acquires the lock and completes.
+The lock recovers after the expiry plus 960 s. Confirm `list-executions --status-filter RUNNING` for Map runs prints nothing.
 
 ### The schedule cannot start ImportSource
 
@@ -339,24 +332,24 @@ EventBridge Scheduler could not start ImportSource for a source, and the event i
 1. Read the message in the queue. It holds the error, which is usually a permission or deploy problem.
 2. Fix it, delete the handled message from `ScheduleDlq`, then [start ImportSource by hand](operations.md#start-a-sync-by-hand).
 
-Confirm `ApproximateNumberOfMessages` on `ScheduleDlq` is `0`, and the manual (or next scheduled) ImportSource run ends `SUCCEEDED`.
+Confirm `ApproximateNumberOfMessages` on `ScheduleDlq` is `0`, and the run from step 2 ends `SUCCEEDED`.
 
 ### An IndexSource run times out
 
-An IndexSource run hit its 24-hour timeout. Its ingestion job can still be running, and its source lock stays until the next schedule reads Bedrock. This alarm counts over a period of 6 hours.
+An IndexSource run hit its 24-hour timeout. Its ingestion job can still be running, and its source lock stays until the next schedule reads Bedrock.
 
 1. Read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 2. Do not redrive: redrive is denied.
 
-Confirm recovery once no Bedrock ingestion job is active and the next ImportSource run acquires the lock and IndexSource ends `"status":"indexed"`.
+Confirm recovery when no Bedrock ingestion job is active and IndexSource ends `"status":"indexed"`.
 
 ### An IndexSource run is stopped
 
-Someone stopped an IndexSource run. Its source lock and the old last complete sync stay, and its ingestion job can still be running. This alarm counts over a period of 6 hours.
+Someone stopped an IndexSource run. Its source lock and the old last complete sync stay, and its ingestion job can still be running.
 
 1. Stop the ingestion job, or leave it: the next schedule skips the source while a job of that source is active.
 
-Confirm with `aws bedrock-agent get-ingestion-job` that the ingestion job has ended: `STOPPED`, `COMPLETE` or `FAILED`, and the next ImportSource run recovers the lock and completes.
+Confirm with `aws bedrock-agent get-ingestion-job` that the ingestion job has ended (`STOPPED`, `COMPLETE` or `FAILED`).
 
 ### An index request reaches the dead-letter queue
 
@@ -365,7 +358,7 @@ An index request reached `IndexSourceDlq` because the consumer could not start I
 1. Read the message and the consumer log.
 2. Fix the cause, then follow [Replay an index request](operations.md#replay-an-index-request).
 
-After replaying (IndexSource ends `SUCCEEDED` with `"outcome":{"status":"indexed"`) and deleting the message from `IndexSourceDlq`, confirm `ApproximateNumberOfMessages` is `0`.
+After replaying and deleting the message from `IndexSourceDlq`, confirm `ApproximateNumberOfMessages` is `0`.
 
 ### An index request waits in the queue
 
@@ -382,7 +375,7 @@ A source has no verified last complete sync in about 22 hours. The 22 hours come
 1. Check the last ImportSource and IndexSource runs in the Step Functions console, and any sync email.
 2. If the runs end in `Skipped` again and again, read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 
-The alarm watches for silence, so it treats missing data as a breach and stays in `ALARM` on a fresh stack until the first completed sync. Answers carry `index.stale: true` after `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md)), so the alarm warns before answers go stale. Confirm recovery by checking that `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}`, `source#<source>` shows a new `indexedAt`, and the alarm returns to `OK` and sends an OK email once CloudWatch evaluates that 2-hour period.
+The alarm treats missing data as a breach, so it stays in `ALARM` on a fresh stack until the first completed sync. Answers carry `index.stale: true` after `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md)). Confirm recovery when `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}` and `source#<source>` shows a new `indexedAt`; the alarm then clears after CloudWatch evaluates that 2-hour period.
 
 ??? example "How a source freshness alarm moves to ALARM and clears"
 
@@ -397,14 +390,14 @@ The alarm watches for silence, so it treats missing data as a breach and stays i
 
 ## Sync failure emails
 
-A failed run sends an email, and no alarm repeats it. The email holds the `source`, the `error` and the run, and the `error` field names the cause. The other source is never affected, and unless a row says otherwise, the next scheduled run retries by itself.
+A failed run sends an email, and no alarm repeats it. The email holds the `source`, the `error` and the run. The other source is never affected, and unless a row says otherwise, the next scheduled run retries by itself.
 
 - An import that fails ends in `ImportFailed`, with the subject "ask-hiba sync: import failed" and the state `NotifyImportFailed`.
 - An index run that fails ends in the state `IndexFailed` (error `IndexFailed`), with the subject "ask-hiba sync: index failed" and the state `NotifyIndexFailed`.
 
 !!! note "When a failed sync sends no email"
 
-    In 2 accepted-risk cases a failed sync sends no email: when `NotifyImportFailed` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit. To see the event counts, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs). The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
+    A failed sync sends no email when `NotifyImportFailed` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit ([Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs)). The source freshness alarm still fires after about 22 hours.
 
 ### "ask-hiba sync: import failed"
 
@@ -429,7 +422,7 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 
 ### A lock record that cannot be read
 
-The code never writes an unreadable time, so report the item to the Developer, with what you know about how the record got there. The record cannot show who holds the source, so check it from outside before anyone deletes it. This is a step for the Owner:
+The code never writes an unreadable time, so report the item to the Developer. The record cannot show who holds the source, so the Owner checks from outside before anyone deletes it:
 
 1. In Step Functions, confirm that no ImportSource or IndexSource execution of that source is running. The command in [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs) lists the running executions of both machines.
 2. In Bedrock, confirm that no ingestion job of the data source of that source is active (`aws bedrock-agent list-ingestion-jobs` for the knowledge base and the data source; no job `STARTING`, `IN_PROGRESS` or `STOPPING`).
@@ -440,7 +433,7 @@ The next scheduled import then acquires the source.
 
 Do not delete a kept lock while an importer call can still run. After a failed `MarkLockDraining`, the record has no `draining` mark, so a late importer call can still pass its owner check until the expiry.
 
-`DocumentReadFailed` is not an email. An importer call returns it as a result when a listed document stayed unread (below 3 runs). The import is then incomplete, so the index request goes out with `importComplete: false` and the last complete sync does not move. A document that fails in 3 runs is held back instead (`ASK_HIBA_INGEST_HELD_BACK`, reason `unread-3-runs`).
+`DocumentReadFailed` is not an email: an importer call returns it when a listed document stayed unread (below 3 runs). The index request then goes out with `importComplete: false` and the last complete sync does not move. A document that fails in 3 runs is held back instead (`ASK_HIBA_INGEST_HELD_BACK`, reason `unread-3-runs`).
 
 ### "ask-hiba sync: index failed"
 
@@ -459,19 +452,11 @@ A successful commit whose freshness metric failed is not an email. The log has `
 
 ## Feedback emails
 
-The EventBridge Pipe `FeedbackNotify`, which reads the stream of `FeedbackTable`, publishes a message to the `OpsAlerts` topic, which emails the alert address. The Pipe sets no subject, so the email subject is the SNS default, "AWS Notification Message", and a mail rule can match `"report": "thumbs-down"` in the body.
+The EventBridge Pipe `FeedbackNotify`, which reads the stream of `FeedbackTable`, publishes a message to the `OpsAlerts` topic, which emails the alert address. The Pipe sets no subject, so the email subject is the SNS default, "AWS Notification Message"; a mail rule can match `"report": "thumbs-down"` in the body. Only items with `verdict = down` pass the filter. The body is JSON: `{"report": "thumbs-down", "traceId", "timestamp", "category", "comment"}`. A missing `category` or `comment` is `""`. The email never shows an IP address or the question, and Feedback stores no IP address.
 
-Only items with `verdict = down` pass the filter.
+A repeated thumbs-down on the same answer sends another email. There is no daily cap. To read the full report, open `FeedbackTable` in the console and get the item `pk = <traceId>`. To read the question, search `/ask-hiba/audit-retrieval` for the `traceId`, as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
 
-The body is JSON: `{"report": "thumbs-down", "traceId", "timestamp", "category", "comment"}`. A missing `category` or `comment` is `""`. The email never shows an IP address or the question, and Feedback stores no IP address.
-
-A repeated thumbs-down on the same answer sends another email. There is no daily cap.
-
-To read the full report, open `FeedbackTable` in the console and get the item `pk = <traceId>`. To read the question, search `/ask-hiba/audit-retrieval` for the `traceId`, as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
-
-A record that cannot be delivered goes to the queue `FeedbackNotifyDlq`, as [A thumbs-down email is lost](#a-thumbs-down-email-is-lost) describes.
-
-The Pipe writes errors to its own log group at level `ERROR`, without the record, so no comment text goes into logs.
+A record that cannot be delivered goes to `FeedbackNotifyDlq` ([A thumbs-down email is lost](#a-thumbs-down-email-is-lost)). The Pipe writes errors to its own log group at level `ERROR`, without the record, so no comment text goes into logs.
 
 To stop the emails, run `aws pipes stop-pipe --name <pipe name>`. To start them again, run `aws pipes start-pipe --name <pipe name>`. The name is in the CloudFormation resources of `AskHibaRetrievalStack` (`FeedbackNotify`).
 

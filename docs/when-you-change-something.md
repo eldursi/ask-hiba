@@ -1,6 +1,6 @@
 # When you change something
 
-In order to keep the docs in line with the code, update the files that each row below names for the kind of change you made, and run the test that checks it. The rules for a folder are in its `AGENTS.md`; the code behind each row is on the [Code page](system/code.md#interfaces-and-implementations).
+In order to keep the docs in line with the code, update the files that each row below names for the kind of change you made, and run the test that checks it. The rules for a folder are in its `AGENTS.md`.
 
 ## Where to change the code
 
@@ -25,22 +25,22 @@ In order to keep the docs in line with the code, update the files that each row 
 
 ## Update a dependency
 
-To update a dependency, we run `pnpm update <package>` in the install root that declares it (the repository root, or `frontend/`), and commit the changed lock file. pnpm applies the 7-day release age, so it picks the newest release that is at least 7 days old. A new package needs the Owner's approval. Then we run the green checkpoint (plus the frontend checks for a frontend package, see [Developer getting started](developer-getting-started.md#run-the-green-checkpoint)) and `pnpm audit --prod --audit-level=high` in the changed root, the same command that the `dependency-audit` CI job runs in both roots.
+To update a dependency, we run `pnpm update <package>` in the install root that declares it (the repository root, or `frontend/`), and commit the changed lock file. pnpm applies the 7-day release age, so it picks the newest release that is at least 7 days old. A new package needs the Owner's approval. Then we run the [green checkpoint](developer-getting-started.md#run-the-green-checkpoint) (with the frontend checks for a frontend package) and `pnpm audit --prod --audit-level=high` in the changed root, as the `dependency-audit` CI job does.
 
 ### Maintain vendored assets
 
-We store 2 third-party assets in the repository, because the docs must render offline and behind a firewall. No package manager tracks them, so `pnpm audit` cannot see them, and a refresh is a manual copy.
+We store 2 third-party assets in the repository, because the docs must render offline and behind a firewall. `pnpm audit` cannot see them, and a refresh is a manual copy.
 
 | Asset | Version | Detail |
 |---|---|---|
-| `docs/javascripts/mermaid.min.js` (3,565,102 bytes) | Mermaid 11.16.0, the version string in the bundle | It loads before the theme's own loader, which stops the theme from fetching Mermaid from unpkg at view time |
-| `docs/stylesheets/fonts/*.woff2` and `docs/stylesheets/fonts.css` | Inter and IBM Plex Mono, latin and latin-ext subsets | Downloaded from Google Fonts by `node scripts/vendor-fonts.mjs`, which needs network access and which you run by hand to refresh |
+| `docs/javascripts/mermaid.min.js` (3,565,102 bytes) | Mermaid 11.16.0, the version string in the bundle | It loads before the theme's loader, so the theme does not fetch Mermaid from unpkg |
+| `docs/stylesheets/fonts/*.woff2` and `docs/stylesheets/fonts.css` | Inter and IBM Plex Mono, latin and latin-ext subsets | Downloaded from Google Fonts by `node scripts/vendor-fonts.mjs` (needs network access; run by hand to refresh) |
 
 ## Docs to update with a change
 
 ### Pages to update for each kind of change
 
-Where a test checks the update, it fails when you forget a page. Where no test exists, you must remember the page yourself. After the updates, run the green checkpoint as [Developer getting started](developer-getting-started.md#run-the-green-checkpoint) describes.
+Where a test checks the update, it fails when you forget a page. After the updates, run the [green checkpoint](developer-getting-started.md#run-the-green-checkpoint).
 
 | The change | Pages to update | The check that fails if you forget |
 |---|---|---|
@@ -54,7 +54,7 @@ Where a test checks the update, it fails when you forget a page. Where no test e
 | Add or change a setting | Its row in the [configuration reference](deploy/configuration-reference.md). A query Lambda setting also needs its row in `contracts/query-settings.ts`. A production setting the Owner chooses also needs [1. Prepare](deploy/prepare.md). | `tests/architecture/env-contract.architecture.test.ts` and `contracts/query-settings.test.ts` for the code; `tests/doc-drift.test.ts` checks `configuration-reference.md` keys and query defaults. |
 | Change a message a user sees | [Chat messages and when they show](system/chat-messages.md), the page that lists the wording, and its screenshot in `docs/assets/chat-messages/` when the change is visible. The [glossary](glossary.md) when the message is a defined term, such as the refusal text. | The frontend tests check the text in the code. No test checks the page. |
 | Change a limit or a default | The page that owns that fact, and each page that the table [Where each fact is written](#where-each-fact-is-written) names for it. Then search the repo for the old value in case a copy was added. | Sync hours, CI jobs, and `configuration-reference.md` keys and query defaults are checked (`tests/doc-drift.test.ts`). Other values: no check. |
-| Add a docs page | A menu entry in `mkdocs.yml`, a link in its section on the [docs home](index.md), and at least one link from another page. | `tests/docs-site-links.test.ts` (menu, docs home and inbound link) |
+| Add a docs page | A menu entry in `mkdocs.yml`, a link in its section under All pages on the [docs home](index.md), and at least one link from another page. | `tests/docs-site-links.test.ts` (menu, docs home and inbound link) |
 | Move or rename a docs page | Its menu entry, its docs home link, every link to it, and the `AGENTS.md` lines that name it. | `zensical build --strict` (`pnpm run docs:check`), `tests/docs-site-links.test.ts` (relative links and anchors from non-`docs/` Markdown). |
 | Rename a heading | Update every link to its anchor (or keep a compatibility `<a id="..."></a>` anchor if external pages link it). | `zensical build --strict` for links inside the site, and `tests/docs-site-links.test.ts` for relative Markdown links from outside `docs/`. |
 | Add or change an ADR | The ADR file from the [template](adr/template.md) and the rules in the [writing style](writing-style.md); its row in the [ADR index](adr/index.md); its menu entry. | `zensical build --strict` and `tests/docs-site-links.test.ts` |
@@ -63,9 +63,7 @@ Where a test checks the update, it fails when you forget a page. Where no test e
 
 ### Where each fact is written
 
-Each fact has one home page, and other pages link to that page instead of repeating the fact ([Writing style](writing-style.md#pages-and-links)).
-
-The table below gives the home page of each fact that has a number. When you change one of these values in the code, update its home page.
+Each fact has one home page ([Writing style](writing-style.md#pages-and-links)). When you change one of the values below in the code, update its home page.
 
 | Fact | Home page | Code home |
 |---|---|---|
@@ -89,27 +87,25 @@ The table below gives the home page of each fact that has a number. When you cha
 | Cost control failures and their gaps | [Cost](system/cost.md#what-the-limits-do-not-cover) | `infra/constructs/cost-control-construct.ts` |
 | The probe commands and their R ids | [Probe recipes](probe-recipes.md) | none |
 
-The facts in the table below are written on more than one page on purpose: a procedure step needs the value, a quoted message or script output contains it, a calculation uses it, or an operations page tells the Owner how long to wait. When you change one of these values, update the home page and every page in the last column.
+These facts are also written on other pages on purpose, because a step, a quoted output, a calculation or a wait needs the value. When you change one, update the home page and every page in the last column.
 
 | Fact | Also stated on, and why |
 |---|---|
-| The sync schedule hours | [AWS architecture](system/architecture.md#how-a-sync-keeps-the-index-up-to-date), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the sync resumes), [Importing and indexing](system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) (the schedule labels). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
-| Sync timing | [Alarms](RUNBOOK.md) (what each alarm means and when the lock frees), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (how long a source stays locked), [Sync reference](system/sync-reference.md#sync-machines-state-by-state) (the state and resource labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
-| Import rates and the highest concurrency | [1. Prepare](deploy/prepare.md) (what the defaults mean when the Owner gives numbers); [Failure modes: document path](system/failure-modes-document-path.md) (the rule per source). |
-| Daily cap code default 40 | [Update the dev account](deploy-dev-from-a-laptop.md) (the quick check output) and `scripts/quick-check.mjs`, which prints it. |
-| Grounding threshold 0.6 | [Update the dev account](deploy-dev-from-a-laptop.md) and [Set up a new dev account](new-dev-account.md) (the `--context` flag); [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) (the reason for the value). |
-| Production cap 125 and budget 263 USD; conversation window 6; 20 passages to the model and 100 Rerank candidates; temperature 0.2 and 800 output tokens; 512 tokens per chunk; 4,000 characters; 25 s | [Cost](system/cost.md) (the inputs of the cost calculation). |
-| The reranker model that dev and production use (home: [Configuration reference](deploy/configuration-reference.md), the `rerankerModelArn` row) | [1. Prepare](deploy/prepare.md) (the production setup and the Marketplace steps for the model), [Set up a new dev account](new-dev-account.md) (the dev setup, which links to those steps), and [Cost](system/cost.md) (the Rerank price row). |
-| Budget defaults 84 and 20 USD; conversation window 6 | [1. Prepare](deploy/prepare.md) (when to keep the default, and the follow-up cost rule). |
-| The budget rules: monthly (`dailyCap` × 30 × 0.07 USD, keep 84 if ≤ 84) and daily (`dailyCap` × 0.07 USD, keep 20 if ≤ 20) (home: [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)) | [1. Prepare](deploy/prepare.md) (the Owner computes production budgets); [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) (the reason for the rule). |
+| The sync schedule hours | [AWS architecture](system/architecture.md#how-a-sync-keeps-the-index-up-to-date), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the sync resumes), [Importing and indexing](system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
+| Sync timing | [Alarms](RUNBOOK.md), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the lock frees), [Sync reference](system/sync-reference.md#sync-machines-state-by-state) (state labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
+| Import rates and the highest concurrency | [1. Prepare](deploy/prepare.md); [Failure modes: document path](system/failure-modes-document-path.md). |
+| Daily cap code default 40 | [Update the dev account](deploy-dev-from-a-laptop.md) and `scripts/quick-check.mjs`, which prints it. |
+| Grounding threshold 0.6 | [Update the dev account](deploy-dev-from-a-laptop.md) and [Set up a new dev account](new-dev-account.md) (the `--context` flag); [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md). |
+| Production cap 125 and budget 263 USD; conversation window 6; 20 passages and 100 Rerank candidates; temperature 0.2 and 800 output tokens; 512 tokens per chunk; 4,000 characters; 25 s | [Cost](system/cost.md) (the cost calculation). |
+| The reranker model (home: [Configuration reference](deploy/configuration-reference.md), the `rerankerModelArn` row) | [1. Prepare](deploy/prepare.md), [Set up a new dev account](new-dev-account.md) and [Cost](system/cost.md) (the Rerank price row). |
+| Budget defaults 84 and 20 USD; the budget rules: monthly (`dailyCap` × 30 × 0.07 USD, keep 84 if ≤ 84) and daily (`dailyCap` × 0.07 USD, keep 20 if ≤ 20) (home: [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)) | [1. Prepare](deploy/prepare.md) (the Owner computes production budgets); [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md). |
 
 ## Update the repo explorer and walkthrough players
 
-The [repo explorer](system/repo-explorer.html) is generated from 3 files in `scripts/repo-explorer/`, and the walkthrough players come from `docs/javascripts/players.js`. Edit the file that owns the part you changed.
+The [repo explorer](system/repo-explorer.html) is generated from `map.json`, `code-path-map.json` and `template.html` (views and their text) in `scripts/repo-explorer/`; the walkthrough players come from `docs/javascripts/players.js`. Edit the file that owns the part you changed.
 
 - `map.json` holds the Files tab. Each entry has a `path`, a `type` (`file` or `folder`), a `summary`, `details` and a `key` list of symbols (or test titles, or headings for a Markdown file) that occur in that file.
 - `code-path-map.json` holds the Code path map tab. Each citation names a file and an anchor string that must occur on exactly 1 line of that file.
-- `template.html` holds the views and their text.
 
 | What you want to change | File to edit | Rebuild needed |
 |---|---|---|
@@ -128,13 +124,11 @@ The [repo explorer](system/repo-explorer.html) is generated from 3 files in `scr
    zensical build --strict
    ```
 
-   To inspect the result in a browser, run `zensical serve` and open the Repo explorer from the site menu.
-
-The pre-commit hook (`scripts/git-hooks/pre-commit`, installed by `pnpm install`) runs the same sync, stages `map.json` and the page, and prints a warning for each placeholder summary. It blocks the commit only when a `key` symbol or a symbol that the [Code tour](system/code-tour.md) cites no longer occurs in its file, because a sync cannot fix that: correct the symbol in `map.json` or in the tour.
+The pre-commit hook (`scripts/git-hooks/pre-commit`, installed by `pnpm install`) runs the same sync, stages `map.json` and the page, and warns for each placeholder summary. It blocks the commit only when a `key` symbol or a symbol that the [Code tour](system/code-tour.md) cites no longer occurs in its file: correct the symbol in `map.json` or in the tour.
 
 ## Where a new page goes
 
-A new page goes in the menu section whose readers ask its question, with a menu entry in `mkdocs.yml`, a link in its section under All pages on the [docs home](index.md), and at least one link from another page. `tests/docs-site-links.test.ts` fails when one of the 3 is missing.
+A new page goes in the menu section whose readers ask its question (the menu entry, docs home link and inbound link are in the table above).
 
 | Section | The page answers a question of |
 |---|---|

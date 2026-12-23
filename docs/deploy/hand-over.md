@@ -1,14 +1,14 @@
 # 3. Verify and go live
 
-Start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Complete the 4 account setup steps (alert email, tokens, cost tag, read-only Owner AWS role), then run the checks. We do not know which live checks ran in the legacy production stacks, so run all of them on the new stacks.
+In order to turn the 2 created stacks into a verified service, complete the 4 account setup steps (alert email, tokens, cost tag, read-only Owner AWS role) once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md), then run the checks. We do not know which live checks ran in the legacy production stacks, so run all of them on the new stacks.
 
-Each question that the API accepts counts against the Daily question cap, including when it ends in a Refusal. Keep the questions you ask in these checks few, and note how many you used.
+Each question that the API accepts counts against the Daily question cap, including when it ends in a Refusal. Keep the questions you ask few, and note how many you used.
 
-The alarm names below are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
+The alarm names below are the middle part of the real name: CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
 
 ## Rights of your own identity
 
-Your AWS identity (or an AWS admin running the commands with you) needs these rights for the verification commands below. The read-only Owner AWS role and the CI identity have their own tables.
+Your AWS identity (or an AWS admin running the commands with you) needs these rights for the commands below.
 
 | Right | Used by |
 |---|---|
@@ -25,11 +25,9 @@ Your AWS identity (or an AWS admin running the commands with you) needs these ri
 <a id="steps-other-people-do-first"></a>
 ## Account setup before the first sync
 
-Complete these 4 steps first, coordinating with an AWS admin or token holder where a step requires separate permissions.
-
 ### Confirm the alert email
 
-The alarms, the sync failure emails and the thumbs-down reports all go to the ops topic, the SNS topic `OpsAlerts` that emails the address in `opsAlertEmail`, so its subscription must be confirmed first. AWS sends a "Subscription Confirmation" email to that address, and the person who reads that inbox (item 6 in [1. Prepare](prepare.md)) clicks the link in it.
+The alarms, the sync failure emails and the thumbs-down reports all go to the SNS topic `OpsAlerts`, which emails the address in `opsAlertEmail`. AWS sends a "Subscription Confirmation" email to that address, and the person who reads that inbox (item 6 in [1. Prepare](prepare.md)) clicks the link in it.
 
 ```bash
 aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint=='<alert email>'].SubscriptionArn" --output text
@@ -39,7 +37,7 @@ The command prints an ARN, not `PendingConfirmation`.
 
 ### Put the tokens into their secrets
 
-No configured source can sync until its token is in AWS. The deploy creates 2 secrets in `AskHibaIngestionStack` with a random placeholder value, and the person from item 4 in Prepare replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. CloudFormation generates the secret names, so you find each secret by its logical id.
+The deploy creates 2 secrets in `AskHibaIngestionStack` with a random placeholder value, and the person from item 4 in Prepare replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. You find each secret by its logical id.
 
 | Source | Logical id | Value (JSON) |
 |---|---|---|
@@ -50,9 +48,7 @@ No configured source can sync until its token is in AWS. The deploy creates 2 se
 > into shell history and shows it in `ps` while the call runs. Read it with `read -r` while `stty -echo` hides the input, into a
 > file that `umask 077` makes private, and pass `file://`.
 
-The token holder runs this block in their own shell, with the secret ids that you give them (or have the person with AWS admin rights run the 2 `describe-stack-resources` commands first). Run only the parts for the sources you use.
-
-The shell refuses to overwrite an existing token file. If that happens, stop and inspect the existing file before you remove it and try again. If a command fails or you interrupt it, run `stty echo` to show typed input again, remove the temporary file and run `unset TOKEN` before you try again.
+The token holder runs this block in their own shell, with the secret ids that you give them (or the person with AWS admin rights runs the 2 `describe-stack-resources` commands first), only for the sources you use. The shell refuses to overwrite an existing token file; if that happens, inspect the file before you remove it. If a command fails or you interrupt it, run `stty echo`, remove the temporary file and run `unset TOKEN` before you try again.
 
 ```bash
 GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name AskHibaIngestionStack --region eu-west-1 \
@@ -75,13 +71,13 @@ stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
 rm -P cf.json                              # macOS; use `shred -u` on Linux and in CloudShell
 ```
 
-Replace `svc@you.co` with the email of the Confluence service account. Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends an email, "ask-hiba sync: import failed", which is expected at this point.
+Replace `svc@you.co` with the email of the Confluence service account. Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends the email "ask-hiba sync: import failed", which is expected until the tokens are in.
 
 ### Activate the cost tag
 
-The budgets count only spend tagged `project=ask-hiba`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account (item 7 in Prepare) does this step there. In a standalone account, an AWS admin does it. Do it before Users get access.
+The budgets count only spend tagged `project=ask-hiba`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account (item 7 in Prepare) does this step there; in a standalone account, an AWS admin does it. Do it before Users get access.
 
-Once the stacks exist, the review job refuses to write the review artifact that the deploy job requires, while the tag is inactive. Therefore any later deploy, such as the one that turns on the sync schedules, needs this step first.
+While the tag is inactive and the stacks exist, the review job refuses to write the review artifact that the deploy job requires, so any later deploy needs this step first.
 
 1. Wait until the stacks exist. A new tag key can take up to 24 hours to appear on the Cost allocation tags page after the first resource with that tag exists.
 2. Run:
@@ -92,7 +88,7 @@ Once the stacks exist, the review job refuses to write the review artifact that 
    ```
 
 3. Read `Errors` in the output. `"Errors": []` means the request worked. An entry with `TagKeysNotFoundException` means Billing does not know the key `project` yet. Wait some hours and run step 2 again, within the 24 hours.
-4. Activation takes effect at once. Cost Explorer shows the change after up to 24 more hours.
+4. Cost Explorer shows the change after up to 24 more hours.
 
 ```bash
 aws ce list-cost-allocation-tags --tag-keys project --region us-east-1 --query "CostAllocationTags[0].Status" --output text
@@ -102,10 +98,10 @@ The command prints `Active`. If the CI identity cannot read the tag status, the 
 
 ### Create the Owner's AWS role
 
-The Owner needs a least-privilege AWS role that reads the audit logs, the feedback table and the corpus bucket. Only this role holds `logs:Unmask` ([personal data and retention](../system/data-flow-inventory.md)). The repository does not define the role, so create it in IAM in the account `<ACCOUNT_ID>` (with an AWS admin if needed) and note its ARN.
+The Owner needs a least-privilege AWS role that reads the audit logs, the feedback table and the corpus bucket. Only this role holds `logs:Unmask` ([personal data and retention](../system/data-flow-inventory.md)). The repository does not define the role, so create it in IAM in the account (with an AWS admin if needed) and note its ARN.
 
 1. Take the sign-in from item 11 in Prepare, for example an IAM Identity Center group. The role trusts only that sign-in.
-2. Give the role the rights in the table below. They cover the read-only commands of the [alarm runbook](../RUNBOOK.md) and the [operations procedures](../operations.md) and nothing else. The repository holds no policy for this role, and we have not checked each action against the IAM reference, so check each action there and report what you find.
+2. Give the role the rights in the table below. They cover the read-only commands of the [alarm runbook](../RUNBOOK.md) and the [operations procedures](../operations.md) and nothing else. We have not checked each action against the IAM reference, so check each action there and report what you find.
 
    | Right | Resource | Why |
    |---|---|---|
@@ -120,7 +116,7 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
    | `bedrock:GetIngestionJob`, `bedrock:ListDataSources` | The Knowledge Base | Reading the failure reasons of an ingestion job |
    | `scheduler:ListSchedules`, `scheduler:GetSchedule` | The sync schedules | Reading the state of a schedule |
 
-   The operations procedures also hold actions that change the system: start a sync, set or clear the Spend stop, delete objects, stop the feedback emails and disable a schedule. This read-only role does not hold them.
+   This read-only role does not hold the actions of the operations procedures that change the system (start a sync, set or clear the Spend stop, delete objects, stop the feedback emails, disable a schedule).
 
 3. Attach the managed policy `SyncNoRedrive` (created by `AskHibaIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
 
@@ -129,13 +125,13 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
      --query "StackResources[?contains(LogicalResourceId,'SyncNoRedrive')].PhysicalResourceId" --output text
    ```
 
-Confirm that you can assume the read-only role and run a query on `/ask-hiba/audit-retrieval`, and confirm that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync.
+Confirm that you can assume the read-only role, run a query on `/ask-hiba/audit-retrieval`, and that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync.
 
 ## Set up the deployed system
 
 ### Set the names that the checks use
 
-The checks below use 2 names: the query function and the API URL. First find the query function in `AskHibaRetrievalStack`:
+Find the query function in `AskHibaRetrievalStack`:
 
 ```bash
 aws cloudformation list-stack-resources --region eu-west-1 --stack-name AskHibaRetrievalStack \
@@ -152,7 +148,7 @@ ASK_HIBA_BASE_URL="$(aws ssm get-parameter --region eu-west-1 --name /ask-hiba/q
 
 ### Give the API URL to the Backstage owner
 
-Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later steps that ask a question in Backstage need them. The Backstage owner from item 10 in Prepare installs them as described in the Backstage plugin guide, `frontend/packages/backstage-plugin-ask-hiba/README.md`.
+Users reach HIBA only through the 2 HIBA plugins in Backstage. The Backstage owner from item 10 in Prepare installs them as the Backstage plugin guide, `frontend/packages/backstage-plugin-ask-hiba/README.md`, describes.
 
 1. Send the API URL to the Backstage owner, without the last `/`. Print it with:
 
@@ -160,14 +156,11 @@ Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later ste
    echo "${ASK_HIBA_BASE_URL%/}"
    ```
 
-2. The Backstage owner installs both plugins and sets `askHiba.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe.
-3. The Backstage owner runs section 4, "Quick check", of that guide.
-
-The Backstage owner reports the result that section 4 of the guide describes. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
+2. The Backstage owner installs both plugins and sets `askHiba.apiBaseUrl` to that URL (sections 1 to 3 of the guide), runs section 4, "Quick check", and reports its result. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
 
 ### Check that the model profile has the cost tag
 
-The budgets see model spend only when the query function calls the tagged copy of the model profile. Therefore its `MODEL_ARN` must be an `application-inference-profile` ARN with the tag `project=ask-hiba`.
+The query function's `MODEL_ARN` must be an `application-inference-profile` ARN with the tag `project=ask-hiba`, or the budgets miss the model spend.
 
 ```bash
 aws lambda get-function-configuration --region eu-west-1 --function-name "$QUERY_FN" \
@@ -177,11 +170,11 @@ aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <MODEL_ARN>
 
 The first command prints `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:application-inference-profile/<id>`, and the second, with that ARN, prints `ask-hiba`.
 
-If `modelArn` in `deployment/production.json` is the company's own application inference profile, CDK uses it unchanged and adds no tag, so the first command prints that ARN. If the second command then prints nothing, stop and report: without the tag the budgets miss the model spend.
+If `modelArn` in `deployment/production.json` is the company's own application inference profile, CDK adds no tag and the first command prints that ARN. If the second command then prints nothing, stop and report.
 
 ### Run the first sync
 
-The first sync copies the configured documents into the search index and is the only check that confirms the paths, keys, URLs and tokens work end to end. To follow each step of a sync, read [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing. We have not measured the import throughput.
+The first sync is the only check that confirms the paths, keys, URLs and tokens work end to end; [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes each step. Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing.
 
 ??? example "The first sync, step by step"
 
@@ -221,13 +214,13 @@ The first sync copies the configured documents into the search index and is the 
 
    A `ASK_HIBA_INGEST_PROJECT_STALE` line, the email "ask-hiba sync: import failed", or the alarm `GitLabImportStaleProjectAlarm` (for Confluence `ConfluenceImportStaleProjectAlarm`) means that a path, a key, a URL or a token is wrong, or that a GitLab project has an empty repository. [When a deploy step fails](when-a-step-fails.md#after-the-deploy) names the fix.
 3. Repeat steps 1 and 2 with `{"source":"confluence"}`, `confluence-$RUN` and a new run name, if Confluence is a source.
-4. Once CloudWatch evaluates the 2-hour period that contains the completed sync's `LastCompleteSyncUpdated` metric, the freshness alarm of each source leaves `ALARM`. A single completed sync is enough. The alarms are `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. To read how the freshness alarm works and what to check when it stays in `ALARM`, see [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
+4. Once CloudWatch evaluates the 2-hour period that contains the completed sync's `LastCompleteSyncUpdated` metric, the freshness alarm of each source (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`) leaves `ALARM`. If it stays, see [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
 
 ### Turn on the sync schedules
 
 The schedules stay off until a manual sync with the real tokens has completed. When every configured source has synced, set `"syncSchedulesEnabled": true` in `deployment/production.json` and deploy again, as [Deploy a new version to stacks that exist](change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) describes.
 
-You can do the next steps first and come back to this one. The schedules then start the sync of each source at 2 fixed times a day. To see the times, read the [Importing and indexing page](../system/importing-and-indexing.md#how-a-sync-starts).
+The schedules then start the sync of each source at 2 fixed times a day ([times](../system/importing-and-indexing.md#how-a-sync-starts)). You can do the next steps first and come back to this one.
 
 ## Checks you run
 
@@ -235,7 +228,7 @@ Record each command below and its output.
 
 ### Ask 1 question and run the quick check
 
-To check that a question gets a cited answer from the indexed pages, ask a question that an indexed page answers, with the `curl` call of [IAM-1](../release-checks.md#iam-1-a-question-answers-with-a-citation). The `index` of the reply shows `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
+Ask a question that an indexed page answers, with the `curl` call of [IAM-1](../release-checks.md#iam-1-a-question-answers-with-a-citation). The `index` of the reply shows `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 
 Run the quick check with the question that worked. It also checks that a question outside the indexed documentation is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
 
@@ -244,8 +237,6 @@ Run the quick check with the question that worked. It also checks that a questio
   ```
 
   The check exits 0. It prints how many questions of the Daily question cap it used; report its summary.
-
-You can also run the Bruno collection against production, as [Query the API directly](../call-the-api-by-hand.md#against-production) describes. It is optional.
 
 ### Check the alarms and the alert email
 
@@ -258,7 +249,7 @@ for STACK in AskHibaIngestionStack AskHibaRetrievalStack; do
 done
 ```
 
-The alert email is confirmed in the step "Confirm the alert email", and no alarm is in `ALARM` except the one case below.
+No alarm is in `ALARM` except the one case below.
 
 - The freshness alarm of a source (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`) stays in `ALARM` until the first completed sync of that source (step 4 of [Run the first sync](#run-the-first-sync)). If it stays in `ALARM` more than 4 hours after the first sync ended, follow [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 - For any other alarm in `ALARM`, read its row in the [alarm runbook](../RUNBOOK.md), then stop and report.
@@ -280,18 +271,18 @@ The page shows an answer with at least 1 citation link.
 
 ### Run the release checks and the access checklist
 
-The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points to verify before Users get access. If you have no dev account, skip the dev steps of [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release). Read API-1 and FB-1 in the `deployment:review` job log of the deploy, then run the other release checks now, and record each command and its full output. Then work through the list "Before access opens". Some points of that list involve another person, such as the Backstage owner. Point 11 has no procedure in the repository, and parts of points 5, 9 and 12 have none either. Note each point that still needs a check.
+The [release checks](../release-checks.md) hold the list of points to verify before Users get access. If you have no dev account, skip the dev steps of [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release). Read API-1 and FB-1 in the `deployment:review` job log of the deploy, run the other release checks now, and record each command and its full output. Then work through the list "Before access opens". Point 11 has no procedure in the repository, and parts of points 5, 9 and 12 have none either; note each point that still needs a check.
 
 ### Build the company evaluation set
 
-The Evaluation set measures answer quality, and the Evaluation reports its score without blocking anything. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes.
+Build the Evaluation set after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes. The Evaluation reports its score without blocking anything.
 
 <a id="report-and-hand-over"></a>
 <a id="report-to-the-owner"></a>
 <a id="what-to-hand-over-and-to-whom"></a>
 ## Go-live checklist
 
-Confirm each item below is recorded and verified. A person makes the decision to open access (never an agent), and as [Before access opens](../release-checks.md#before-access-opens) requires, access stays closed while any check failed or any point lacks evidence. Once HIBA is open, ongoing alerts and procedures live in [Alarms](../RUNBOOK.md) and [Operations](../operations.md).
+A person decides to open access (never an agent), and as [Before access opens](../release-checks.md#before-access-opens) requires, access stays closed while any check failed or any point lacks evidence. Confirm each item below is recorded and verified.
 
 - The ARN of the read-only Owner AWS role, with `SyncNoRedrive` attached to every role a person or agent uses that can redrive the sync.
 - An operational write role and a permanent incident contact, assigned and recorded ([Status, risks and owner actions](../system/status-and-risks.md#operations), rows 5.1 and 5.6). The documented Owner AWS role is read-only.
