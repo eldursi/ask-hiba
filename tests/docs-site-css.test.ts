@@ -16,6 +16,27 @@ it('keeps the roof wordmark in Dunelm green in both themes', () => {
   expect(readDoc('scripts/repo-explorer/template.html')).not.toMatch(/\.brand img\s*\{[^}]*filter:/);
 });
 
+it('does not hide the home page navigation drawer below the desktop breakpoint', () => {
+  // The theme emits a hidden sidebar on the home page and displays it as a drawer on mobile.
+  // An unconditional display:none overrides that behaviour, leaving only the dimmed overlay.
+  const css = extraCss();
+  const [baseCss, desktopCss] = css.split('@media screen and (min-width: 76.25em)');
+  expect(baseCss).not.toMatch(/\.md-sidebar--primary\[hidden\][^{]*\{\s*display:\s*none/);
+  expect(desktopCss).toMatch(/\.md-sidebar--primary\[hidden\]\s*\{\s*display:\s*none/);
+});
+
+it('leaves hidden mobile header controls under the theme display rules', () => {
+  const iconRule = extraCss().match(/\.md-header__button\.md-icon\s*\{([^}]+)\}/);
+  expect(iconRule?.[1] ?? '').not.toMatch(/display:/);
+});
+
+it('lets the walkthrough layout override the theme visible-list display rule', () => {
+  // The theme uses .md-typeset ol:not([hidden]); including ol gives our later rules equal specificity.
+  const rules = [...extraCss().matchAll(/\.md-typeset ol\.hiba-question-steps\s*\{([^}]+)\}/g)].map((m) => m[1]!);
+  expect(rules.some((rule) => rule.includes('display: flex'))).toBe(true);
+  expect(rules.some((rule) => rule.includes('display: grid'))).toBe(true);
+});
+
 describe('home page role cards CSS matches docs/index.md', () => {
   it('keeps the full name, labelled static example and 6 task guides on the home page', () => {
     const index = readDoc('docs/index.md');
