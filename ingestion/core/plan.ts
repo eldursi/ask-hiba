@@ -60,7 +60,7 @@ interface ObjectWrite {
 type HoldReason = Exclude<HeldBackReason, 'unread-3-runs'>;
 
 /** What to do with 1 document. */
-export type Change =
+type Change =
   | {
       readonly kind: 'write';
       readonly key: string;
@@ -78,7 +78,7 @@ export type Change =
   | { readonly kind: 'hold'; readonly key: string; readonly v: string; readonly reason: HoldReason }
   | { readonly kind: 'remove'; readonly key: string };
 /** The change of 1 read document: what `classify` returns and `recordChange` takes. */
-export type DocChange = Exclude<Change, { readonly kind: 'remove' }>;
+type DocChange = Exclude<Change, { readonly kind: 'remove' }>;
 /** A read result `classify` judges; an `unread` one goes to `countFailure`. */
 export type ReadOutcome = Exclude<ReadResult, { readonly kind: 'unread' }>;
 
@@ -103,7 +103,7 @@ interface Settled {
  * Represents 3-failure withdrawal and held-back `refetch` leftover cleanup explicitly so the runner never
  * synthesizes changes or relies on silent deduplication.
  */
-export type BatchPlan =
+type BatchPlan =
   | {
       /** Transient read failure (count 1 or 2, already held back, or run 3 with no stored doc). */
       readonly kind: 'unread';
@@ -134,7 +134,7 @@ export type BatchPlan =
     };
 
 /** The state after settling 1 `BatchPlan` item. `heldBackReason` is non-null only when it became held back now. */
-export interface BatchSettled {
+interface BatchSettled {
   readonly state: ScopeState;
   readonly heldBackReason: HeldBackReason | null;
 }

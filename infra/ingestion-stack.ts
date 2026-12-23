@@ -23,7 +23,7 @@ import { ImporterLambda } from './constructs/importer-lambda.js';
 import { ImportSource } from './constructs/import-machine.js';
 import { IndexSource } from './constructs/index-machine.js';
 import type { SyncBranch } from './constructs/sync-steps.js';
-import { sourceImportSettings } from './constructs/sync-timing.js';
+import { sourceImportSettings } from './source-import-settings.js';
 import { SourceMock } from './constructs/source-mock-construct.js';
 import { CONFLUENCE_PREFIX, GITLAB_PREFIX } from '../contracts/runtime-constants.js';
 import { scopedName } from './deployment-name.js';
@@ -33,7 +33,7 @@ import { assertEuWest1 } from './region.js';
 
 const SAMPLE_CORPUS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'sample-corpus');
 
-export interface IngestionStackProps extends StackProps {
+interface IngestionStackProps extends StackProps {
   // Dev is DESTROY; prod passes RETAIN so the corpus and index survive a stack replacement.
   readonly removalPolicy: RemovalPolicy;
 }

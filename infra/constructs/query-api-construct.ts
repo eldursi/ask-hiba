@@ -64,7 +64,7 @@ const ERROR_ALARM_THRESHOLD = 5;
 // The p95 duration alarm fires at this share of the query timeout.
 const DURATION_ALARM_SHARE_OF_TIMEOUT = 0.8;
 
-export interface QueryApiConstructProps {
+interface QueryApiConstructProps {
   readonly docsSite?: boolean;
   // The operator settings, parsed once from context by AskHibaRetrievalStack (contracts/query-settings.ts).
   // `modelArn` and `nonAnswerCheckModelArn` are the ARNs the Lambda calls: the stack's tagged copies.

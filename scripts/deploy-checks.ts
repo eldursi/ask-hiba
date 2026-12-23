@@ -115,7 +115,7 @@ export const costTagVerdict = (status: string | undefined, stacksExist: boolean)
 };
 
 /** The status of the cost tag; '' when AWS lists none; undefined when the read failed. */
-export const readCostTagStatus = (): string | undefined => {
+const readCostTagStatus = (): string | undefined => {
   try {
     const out = execFileSync(
       'aws',

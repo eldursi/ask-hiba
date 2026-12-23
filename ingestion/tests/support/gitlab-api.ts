@@ -21,7 +21,7 @@ export interface GitLabApiOptions {
 }
 
 /** The `committed_date` the fake answers for a commit with no entry in `commits`. */
-export const DEFAULT_COMMIT_DATE = '2026-01-02T03:04:05.000+00:00';
+const DEFAULT_COMMIT_DATE = '2026-01-02T03:04:05.000+00:00';
 
 const isBlob = (c: FileContent): c is { blobId: string; raw: string | Uint8Array } =>
   typeof c === 'object' && !Array.isArray(c) && !(c instanceof Uint8Array) && 'blobId' in c && 'raw' in c;

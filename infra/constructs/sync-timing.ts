@@ -2,15 +2,6 @@
 // IndexSource. No state and no Lambda extends an ownership expiry: both are fixed from an execution start.
 // Tests: infra/constructs/sync-timing.test.ts, tests/architecture/sync-cadence.architecture.test.ts.
 import { IMPORT_DURATION_ALARM_HEADROOM_SECONDS } from '../source-import-settings.js';
-export {
-  sourceImportSettings,
-  SOURCE_IMPORT_DEFAULTS,
-  MAX_IMPORT_CONCURRENCY,
-  IMPORT_REQUESTS_PER_DOCUMENT,
-  importStepSeconds,
-  IMPORT_STEP_HEADROOM_SECONDS,
-  type SourceImportSettings,
-} from '../source-import-settings.js';
 import { Duration } from 'aws-cdk-lib';
 import { JitterType, type RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
 import { TIME_MARGIN_MS, TRANSIENT_ERROR_NAME, type SyncSource } from '../../contracts/runtime-constants.js';

@@ -28,7 +28,7 @@ The allowlists are bundled files rather than environment variables because Lambd
 A third source needs all of these in 1 change:
 
 1. An adapter in `core/<source>-scope-adapter.ts`, its content module, its client in `sources/` and its handler in `handlers/`.
-2. Its name in `SYNC_SOURCES`, its prefix in `SOURCE_PREFIXES` and its allowlist file in `ALLOWLIST_FILES` (all in `../contracts/runtime-constants.ts`), and its defaults in `SOURCE_IMPORT_DEFAULTS` (`../infra/constructs/sync-timing.ts`).
+2. Its name in `SYNC_SOURCES`, its prefix in `SOURCE_PREFIXES` and its allowlist file in `ALLOWLIST_FILES` (all in `../contracts/runtime-constants.ts`), and its defaults in `SOURCE_IMPORT_DEFAULTS` (`../infra/source-import-settings.ts`).
 3. A `SOURCE_IMPORTS` entry (handler, allowlist file, S3 keys) in `../infra/constructs/importer-lambda.ts`.
 4. In `../infra/ingestion-stack.ts`: an `ImporterLambda`, a `branches` entry (`SyncBranch[]`, from `../infra/constructs/sync-steps.ts`) and a data source id.
 5. Its env names (base URL, secret ARN) in `../contracts/ingestion-env.ts`, and its prefix in `INDEXED_PREFIXES` (`../infra/config.ts`). Also check the source folder list that `../infra/constructs/index-machine.ts` leaves out of the index Lambda assets.

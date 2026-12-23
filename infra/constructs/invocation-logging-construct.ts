@@ -41,7 +41,7 @@ const MASKED = [
   DataIdentifier.PUTTYPRIVATEKEY,
 ];
 
-export interface InvocationLoggingConstructProps {
+interface InvocationLoggingConstructProps {
   readonly removalPolicy: RemovalPolicy;
 }
 

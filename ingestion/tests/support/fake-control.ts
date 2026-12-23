@@ -53,7 +53,7 @@ export const cancelled = (reasons: readonly string[]): TransactionCanceledExcept
 };
 
 /** DynamoDB's answer to an empty ExpressionAttributeValues map ("must not be empty"). */
-export const emptyValueMap = (): DynamoDBServiceException => {
+const emptyValueMap = (): DynamoDBServiceException => {
   return new DynamoDBServiceException({
     name: 'ValidationException',
     $fault: 'client',
@@ -68,7 +68,7 @@ export const emptyValueMap = (): DynamoDBServiceException => {
  * comparison against an absent attribute is false. Supports `attribute_not_exists(x)`, `a op :v`,
  * `OR` and `AND` (AND binds the whole expression).
  */
-export const evaluate = (item: Item | undefined, expression: string | undefined, values: Values): boolean => {
+const evaluate = (item: Item | undefined, expression: string | undefined, values: Values): boolean => {
   if (expression === undefined) return true;
   if (expression.includes(' AND ')) return expression.split(' AND ').every((part) => evaluate(item, part, values));
   for (const clause of expression.split(' OR ').map((c) => c.trim())) {

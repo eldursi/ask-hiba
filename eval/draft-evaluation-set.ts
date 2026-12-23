@@ -29,7 +29,7 @@ import { Parser } from 'htmlparser2';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_CORPUS = join(ROOT, 'sample-corpus');
-export const DEFAULT_OUT = join(ROOT, 'evaluation-set-candidates.md');
+const DEFAULT_OUT = join(ROOT, 'evaluation-set-candidates.md');
 // The evaluation set is an owner-approved file: a model never writes it.
 const PROTECTED_NAMES = ['evaluation_set.json'];
 export const MODEL_ENV = 'DRAFT_MODEL_ARN';
@@ -69,7 +69,7 @@ export interface Page {
   readonly identifiers: readonly string[];
 }
 
-export interface Candidate {
+interface Candidate {
   readonly kind: string;
   readonly category: string;
   readonly query: string;

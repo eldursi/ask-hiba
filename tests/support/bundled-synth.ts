@@ -12,7 +12,7 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { buildIngestionStack } from '../../infra/ingestion-stack.js';
 import { TEST_EMBEDDING_MODEL_ARN } from './test-app.js';
 
-export type Resource = { Type: string; Properties: Record<string, any> };
+type Resource = { Type: string; Properties: Record<string, any> };
 
 export const projects = Array.from(
   { length: 960 },

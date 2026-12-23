@@ -8,7 +8,7 @@ import { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import { Queue } from 'aws-cdk-lib/aws-sqs';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { ImportSource } from '../infra/constructs/import-machine.js';
-import { SOURCE_IMPORT_DEFAULTS } from '../infra/constructs/sync-timing.js';
+import { SOURCE_IMPORT_DEFAULTS } from '../infra/source-import-settings.js';
 import { WaitRequired } from '../ingestion/core/retry.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../ingestion/core/scope-adapter.js';
 import { Bucket } from '../ingestion/tests/support/adapter-run.js';

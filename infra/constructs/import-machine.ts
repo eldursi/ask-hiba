@@ -69,12 +69,12 @@ import {
   SEND_RETRY,
   SYNC_SCHEDULE_EXPRESSION,
   SYNC_TIMING,
-  type SourceImportSettings,
 } from './sync-timing.js';
+import type { SourceImportSettings } from '../source-import-settings.js';
 import { LOCK_PK_PREFIX, type SyncSource } from '../../contracts/runtime-constants.js';
 import { leadingKeysCondition } from './leading-keys.js';
 
-export interface ImportSourceProps {
+interface ImportSourceProps {
   /** 1 entry per configured source. */
   readonly sources: readonly {
     readonly source: SyncSource;

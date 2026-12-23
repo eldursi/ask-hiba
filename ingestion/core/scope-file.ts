@@ -133,7 +133,7 @@ interface Work {
  * `postRemovalState` is the state after removals finish (`unreadable` cleared, removed keys gone, fresh `ownerMark`).
  * Write `postRemovalState` only after `removeBatch` finishes all removals.
  */
-export type Started =
+type Started =
   | { readonly result: ScopeRunResult; readonly stateBytes: number }
   | { readonly work: Work; readonly postRemovalState: ScopeState; readonly file: ScopeFile; readonly run: Run };
 

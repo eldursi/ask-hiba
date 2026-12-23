@@ -43,7 +43,7 @@ interface AskHibaRequestOptions {
 }
 
 /** Options for a `/query` request. */
-export interface AskHibaQueryOptions extends AskHibaRequestOptions {
+interface AskHibaQueryOptions extends AskHibaRequestOptions {
   /**
    * The conversation to continue: the `sessionId` of the previous answer, sent as
    * `x-ask-hiba-session-id`. Omit it for the first question of a conversation.
@@ -253,7 +253,7 @@ const toAskHibaCitations = (value: unknown): AskHibaCitation[] => {
   return citations;
 };
 
-// A kind this build does not recognise narrows to 'unknown_error', which `errorSeverity` treats
+// A kind this build does not recognise narrows to 'unknown_error', which `errorClassification` treats
 // as an error. The backend may ship a new kind before the client is redeployed; that must become an
 // error, not throw.
 const isBackendErrorKind = (value: unknown): value is (typeof ASK_HIBA_BACKEND_ERROR_KINDS)[number] => {

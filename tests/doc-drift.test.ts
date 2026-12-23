@@ -7,7 +7,8 @@ import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 import { QUERY_SETTINGS } from '../contracts/query-settings.js';
 import { DEFAULT_DAILY_BUDGET_USD, DEFAULT_MONTHLY_BUDGET_USD } from '../infra/config.js';
 import { REFUSAL_ALARM_SETTINGS } from '../infra/constructs/observability-construct.js';
-import { SOURCE_IMPORT_DEFAULTS, SYNC_SCHEDULE_HOURS_UTC } from '../infra/constructs/sync-timing.js';
+import { SYNC_SCHEDULE_HOURS_UTC } from '../infra/constructs/sync-timing.js';
+import { SOURCE_IMPORT_DEFAULTS } from '../infra/source-import-settings.js';
 import { PRODUCTION_CONTEXT_KEYS } from '../infra/deployment-config.js';
 import { LIVE_DOCS, readDoc } from './support/live-docs.js';
 

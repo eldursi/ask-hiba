@@ -1,7 +1,7 @@
 // The limits on `/query`, in memory for 1 backend process. `router.ts` admits a question here before it calls the API.
 
 /** The refusal the router sends: an HTTP status and a JSON body. */
-export interface Refusal {
+interface Refusal {
   readonly status: number;
   readonly body: string;
 }

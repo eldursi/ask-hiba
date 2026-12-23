@@ -101,7 +101,7 @@ const retrieved = (vectors: readonly QueryOutputVector[]): Retrieved => {
 };
 
 // The S3 object key of an `s3://bucket/key` URI; any other URI is its own key.
-export const objectKey = (uri: string): string => {
+const objectKey = (uri: string): string => {
   const match = /^s3:\/\/[^/]+\/(.+)$/.exec(uri);
   return match ? match[1]! : uri;
 };

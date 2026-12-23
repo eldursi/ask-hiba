@@ -27,7 +27,7 @@ import { SFNClient } from '@aws-sdk/client-sfn';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { SendClient } from './send-client.js';
 
-export const INGESTION_REGION = 'eu-west-1';
+const INGESTION_REGION = 'eu-west-1';
 
 const handler = (connectionTimeout: number, requestTimeout: number) => ({
   connectionTimeout,

@@ -45,7 +45,7 @@ export const EXECUTION = `{% ${EXECUTION_EXPR} %}`;
 /** The import owner: 1 per ImportSource execution. */
 export const IMPORT_OWNER = `{% '${OWNERS.importPrefix}' & $states.context.Execution.Name %}`;
 
-export interface NotifyProps {
+interface NotifyProps {
   readonly topic: ITopic;
   /** Fixed per machine, for example `ask-hiba sync: import failed`. */
   readonly subject: string;

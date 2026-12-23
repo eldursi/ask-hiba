@@ -79,7 +79,7 @@ const SUCCESSFUL =
   ].join(' or ') +
   ')';
 
-export interface IndexSourceProps {
+interface IndexSourceProps {
   readonly knowledgeBaseId: string;
   /** Every configured source and its data source. */
   readonly sources: readonly { readonly name: string; readonly dataSourceId: string }[];

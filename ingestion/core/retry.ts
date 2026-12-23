@@ -104,7 +104,7 @@ const retryAfterOf = (e: unknown): number | null => {
   return value ? retryAfterSeconds(value, new Date()) : null;
 };
 
-export interface RetryOptions {
+interface RetryOptions {
   /** Undefined: no rate limit. */
   readonly callsPerMinute?: number;
   /** Seconds this call may still sleep. */

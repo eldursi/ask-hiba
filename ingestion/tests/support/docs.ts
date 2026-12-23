@@ -1,7 +1,7 @@
 // Source records for the ingestion core tests: `confluencePage` builds 1 Confluence page.
 import type { ConfluencePage } from '../../core/confluence-content.js';
 
-export interface ConfluencePageOptions {
+interface ConfluencePageOptions {
   readonly space?: string;
   readonly version?: number;
   readonly title?: string;

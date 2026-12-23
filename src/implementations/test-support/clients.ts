@@ -27,19 +27,6 @@ export const recordingClient = (
   };
 };
 
-// A client that returns `response` to every call, or throws it when it is an Error. Sent commands
-// go into `sent`.
-export const clientReturning = (response: unknown, sent: unknown[] = []): AwsSendClient & { sent: unknown[] } => {
-  return {
-    sent,
-    async send(command: unknown): Promise<unknown> {
-      sent.push(command);
-      if (response instanceof Error) throw response;
-      return response;
-    },
-  };
-};
-
 // A client whose every call fails with an SDK-shaped error.
 export const failingClient = (name = 'Error', message = 'DynamoDB unavailable'): AwsSendClient => {
   return {

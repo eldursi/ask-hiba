@@ -16,16 +16,18 @@ import {
   SYNC_SCHEDULE_EXPRESSION,
   DYNAMO_LOCK_RETRY,
   checkImportPayload,
-  sourceImportSettings,
-  SOURCE_IMPORT_DEFAULTS,
   STATE_DATA_LIMIT_BYTES,
   IMPORT_DURATION_ALARM,
-  IMPORT_STEP_HEADROOM_SECONDS,
   IMPORT_TIME_MARGIN,
-  IMPORT_REQUESTS_PER_DOCUMENT,
-  MAX_IMPORT_CONCURRENCY,
-  importStepSeconds,
 } from './sync-timing.js';
+import {
+  IMPORT_REQUESTS_PER_DOCUMENT,
+  IMPORT_STEP_HEADROOM_SECONDS,
+  importStepSeconds,
+  MAX_IMPORT_CONCURRENCY,
+  SOURCE_IMPORT_DEFAULTS,
+  sourceImportSettings,
+} from '../source-import-settings.js';
 
 /** The longest total wait of a retrier: every interval at its maximum (no jitter), capped by maxDelay. */
 const retryWaitSeconds = (r: RetryProps): number => {

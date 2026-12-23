@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 
 const HANDLERS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'ingestion', 'handlers');
 
-export interface IngestionFunctionProps
+interface IngestionFunctionProps
   extends Pick<
     NodejsFunctionProps,
     'timeout' | 'memorySize' | 'reservedConcurrentExecutions' | 'logGroup' | 'environment'

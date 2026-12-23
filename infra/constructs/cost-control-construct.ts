@@ -35,7 +35,7 @@ import { scopedName } from '../deployment-name.js';
 
 const ENTRY = join(dirname(fileURLToPath(import.meta.url)), '..', 'lambdas', 'budget-watcher', 'index.ts');
 
-export interface CostControlConstructProps {
+interface CostControlConstructProps {
   readonly systemStateTable: ITable;
   // Daily cost alert (USD, context `dailyBudgetUsd`). Alert only: it never trips the Spend stop.
   readonly dailyBudgetUsd?: number;

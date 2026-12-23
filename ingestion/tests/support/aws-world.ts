@@ -4,7 +4,7 @@
 import type { FakeDynamo } from './fake-dynamo.js';
 import type { FakeS3 } from './fake-s3.js';
 
-export interface Sender {
+interface Sender {
   readonly send: (command: any) => Promise<any>;
 }
 

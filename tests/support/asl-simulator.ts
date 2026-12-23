@@ -57,8 +57,8 @@ export interface TaskCall {
   input: Json;
   attempt: number;
 }
-export type TaskHandler = (call: TaskCall) => Json;
-export interface Run {
+type TaskHandler = (call: TaskCall) => Json;
+interface Run {
   status: 'SUCCEEDED' | 'FAILED';
   visited: string[];
   calls: TaskCall[];
@@ -66,7 +66,7 @@ export interface Run {
   error?: string;
   end: { state: string; type: string };
 }
-export interface SimulateOptions {
+interface SimulateOptions {
   input?: Json;
   context?: Record<string, Json>;
   maxSteps?: number;

@@ -12,7 +12,7 @@ import { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import { Queue } from 'aws-cdk-lib/aws-sqs';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { ImportSource } from '../infra/constructs/import-machine.js';
-import { SOURCE_IMPORT_DEFAULTS } from '../infra/constructs/sync-timing.js';
+import { SOURCE_IMPORT_DEFAULTS } from '../infra/source-import-settings.js';
 import { definitions, simulate, TaskFailure, type AslDefinition, type TaskCall } from './support/asl-simulator.js';
 import { testApp } from './support/test-app.js';
 

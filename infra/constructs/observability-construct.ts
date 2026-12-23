@@ -17,7 +17,8 @@ import type { AppError } from '../../src/core/errors/errors.js';
 
 export const QUERY_METRICS_NAMESPACE = 'AskHiba/Query';
 
-export { REFUSAL_ALARM_SETTINGS, parseRefusalAlarmSetting } from '../config.js';
+// tests/doc-drift.test.ts imports it from here.
+export { REFUSAL_ALARM_SETTINGS } from '../config.js';
 // Bedrock throttles per 5-minute period before ops is paged. Not calibrated: [VERIFY] after the
 // first weeks of real traffic.
 const BEDROCK_THROTTLE_ALARM_THRESHOLD = 5;
@@ -33,7 +34,7 @@ export interface ModelCost {
   readonly outputUsdPerMillion: number;
 }
 
-export interface ObservabilityConstructProps {
+interface ObservabilityConstructProps {
   readonly auditLogGroup: ILogGroup;
   readonly queryFn: LambdaFunction;
   readonly api: RestApi;

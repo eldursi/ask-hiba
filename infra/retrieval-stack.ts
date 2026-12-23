@@ -12,11 +12,7 @@ import type { Construct } from 'constructs';
 import { DocsSiteConstruct, DOCS_SITE_PATH } from './constructs/docs-site-construct.js';
 import { QueryApiConstruct } from './constructs/query-api-construct.js';
 import { CostControlConstruct } from './constructs/cost-control-construct.js';
-import {
-  ObservabilityConstruct,
-  parseRefusalAlarmSetting,
-  type ModelCost,
-} from './constructs/observability-construct.js';
+import { ObservabilityConstruct, type ModelCost } from './constructs/observability-construct.js';
 import { EvaluationScheduleConstruct } from './constructs/evaluation-schedule-construct.js';
 import { InvocationLoggingConstruct } from './constructs/invocation-logging-construct.js';
 import { FeedbackNotifyConstruct } from './constructs/feedback-notify-construct.js';
@@ -31,13 +27,14 @@ import {
   parseBoolean,
   parseOnOff,
   parseOptionalPositiveInteger,
+  parseRefusalAlarmSetting,
 } from './config.js';
 import { parseQueryContext } from '../contracts/query-settings.js';
 import { assertEuWest1 } from './region.js';
 import { scopedName } from './deployment-name.js';
 import type { IngestionStack } from './ingestion-stack.js';
 
-export interface RetrievalStackProps extends StackProps {
+interface RetrievalStackProps extends StackProps {
   // Cross-stack inputs from IngestionStack.
   readonly systemStateTable: ITable;
   readonly freshnessSources: readonly string[];

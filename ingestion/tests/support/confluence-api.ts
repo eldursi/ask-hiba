@@ -18,7 +18,7 @@ export interface FakeSpace {
   pages: Record<string, FakePage>;
 }
 
-export type Kind = 'space' | 'pages' | 'labels' | 'labelPages' | 'read';
+type Kind = 'space' | 'pages' | 'labels' | 'labelPages' | 'read';
 
 const SITE = 'https://acme.atlassian.net';
 

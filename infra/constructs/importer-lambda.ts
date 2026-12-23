@@ -34,7 +34,8 @@ import { opsLogGroup } from './log-retention.js';
 import { INGESTION_METRIC_NAMESPACE, logEventAlarm, opsAlarm } from './ops-alarm.js';
 import { scopedName } from '../deployment-name.js';
 import { leadingKeysCondition } from './leading-keys.js';
-import { IMPORT_DURATION_ALARM, SYNC_TIMING, type SourceImportSettings } from './sync-timing.js';
+import { IMPORT_DURATION_ALARM, SYNC_TIMING } from './sync-timing.js';
+import type { SourceImportSettings } from '../source-import-settings.js';
 import type { SyncSource } from '../../contracts/runtime-constants.js';
 
 // The fixed facts of each source.
@@ -67,7 +68,7 @@ export const SOURCE_IMPORTS: Readonly<Record<SyncSource, SourceImport>> = {
   },
 };
 
-export interface ImporterLambdaProps {
+interface ImporterLambdaProps {
   readonly source: SyncSource;
   // Source-specific env vars (base URL, secret ARN). The construct adds the shared ones.
   readonly environment: Readonly<Record<string, string>>;

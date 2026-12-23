@@ -228,7 +228,7 @@ export const toAnswerView = (answer: AskHibaAnswer, now: number = Date.now()): A
  */
 type AskHibaErrorSeverity = 'warning' | 'error';
 
-/** The heading of a busy service, shared between `errorTitle` and `askHibaErrorMessage`. */
+/** The heading of a busy service, shared between `errorClassification` and `askHibaErrorMessage`. */
 const BUSY_TITLE = 'HIBA is busy';
 
 /**
@@ -285,15 +285,6 @@ const errorClassification = (kind: AskHibaErrorKind): { severity: AskHibaErrorSe
   }
 };
 
-/** The severity of an error kind: whether the reader sees a warning or an error. */
-export const errorSeverity = (kind: AskHibaErrorKind): AskHibaErrorSeverity => errorClassification(kind).severity;
-
-/**
- * The heading a user reads above the message: it says which kind of problem this is before
- * they read the backend's own sentence.
- */
-export const errorTitle = (kind: AskHibaErrorKind): string => errorClassification(kind).title;
-
 /** What the category picker shows for a wire key. */
 export const feedbackCategoryLabel = (category: FeedbackCategory): string => {
   switch (category) {
@@ -348,9 +339,10 @@ export const askHibaErrorMessage = (error: AskHibaError): string => {
 
 /** Cap, pause, broken backend, client abort and an access refusal all come through here. */
 export const toErrorView = (error: AskHibaError, now: number = Date.now()): ErrorView => {
+  const { severity, title } = errorClassification(error.kind);
   return {
-    severity: errorSeverity(error.kind),
-    title: errorTitle(error.kind),
+    severity,
+    title,
     message: askHibaErrorMessage(error),
     ...indexField(error.index, now),
   };

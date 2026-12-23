@@ -17,7 +17,7 @@ import { opsLogGroup } from './log-retention.js';
 import { SYNC_TIMING } from './sync-timing.js';
 import { leadingKeysCondition } from './leading-keys.js';
 
-export interface CleanupLambdaProps {
+interface CleanupLambdaProps {
   readonly source: SyncSource;
   readonly allowlist: readonly string[];
   readonly corpusBucket: IBucket;

@@ -47,7 +47,7 @@ import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../contracts/runtime-constant
 
 const NON_FILTERABLE_METADATA_KEYS = ['AMAZON_BEDROCK_TEXT', 'AMAZON_BEDROCK_METADATA', 'url', 'title', 'commit'];
 
-export interface S3VectorsKbConstructProps {
+interface S3VectorsKbConstructProps {
   readonly knowledgeBaseName: string;
   readonly corpusBucket: IBucket;
   readonly inclusionPrefixes: readonly string[];

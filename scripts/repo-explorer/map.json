@@ -577,8 +577,8 @@
     "path": "src/implementations/test-support/clients.ts",
     "type": "file",
     "summary": "Mock AWS clients and error builders for implementation tests.",
-    "details": "recordingClient records each command and answers with a chosen reply. clientReturning returns one response or throws it, and failingClient fails every call with an SDK-shaped error. namedError builds an error with a name like the SDK sets.",
-    "key": ["recordingClient", "clientReturning", "failingClient", "namedError", "TEST_MODEL_ARN"]
+    "details": "recordingClient records each command and answers with a chosen reply. failingClient fails every call with an SDK-shaped error. namedError builds an error with a name like the SDK sets.",
+    "key": ["recordingClient", "failingClient", "namedError", "TEST_MODEL_ARN"]
   },
   {
     "path": "src/modules/",
@@ -1331,8 +1331,8 @@
     "path": "infra/constructs/observability-construct.ts",
     "type": "file",
     "summary": "Metrics, the CloudWatch dashboard and alarms derived from the query audit log.",
-    "details": "Metric filters read JSON fields the query Lambda writes, so metrics and the audit trail agree. It alarms on Bedrock throttles, on refused questions (refusalAlarmCount or more within refusalAlarmMinutes, default 3 within 15 minutes, however many were answered), on audit delivery failures, and on the first over-cap, permanent retrieval or generation error or grounding outage. parseRefusalAlarmSetting checks the 2 refusal settings for CDK synth and the production config. The dashboard keeps a refusal rate chart and draws cost widgets from the unit prices.",
-    "key": ["ObservabilityConstruct", "QUERY_METRICS_NAMESPACE", "parseRefusalAlarmSetting", "REFUSAL_ALARM_SETTINGS"]
+    "details": "Metric filters read JSON fields the query Lambda writes, so metrics and the audit trail agree. It alarms on Bedrock throttles, on refused questions (refusalAlarmCount or more within refusalAlarmMinutes, default 3 within 15 minutes, however many were answered), on audit delivery failures, and on the first over-cap, permanent retrieval or generation error or grounding outage. parseRefusalAlarmSetting in infra/config.ts checks the 2 refusal settings for CDK synth and the production config. The dashboard keeps a refusal rate chart and draws cost widgets from the unit prices.",
+    "key": ["ObservabilityConstruct", "QUERY_METRICS_NAMESPACE", "REFUSAL_ALARM_SETTINGS"]
   },
   {
     "path": "infra/constructs/ops-alarm.ts",
@@ -2755,15 +2755,7 @@
     "type": "file",
     "summary": "Decides every visible word and display choice for answers and errors.",
     "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the severity (warning or error), title and message of each error kind, the feedback category labels and the check that a source address is a web link.",
-    "key": [
-      "toAnswerView",
-      "toErrorView",
-      "toIndexView",
-      "COMPOSER",
-      "errorSeverity",
-      "errorTitle",
-      "askHibaErrorMessage"
-    ]
+    "key": ["toAnswerView", "toErrorView", "toIndexView", "COMPOSER", "askHibaErrorMessage"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts",

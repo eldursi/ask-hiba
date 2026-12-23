@@ -5,7 +5,7 @@ import unitPricesFile from '../deployment/unit-prices.json' with { type: 'json' 
 
 export const ENV = { region: 'eu-west-1' } as const; // AGENTS.md rule 1: eu-west-1 only
 
-export interface ModelUnitPrice {
+interface ModelUnitPrice {
   readonly inputUsdPerMillion: number;
   readonly outputUsdPerMillion: number;
 }

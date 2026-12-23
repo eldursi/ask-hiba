@@ -9,11 +9,11 @@ import { parseState, stateKey, type ScopeState } from '../../core/state.js';
 import { FakeS3 } from './fake-s3.js';
 import type { SyncSource } from '../../../contracts/runtime-constants.js';
 
-export const START = new Date('2026-12-03T03:00:00Z');
+const START = new Date('2026-12-03T03:00:00Z');
 /** The import owner string of run `n` (`import#<run id>`). */
 export const owner = (n: number): string => `import#2026-12-03T0${n}:00:00Z-aaa${n}`;
 
-export interface RunOptions {
+interface RunOptions {
   /** The time check of the adapter. Default: never stop. */
   readonly shouldStop?: () => boolean;
   readonly invocation?: string;

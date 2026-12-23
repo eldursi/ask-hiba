@@ -35,20 +35,16 @@ export const parseDeploymentName = (raw: unknown): string | undefined => {
 };
 
 /** `<base>-<suffix>`, or the base itself when there is no suffix. */
-export const withSuffix = (base: string, suffix: string | undefined, separator = '-'): string =>
+const withSuffix = (base: string, suffix: string | undefined, separator = '-'): string =>
   suffix === undefined ? base : `${base}${separator}${suffix}`;
 
 /** The suffix of the app that holds `scope`: undefined in production and in a plain dev deploy. */
-export const deploymentSuffix = (scope: IConstruct): string | undefined =>
+const deploymentSuffix = (scope: IConstruct): string | undefined =>
   parseDeploymentName(scope.node.tryGetContext('deploymentName'));
 
 /** `base` with the app's suffix. */
 export const scopedName = (scope: IConstruct, base: string, separator = '-'): string =>
   withSuffix(base, deploymentSuffix(scope), separator);
-
-/** The name of a stack of this app, for scripts: `stackNameFor('AskHibaRetrievalStack', raw)`. */
-export const stackNameFor = (base: string, rawDeploymentName?: string): string =>
-  withSuffix(base, parseDeploymentName(rawDeploymentName));
 
 // `tsx infra/deployment-name.ts <raw name>` prints the suffix (nothing when there is none). deploy-dev.sh and
 // try-it.sh call it, so the scripts and the stacks compute the name in 1 place.

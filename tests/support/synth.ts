@@ -7,7 +7,7 @@ import { buildIngestionStack } from '../../infra/ingestion-stack.js';
 import { buildRetrievalStack } from '../../infra/retrieval-stack.js';
 import { testApp } from './test-app.js';
 
-export type Context = Record<string, unknown>;
+type Context = Record<string, unknown>;
 export type Statement = { Effect?: string; Action: string | string[]; Resource: unknown; Condition?: unknown };
 type Fn = {
   Properties: { Environment: { Variables: Record<string, unknown> }; Code: { S3Key: unknown }; Layers?: unknown };
@@ -106,7 +106,7 @@ export const grantCovers = (resource: unknown, arn: string): boolean =>
 // The grounding guardrail's AwsCustomResource calls (ADR-0008), parsed back from the
 // template. CDK serialises each call as a JSON string; a CloudFormation token inside it (the account,
 // a Region) becomes a Fn::Join part, rendered here as the placeholder TOKEN so the JSON parses.
-export type SdkCall = {
+type SdkCall = {
   action: string;
   parameters: Record<string, unknown>;
   physicalResourceId?: unknown;

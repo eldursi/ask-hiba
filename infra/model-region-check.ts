@@ -17,12 +17,12 @@ export { EU_GUARDRAIL_PROFILE_ID, guardrailProfileArn, guardrailProfileDestinati
 
 // Resolver interface. Contract: GetInferenceProfile returns `models[].modelArn`; the
 // destination regions are the region segments of those model ARNs.
-export interface ResolvedInferenceProfile {
+interface ResolvedInferenceProfile {
   readonly modelArns: readonly string[];
 }
 export type InferenceProfileResolver = (arn: string) => ResolvedInferenceProfile;
 
-export interface ModelUnderCheck {
+interface ModelUnderCheck {
   readonly name: string;
   readonly arn: string;
   // Bedrock Rerank exists in the EU only in eu-central-1, so a reranker foundation model sits there, not in
@@ -30,7 +30,7 @@ export interface ModelUnderCheck {
   readonly reranker?: boolean;
 }
 
-export interface ModelRegionResult {
+interface ModelRegionResult {
   readonly name: string;
   readonly arn: string;
   readonly destinations: readonly string[];

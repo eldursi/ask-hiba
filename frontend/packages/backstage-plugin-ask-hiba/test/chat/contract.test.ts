@@ -15,7 +15,7 @@ import {
   ASK_HIBA_BACKEND_ERROR_KINDS,
   type AskHibaIndexStatus,
 } from '../../src/chat/types.js';
-import { errorSeverity, errorTitle, feedbackCategoryLabel } from '../../src/chat/answer-view-model.js';
+import { feedbackCategoryLabel, toErrorView } from '../../src/chat/answer-view-model.js';
 
 const contract = JSON.parse(
   // A path, not `new URL(..., import.meta.url)`: Vite rewrites that pattern into an asset URL.
@@ -69,8 +69,9 @@ describe('/query error-kind contract (client side)', () => {
   it('every contract kind has a severity and a heading', () => {
     for (const kind of contract.errorKinds) {
       const k = kind as (typeof ASK_HIBA_BACKEND_ERROR_KINDS)[number];
-      expect(errorSeverity(k), `no severity for "${kind}"`).toBeTruthy();
-      expect(errorTitle(k), `no heading for "${kind}"`).toBeTruthy();
+      const view = toErrorView({ error: 'x', kind: k });
+      expect(view.severity, `no severity for "${kind}"`).toBeTruthy();
+      expect(view.title, `no heading for "${kind}"`).toBeTruthy();
     }
   });
 
@@ -78,6 +79,6 @@ describe('/query error-kind contract (client side)', () => {
   // before this client is redeployed.
   it('an unrecognised kind degrades instead of throwing', () => {
     expect(contract.errorKinds).not.toContain('unknown_error');
-    expect(errorSeverity('unknown_error')).toBe('error');
+    expect(toErrorView({ error: 'x', kind: 'unknown_error' }).severity).toBe('error');
   });
 });

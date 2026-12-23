@@ -41,7 +41,7 @@ interface Stored {
   etag: string;
 }
 
-export interface PutInput {
+interface PutInput {
   Key: string;
   IfMatch?: string;
   IfNoneMatch?: string;

@@ -13,7 +13,7 @@ import type { Construct } from 'constructs';
 // The metric namespace of the ingestion log-event and Knowledge Base alarms.
 export const INGESTION_METRIC_NAMESPACE = 'AskHiba/Ingestion';
 
-export interface OpsAlarmProps {
+interface OpsAlarmProps {
   readonly topic: ITopic;
   readonly metric: IMetric;
   readonly threshold: number;
@@ -72,7 +72,7 @@ export const executionAlarms = (scope: Construct, machine: StateMachine, topic: 
   }
 };
 
-export interface LogEventAlarmProps {
+interface LogEventAlarmProps {
   readonly topic: ITopic;
   readonly logGroup: ILogGroup;
   // The literal term the code logs. A term match, not a JSON selector: Lambda's default text log

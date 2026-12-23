@@ -32,7 +32,7 @@ export const evalFilesCopyCommand = (evalDir: string, outputDir: string, exists:
   return `cp "${evaluationSet}" "${passMarks}" "${outputDir}/"`;
 };
 
-export interface EvaluationScheduleConstructProps {
+interface EvaluationScheduleConstructProps {
   // A `rate(...)` or `cron(...)` EventBridge schedule expression.
   readonly scheduleExpression: string;
   readonly api: RestApi;

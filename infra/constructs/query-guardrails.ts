@@ -77,7 +77,7 @@ export const groundingGuardrailVersionDescription = (threshold: number, policy: 
   return `Contextual grounding threshold ${threshold}, tier standard, policy ${fingerprint} (ADR-0008). New version cut per policy change.`;
 };
 
-export interface QueryGuardrails {
+interface QueryGuardrails {
   // The query Lambda env values (GUARDRAIL_ID, GUARDRAIL_VERSION, IO_GUARDRAIL_ID, IO_GUARDRAIL_VERSION).
   readonly env: {
     readonly guardrailId: string;

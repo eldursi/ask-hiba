@@ -20,7 +20,7 @@ export const FEEDBACK_EMAIL_TEMPLATE =
   '"comment": <$.dynamodb.NewImage.comment.S>}';
 
 /** What `FeedbackNotifyConstruct` reads from and sends to. */
-export interface FeedbackNotifyConstructProps {
+interface FeedbackNotifyConstructProps {
   /** FeedbackTable. It must have a stream with new images. */
   readonly feedbackTable: Table;
   /** The ops topic (`OpsAlerts`) that emails each thumbs-down report. */
