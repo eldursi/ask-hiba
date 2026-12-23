@@ -1,6 +1,6 @@
 # Cost
 
-We limit what HIBA spends with a daily question cap, a Spend stop and a monthly budget, and a question costs at most about 4 US cents, or about 18 US cents for a follow-up. To see why we chose this design, read [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
+We limit what HIBA spends with a daily question cap, a Spend stop and a monthly budget, and a question costs at most about 5 US cents, or about 18 US cents for a follow-up. To see why we chose this design, read [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
 
 ## Daily question cap, Spend stop and monthly budget
 
@@ -30,11 +30,11 @@ In order to check the cap before each question reaches the model, the query Lamb
 
 The Spend stop is set by the Budget watcher, the Lambda that AWS Budgets notifies, when the monthly budget is used up, or by a person. Setting it by hand always works. While it is set, every question returns 429 `cost/spend-stop`, and a blocked question does not increase the day's counter. It has no expiry, so it stays across the month boundary until a person clears it. To set or clear it by hand, follow the [operations procedure for the Spend stop](../operations.md#spend-stop).
 
-In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % of actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, and keep the 84 USD default when that result is 84 USD or less. The factor 0.07 is the cost in USD that the rule assumes for one question. It lies between the upper bound of about 4 US cents for a first question and about 18 US cents for a follow-up, and the repository does not record how the figure was chosen. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the daily question cap is reached. AWS Budgets then notifies the Budget watcher, which sets the Spend stop, so the Spend stop closes `/query` before the cap does.
+In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % of actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, and keep the 84 USD default when that result is 84 USD or less. The factor 0.07 is the cost in USD that the rule assumes for one question. It lies between the upper bound of about 4 US cents for a first question and about 18 US cents for a follow-up, counting only the spend that the budget sees (the [Rerank fee](#cost-per-question) is outside the budget), and the repository does not record how the figure was chosen. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the daily question cap is reached. AWS Budgets then notifies the Budget watcher, which sets the Spend stop, so the Spend stop closes `/query` before the cap does.
 
 Two more alerts email `OpsAlerts`: a daily budget (`dailyBudgetUsd`) and a Cost Anomaly alert at 10 USD or more. Set `dailyBudgetUsd` to at least `dailyCap × 0.07` USD, and keep the 20 USD default when that result is 20 USD or less. To see all budget defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
-The monthly budget counts only spend that carries the `project` tag. CDK creates an application inference profile for the generation and non-answer check models, and the query Lambda calls the models through it. The profile is a copy of the `eu.` inference profile, the geographic cross-Region profile that keeps the call in EU Regions, and it carries the `project` tag. Embedding and Rerank calls use their model ARNs directly, so the budget does not count them.
+The monthly budget counts only spend that carries the `project` tag. CDK creates an application inference profile for the generation and non-answer check models, and the query Lambda calls the models through it. The profile is a copy of the `eu.` inference profile, the geographic cross-Region profile that keeps the call in EU Regions, and it carries the `project` tag. Embedding and Rerank calls use their model ARNs directly, so they carry no `project` tag and the budget does not count them.
 
 Four CloudWatch alarms report cost limits and Budget watcher failures: one for the daily cap, one when the Budget watcher engages the Spend stop, one for an unrecognised Budgets message, and one for Budget watcher errors. To see what each alarm means and what to check first, read the [runbook](../RUNBOOK.md), and to see these limits drawn together, read [The Budget watcher](architecture.md#the-budget-watcher).
 
@@ -61,11 +61,11 @@ In order to show where the cost limits fall short, we list each gap and what we 
 
 ## What a question costs
 
-A first question costs at most about 4 US cents and a follow-up at most about 18 US cents (see [A month at the production cap](#a-month-at-the-production-cap) for monthly totals).
+A first question costs at most about 5 US cents and a follow-up at most about 18 US cents, including the Rerank fee (see [A month at the production cap](#a-month-at-the-production-cap) for monthly totals).
 
-The production monthly budget is 263 USD. The first-question upper bound stays below it, but the follow-up upper bound at the window of 6 questions and answers does not. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget. The real cost is lower, because real questions and answers are far shorter than the maximum: the recorded dev answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and nobody has measured it yet.
+The production monthly budget is 263 USD, and it counts only the tagged spend, so without the Rerank fee. The first-question upper bound stays below it, but the follow-up upper bound at the window of 6 questions and answers does not. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget. The Rerank fee comes on top, and the budget never sees it. The real cost is lower, because real questions and answers are far shorter than the maximum: the recorded dev answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and nobody has measured it yet.
 
-The projection covers the answer path: the search, then the calls in the table below. We take the prices at list price for eu-west-1, with no free tier and no discount. The production model is a setting (`context.modelArn`) whose placeholder value is `replace-me` until the Owner fills it, so we project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
+The projection covers the answer path: the search, the Rerank call and the calls in the table below. We take the prices at list price for eu-west-1, with no free tier and no discount. The production model is a setting (`context.modelArn`) whose placeholder value is `replace-me` until the Owner fills it, so we project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
 
 ### Calls per question
 
@@ -74,7 +74,8 @@ In order to count what a question costs, we list the calls it makes on each path
 | Call | First question, answered | Follow-up, answered | Refusal before grounding |
 |---|---:|---:|---:|
 | Titan Text Embeddings V2 `InvokeModel` (the question) | 1 | 1 | 1 |
-| S3 Vectors `QueryVectors` (hybrid) | 1 | 1 | 1 |
+| S3 Vectors `QueryVectors` (hybrid, 100 candidates) | 1 | 1 | 1 |
+| Bedrock `Rerank` (Cohere Rerank 3.5, 100 candidates, keeps 20) | 1 | 1 | 1 |
 | `Converse` rewrite (Haiku, no guardrail) | 0 | 1 | 0 |
 | `Converse` answer (Haiku, input-output guardrail) | 1 | 1 | 1 |
 | `ApplyGuardrail` contextual grounding | 1 | 1 | 0 |
@@ -84,20 +85,21 @@ The input-output Guardrail checks the question for harmful content and prompt at
 
 ### Token and text sizes
 
-In order to bound the cost, we size each input at its maximum for the default settings, because the recorded dev answers hold latency and answer length only and no token counts. The settings accept more, for example up to 4,096 output tokens. A Passage is a piece of a document that search returns, and a reranker reorders passages. The code leaves the reranker off, and the deploys set a reranker model, as the [configuration reference](../deploy/configuration-reference.md) lists. The sizes and totals below are for 12 passages and no Rerank, and we have not recomputed them for the reranker.
+In order to bound the cost, we size each input at its maximum for the default settings, because the recorded dev answers hold latency and answer length only and no token counts. The settings accept more, for example up to 4,096 output tokens. A Passage is a piece of a document that search returns, and a reranker reorders passages. The code leaves the reranker off, and the deploys set a reranker model, as the [configuration reference](../deploy/configuration-reference.md) lists. With a reranker, retrieval fetches 100 candidates (`rerankCandidates`) and Rerank keeps 20 (`passagesToModel`) for the model, so the sizes and totals below are for 20 passages.
 
 | Input | Upper bound | Derivation |
 |---|---:|---|
 | Question | 8,500 tokens | The question limit of 4,000 characters. The handler counts UTF-16 units, so 4,000 units hold at most 2,000 emoji of 2 units each, about 5,400 tokens. The bound is the count for 4,000 rare CJK characters, about 8,465 tokens, rounded up. |
-| Passages | 6,144 tokens | 12 passages (`numberOfResults`, `deployment/production.json`) × 512 tokens (`maxTokens`). We assume that the Knowledge Base counts with the embedding tokenizer, not the Claude one, because the AWS docs name no tokenizer for `maxTokens`. The code also sends passage titles (`[n] title` before each passage), and this count excludes them |
+| Passages | 10,240 tokens | 20 passages (`passagesToModel` default) × 512 tokens (`maxTokens`). We assume that the Knowledge Base counts with the embedding tokenizer, not the Claude one, because the AWS docs name no tokenizer for `maxTokens`. The code also sends passage titles (`[n] title` before each passage), and this count excludes them |
 | Answer system prompt | 1,048 tokens | 1,048 characters |
 | Answer output | 800 tokens | `generationMaxTokens` default |
 | Earlier passages (follow-up) | 2,560 tokens | 5 earlier passages × 512 tokens, counted like the passages above, so without their headers |
-| Answer call input | 15,692 tokens | 1,048 + 6,144 + 8,500 |
+| Answer call input | 19,788 tokens | 1,048 + 10,240 + 8,500 |
 | Earlier questions and answers (follow-up) | 55,800 tokens | 6 questions and answers (`conversationWindowTurns` default) × (8,500 + 800) |
-| Follow-up answer call input | 74,052 tokens | 15,692 + 2,560 + 55,800 |
+| Follow-up answer call input | 78,148 tokens | 19,788 + 2,560 + 55,800 |
 | Rewrite call | 64,521 in, 200 out | 221-character prompt + 55,800 + 8,500; the rewrite call asks for at most 200 output tokens |
 | Non-answer check | 9,750 in, 8 out | 408-character prompt + 8,500 + 800 + labels, rounded up; the check asks for at most 8 output tokens |
+| Rerank | 2 queries | 100 candidates of up to 512 tokens. One Rerank query holds up to 100 document chunks of up to 500 tokens, including the question, and a longer document is split into several. In the worst case every candidate splits in 2, which makes 200 chunks and 2 queries. How AWS counts a question of 8,500 tokens is not known |
 | Grounding check | 56 text units | Before the call, the query Lambda cuts each input to its limit: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
 | Input-output Guardrail (content and prompt attack) | 4 text units | 4,000 characters; 1 text unit = 1,000 characters |
 | Personal-data masking | 5 text units | Masking runs in the Converse call on the whole answer, before grounding. So the 5,000-character grounding clamp does not bound it. The bound is 800 output tokens × characters per token / 1,000: 5 units holds only at 6.25 characters a token or less, and we have not measured the characters per output token |
@@ -110,7 +112,7 @@ We multiply the sizes above by the prices at the end of the page, in USD.
 |---|---|---:|---:|
 | Embedding | 8,500 / 1,000 × 0.000026004 | 0.000221 | 0.000221 |
 | Rewrite | 64,521 × 1.10 / 1 M + 200 × 5.50 / 1 M | 0 | 0.072073 |
-| Answer | 15,692 (follow-up: 74,052) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.021661 | 0.085857 |
+| Answer | 19,788 (follow-up: 78,148) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.026167 | 0.090363 |
 | Input-output Guardrail (content and prompt attack) | 4 × 0.15 / 1,000 | 0.000600 | 0.000600 |
 | Personal-data masking | 5 × 0.10 / 1,000 | 0.000500 | 0.000500 |
 | Grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
@@ -120,9 +122,11 @@ We multiply the sizes above by the prices at the end of the page, in USD.
 | API Gateway | 1 × 3.50 / 1 M | 0.000004 | 0.000004 |
 | DynamoDB, cost guard | 1 read unit + 1 write unit | 0.000001 | 0.000001 |
 | Audit record | 1,764 bytes (the audit record of a refusal) × 0.57 / GB | 0.000001 | 0.000001 |
-| Total | | 0.0396 | 0.1758 |
+| Total the budget sees | | 0.0441 | 0.1803 |
+| Rerank (outside the budget) | 2 queries × 2.00 / 1,000 | 0.004000 | 0.004000 |
+| Total with Rerank | | 0.0481 | 0.1843 |
 
-The Haiku calls account for 82 % (first question) to 96 % (follow-up) of the total, and the guardrail checks make most of the rest.
+The Haiku calls account for 84 % (first question) to 96 % (follow-up) of the total the budget sees, and the guardrail checks make most of the rest. One Rerank query costs 0.002 USD, so the fee is 0.002 USD when the 100 candidates stay within 100 chunks, and 0.004 USD at the worst case above. The Rerank call uses the model ARN directly, so it carries no `project` tag and the budget does not count it.
 
 Some items are not in the total:
 
@@ -136,10 +140,11 @@ At the cap of 125 questions a day (`dailyCap`, `deployment/production.json`), a 
 
 | Mix | Arithmetic | USD a month |
 |---|---|---:|
-| Every question a first question, every size at its maximum | 3,750 × 0.039569 | 148.38 |
-| Every question a follow-up with 6 full earlier questions and answers | 3,750 × 0.175838 | 659.39 |
+| Every question a first question, every size at its maximum | 3,750 × 0.044075 | 165.28 |
+| Every question a follow-up with 6 full earlier questions and answers | 3,750 × 0.180344 | 676.29 |
+| Rerank fee alone, at 2 queries a question (1 query a question: 7.50) | 3,750 × 0.004 | 15.00 |
 
-The production budget that these totals compare with is `monthlyBudgetUsd`.
+The production budget that the first 2 totals compare with is `monthlyBudgetUsd`. The Rerank fee is on top of them, and the budget does not see it.
 
 ### Fixed monthly costs
 
@@ -161,6 +166,7 @@ The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`
     | Claude Haiku 4.5 input, `eu.` profile | 1.10 | 1 million tokens |
     | Claude Haiku 4.5 output, `eu.` profile | 5.50 | 1 million tokens |
     | Titan Text Embeddings V2 | 0.000026004 | 1,000 tokens |
+    | Cohere Rerank 3.5 | 2.00 | 1,000 queries; 1 query holds up to 100 document chunks ([pricing page](https://aws.amazon.com/bedrock/pricing/)) |
     | Guardrail contextual grounding | 0.10 | 1,000 text units |
     | Guardrail content filters (prompt attack is a content filter) | 0.15 | 1,000 text units |
     | Guardrail sensitive information (personal data) | 0.10 | 1,000 text units; the regex filter is 0 USD ([pricing page](https://aws.amazon.com/bedrock/pricing/)) |
