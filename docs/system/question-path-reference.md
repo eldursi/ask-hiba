@@ -111,7 +111,7 @@ In order to turn an allowed question into a cited answer, the generation step re
         opt the conversation has earlier questions and answers
             R->>B: Converse - rewrite the follow-up into a standalone question, for retrieval only
         end
-        R->>B: InvokeModel - embed the question with the Knowledge Base's embedding model
+        R->>B: InvokeModel - embed the search text (the rewrite when history exists) with the Knowledge Base's embedding model
         R->>SV: QueryVectors - vector plus keyword on AMAZON_BEDROCK_TEXT, top k numberOfResults, or rerankCandidates when rerankerModelArn is set, deprecated filtered
         SV-->>R: passages fused with RRF - vector-only with hybridFallback while the text field builds
         opt rerankerModelArn set
@@ -123,9 +123,9 @@ In order to turn an allowed question into a cited answer, the generation step re
 
 ### Stage 5: Retrieval
 
-Hybrid search, which combines vector search with keyword search, is the only retriever, and the generation step calls it. To retrieve passages, we embed the question with the embedding model, then run one S3 Vectors query with the question vector and a full-text query on the chunk text, and reciprocal rank fusion (RRF), a method that merges ranked lists by the position of each item, merges the 2 rankings into one. Without a reranker, the retriever returns the top passages up to the result count; with a reranker, the query Lambda sets up the retriever to return the larger candidate count instead (stage 6). Unless the setting turns it off, a filter on the deprecated flag drops superseded documents.
+Hybrid search, which combines vector search with keyword search, is the only retriever, and the generation step calls it. To retrieve passages, we embed the search text with the embedding model, then run one S3 Vectors query with that vector and a full-text query on the chunk text. The keyword query uses the first 1,024 characters of the search text (`QUERY_TEXT_LIMIT` in `src/implementations/s3vectors/hybrid-retrieval.ts`); embedding uses the full search text. Reciprocal rank fusion (RRF), a method that merges ranked lists by the position of each item, merges the 2 rankings into one. Without a reranker, the retriever returns the top passages up to the result count; with a reranker, the query Lambda sets up the retriever to return the larger candidate count instead (stage 6). Unless the setting turns it off, a filter on the deprecated flag drops superseded documents.
 
-The retriever turns each vector into a Passage in one place only, and citations and links both use that Passage. While the full-text field is still building, the retriever runs the same search with vectors only, and the audit record then marks the hybrid fallback, so the fallback is always recorded. There is no query decomposition.
+The retriever turns each vector into a Passage in one place only, and citations and links both use that Passage. While the full-text field is still building, the retriever runs the same search with vectors only, and the audit record then marks the hybrid fallback, so the fallback is always recorded. There is no query decomposition. With answered conversation history, generation attempts a [follow-up rewrite](#follow-ups) to produce the search text. With no answered history or a failed or empty rewrite, it uses the original question.
 
 ### Stage 6: Reranking
 
@@ -151,12 +151,32 @@ A follow-up question continues a conversation, and the session id links the ques
 
 In order to keep the conversation, the conversation table in the answering stack holds one item per conversation, keyed by the session id, with the last questions and answers of the conversation window, which a setting (`conversationWindowTurns`) sets to between 1 and 20. The conversation store reads and writes by key only, with `GetItem` and `PutItem`. Each save sets the expiry a fixed time after the question and answer, and to see that time, read [Personal data and retention](data-flow-inventory.md). A read treats an expired, missing or invalid expiry as no history, so the conversation restarts with a new id, and DynamoDB deletes the item later.
 
-A follow-up goes through 4 steps:
+After the answer path opens the conversation, generation handles the search and the answer separately:
 
-1. The answer path opens the conversation before generation.
-2. The generation step rewrites the follow-up into a standalone question, for retrieval only. The rewrite runs on the Non-answer check model if one is set, else on the main model. The guardrail and the answer get the original question.
-3. The answer path records the question and answer after the Answer policy. An answered question stores the answer text and up to 5 of its cited passages, and only the 3 newest answered questions keep passages. A refusal, a blocked question or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt, after this question's passages. It takes the newest question first, skips duplicates, and it removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited, so it does not change. The audit list of retrieved passages holds this question's passages only.
-4. A store fault lets the answer continue, either as a new conversation or as an answer that the audit record marks as a failed session save.
+1. With earlier answered questions in the conversation window, generation rewrites every new question into a standalone question. It does this even when the new question is already self-contained or changes the topic. With no answered history, it searches with the original question and makes no rewrite call.
+2. Generation uses the rewritten question for both the vector embedding and the keyword search. The same text goes to Rerank when a reranker is configured. The rewrite model receives the earlier questions and answers followed by the current question. It runs on the Non-answer check model if one is set, else on the main model, and its prompt asks it to preserve the meaning and every name or identifier.
+3. The answer model receives the original question, the earlier answered turns and the retrieved passages. The input-output guardrail assesses the original question. The rewritten question supplies the search text; it does not replace the question in the answer prompt.
+4. If the rewrite call fails or returns empty text, generation searches with the original question and records a `rewrite-failed` step. The answer continues with the conversation history. A non-empty rewrite is accepted without a separate check that it preserved the question's meaning or identifiers.
+
+After the Answer policy, the answer path records the question and answer. An answered question stores the answer text and up to 5 of its cited passages, and only the 3 newest answered questions keep passages. A refusal, a blocked question or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, generation adds up to 5 stored passages to the prompt, after this question's passages. It takes the newest question first, skips duplicates, and removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited. The audit list of retrieved passages holds this question's passages only.
+
+A store fault lets the answer continue, either as a new conversation or as an answer that the audit record marks as a failed session save.
+
+#### Why we rewrite before search
+
+In order to search for the latest question's subject, we use the conversation to resolve references before retrieval. After "How do I deploy checkout-api?", the follow-up "How do I roll it back?" lacks the service name. A rewrite such as "How do I roll back checkout-api?" gives both search methods that name while keeping the current task explicit.
+
+Searching with the whole conversation is another possible design. Embedding the thread produces a vector for all of that text, and the keyword query includes names and terms from earlier questions and answers. The S3 Vectors call receives a vector and query text; it receives no conversation roles or rule that the last turn takes priority. Our reason for rewriting is to keep the search focused on the latest question while the answer model still receives the conversation.
+
+| Search input | Trade-off |
+|---|---|
+| Original question | Preserves the user's wording, but a follow-up can omit its subject. |
+| Whole conversation | Includes the missing context, along with earlier topics and answer text that compete with the latest question. |
+| Standalone rewrite, as implemented | Makes the intended search explicit, but depends on the model resolving references and preserving identifiers correctly. |
+
+The rewrite adds a model call and can introduce an assumption from an earlier answer, drop an identifier or carry an old topic into a new question. If the conversation discusses both `checkout-api` and `auth-service`, "How do I roll it back?" is ambiguous; rewriting does not guarantee the intended service. The fallback covers a failed or empty rewrite, and does not detect a plausible but incorrect rewrite.
+
+The follow-up tests in `src/implementations/bedrock/converse-generation.test.ts` use fixed model replies to check which text reaches search, the answer and the guardrail, and what happens when rewriting fails. They do not measure retrieval quality. The [outstanding comparison](status-and-risks.md#conversation-retrieval) covers original-question search, whole-thread search and rewriting on real conversations. We do not claim that rewriting retrieves the best passages until that comparison exists.
 
 #### Model configuration
 

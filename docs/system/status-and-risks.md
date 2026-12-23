@@ -224,6 +224,10 @@ Each item names the claim, the page it is on and what would settle it.
 - The short address `/pages/viewpage.action?pageId=<id>` opens the Confluence page that a citation names ([Stage 4: Index](sync-reference.md#stage-4-index)). The importer uses it when a long title and address make the metadata file too big, and only tests with fake pages have run it. Opening the citation of such a page on the real Confluence site settles it.
 - Without the non-filterable keys, 8 of 10 seed documents failed on the first ingestion ([Stage 4: Index](sync-reference.md#stage-4-index)). No file in the repo records this dev result, so a new ingestion without the keys settles it.
 
+### Conversation retrieval
+
+- The retrieval quality of the [follow-up rewrite](question-path-reference.md#why-we-rewrite-before-search) is unverified against searching with the original question or the whole conversation. The current follow-up tests use fixed model replies and check request construction and failure handling. Compare the 3 approaches on the same real conversations, including references to earlier subjects, topic changes, corrections, ambiguous references and exact identifiers. Record whether the expected passage appears among the retrieved results, together with latency and cost, before choosing a different search strategy or claiming that rewriting performs best.
+
 ### Plugin install
 
 - In a real Backstage host, `main`, `types` and each `exports` entry of the plugin packages point at the `src/` files, as the host's other plugins do ([The frontend and backend plugins](chat-widget.md#the-frontend-and-backend-plugins)). Nobody has checked this in a host. Installing the plugins in a real Backstage host settles it.
