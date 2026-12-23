@@ -60,7 +60,7 @@ Every question takes the same single answer path. The path first runs the freshn
 
 ??? example "Step through the answer path"
 
-    <div class="hiba-player" data-player="question" data-steps="fresh,cost,history,rewrite,embed,search,llm,policy,judge,save"></div>
+    <div class="hiba-player" data-player="question" data-steps="fresh,cost,history,rewrite,embed,search,rerank,llm,policy,judge,save"></div>
 
 ### 7. Cost guard
 
@@ -74,18 +74,19 @@ The cost guard checks whether we have stopped spending for the month or reached 
 
 Generation finds the sources and writes the text, and it returns a Draft. The answer path gives it the answered questions of the Conversation, with their answers, and a follow-up is first rewritten into a standalone question.
 
-The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. With a reranker configured, the retriever returns more candidates, and the reranker, an Amazon Bedrock model that orders passages by relevance, keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call.
+The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. With a reranker configured, as in dev and production, the retriever returns more candidates, and the reranker, an Amazon Bedrock model that orders passages by relevance, keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call.
 
 Generation has one production implementation. When it stops, the result depends on the cause:
 
 - A timeout gives 504.
 - An unknown citation marker, no citation marker or a blocked question gives an empty Draft, so the Answer policy refuses.
+- A failed or empty Rerank is a retrieval error (502).
 - Empty model text is a backend error (502).
 - A failure of the conversation store lets the answer continue without a saved question and answer, and the audit record shows `sessionSaveFailed`.
 
 ??? example "Step through generation"
 
-    <div class="hiba-player" data-player="question" data-steps="history,rewrite,embed,search,llm"></div>
+    <div class="hiba-player" data-player="question" data-steps="history,rewrite,embed,search,rerank,llm"></div>
 
 ### 9. Answer policy
 
@@ -181,7 +182,7 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 
 ??? example "Step through the search, the draft and the Answer policy"
 
-    <div class="hiba-player" data-player="question" data-steps="search,llm,policy,judge"></div>
+    <div class="hiba-player" data-player="question" data-steps="search,rerank,llm,policy,judge"></div>
 
 ### The response for an answer and for a Refusal
 

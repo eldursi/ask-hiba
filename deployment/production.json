@@ -7,6 +7,7 @@
   "context": {
     "embeddingModelArn": "arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0",
     "modelArn": "arn:aws:bedrock:eu-west-1:000000000000:inference-profile/replace-me",
+    "rerankerModelArn": "arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0",
     "dailyCap": 125,
     "monthlyBudgetUsd": 263,
     "allowedOrigins": [],

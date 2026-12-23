@@ -136,7 +136,8 @@ In order to manage risk before access opens in the production account, the Owner
 | Medium | The Backstage plugin has not run in the company Backstage. | Install the exact tarball, test that a signed-out request is denied, test the backend, and record the egress. | |
 | Deferred | There are no attachments and no per-document access control. | Do not index content that needs them. | |
 | | The audit log keeps the raw question and the source IP. Deletion is by automatic expiry, and only the Owner's AWS role reads the audit logs, feedback table and Corpus bucket. A project or space stays indexed while it is configured for import. | The [personal data and retention](data-flow-inventory.md) page lists the remaining constraints. | Row 2.6 |
-| | The reranker runs only when `rerankerModelArn` is set, and the production settings file sets none. [Stage 6: Reranking](question-path-reference.md#stage-6-reranking) gives its sizes. | | `rerankerModelArn`, `rerankCandidates` and `passagesToModel` in `contracts/query-settings.ts` |
+| | The code runs the reranker only when `rerankerModelArn` is set, and dev (`cdk.json`) and the production settings file set Cohere Rerank 3.5, so every question there is reranked. [Stage 6: Reranking](question-path-reference.md#stage-6-reranking) gives its sizes. | | `rerankerModelArn`, `rerankCandidates` and `passagesToModel` in `contracts/query-settings.ts` |
+| | We sized the 0.07 USD per-question factor and the budgets without Rerank, and we have not recomputed them. Reranking raises the passages sent to the model from 12 to 20 and adds a Rerank fee that carries no `project` tag, so the budget does not see it. | [Cost](cost.md#what-a-question-costs) gives the arithmetic without Rerank. Recomputing the factor and the budgets settles it. | `monthlyBudgetUsd`, `dailyBudgetUsd` |
 | | Each data source's `inclusionPrefixes` must stay scoped to its source prefix (`gitlab/`, `confluence/`), so that the connector never crawls `ingestion-state/`. | | |
 | | Lock-in, and tuning that we cannot inspect: the Bedrock Knowledge Base owns chunking, embedding and indexing. | The Corpus bucket and the `AnswerGeneration` interface, which hides the answer engine, reduce the lock-in, and the guardrails and the answer steps that the audit record lists give control around the managed service. | |
 
@@ -278,6 +279,7 @@ Each item names the claim, the page it is on and what would settle it.
 ### 1. Prepare
 
 - The Marketplace subscription after the first model call takes up to 15 minutes; not measured in the production account ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). Timing it in the production account settles it.
+- The Cohere Rerank 3.5 subscription in eu-central-1 in the production account has not been created or read ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). AWS documents that Bedrock starts the AWS Marketplace subscription of a third-party model on its first invocation and that the invoking identity needs the `aws-marketplace` permissions. The Cohere Rerank 3.5 model card is not read, so whether the model has a Marketplace product is not confirmed. Reading `get-foundation-model-availability` for `cohere.rerank-v3-5:0` after the first invocation settles it.
 - The agreement status of Titan Text Embeddings V2 in the production account has not been read ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). In dev the command prints `AUTHORIZED AVAILABLE AVAILABLE` (2026-12-22). Checking the command output during Prepare settles it.
 
 ### 2. Deploy

@@ -101,7 +101,7 @@ Another project, `project-agent`, deploys into the same AWS account and Region, 
 
 ## EU residency
 
-In order to keep data in the EU, both stacks run in `eu-west-1`. Model calls use `eu.` cross-Region inference profiles (optional Rerank runs in `eu-central-1`), and the checks refuse any destination outside the EU: `cdk synth` refuses a system profile whose prefix is not `eu.`, and the deploy tools read where an application profile routes ([Model configuration](question-path-reference.md#model-configuration)). CloudFront and AWS Budgets are global AWS services.
+In order to keep data in the EU, both stacks run in `eu-west-1`. Model calls use `eu.` cross-Region inference profiles (Rerank runs in `eu-central-1`), and the checks refuse any destination outside the EU: `cdk synth` refuses a system profile whose prefix is not `eu.`, and the deploy tools read where an application profile routes ([Model configuration](question-path-reference.md#model-configuration)). CloudFront and AWS Budgets are global AWS services.
 
 ## The RAG pipeline
 
@@ -114,7 +114,7 @@ The RAG pipeline turns a source document into a checked answer in 8 stages. Bedr
 | 3. Embedding | Each passage becomes a vector, made with the embedding model. | The Bedrock Knowledge Base |
 | 4. Index | The vectors are stored in S3 Vectors. | The Bedrock Knowledge Base |
 | 5. Retrieval | The question is embedded and the index is searched. | The query Lambda |
-| 6. Reranking | Bedrock Rerank reorders the passages, only when a reranker model is set. | The query Lambda |
+| 6. Reranking | Bedrock Rerank reorders the passages. Dev and production set a reranker model, and the code skips this stage when none is set. | The query Lambda |
 | 7. Generation | `Converse` writes the answer. | The query Lambda |
 | 8. Answer policy | The answer is checked before release. | The query Lambda |
 

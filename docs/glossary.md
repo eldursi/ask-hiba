@@ -348,7 +348,7 @@ In order to find the passages that answer a Question, the Knowledge Base builds 
 <a id="rerank"></a>
 ??? note "Rerank: the step that orders the candidate Passages by how well they fit the Question"
 
-    When the deploy sets a reranker model, retrieval fetches more candidates and Bedrock Rerank in eu-central-1 keeps the best ones for the model.
+    When the deploy sets a reranker model, as dev and production do with Cohere Rerank 3.5, retrieval fetches more candidates and Bedrock Rerank in eu-central-1 keeps the best ones for the model.
 
     A Rerank failure fails the Question as a retrieval error, because Rerank only orders what the search returned.
 

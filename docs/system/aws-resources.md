@@ -54,13 +54,13 @@ Each version description names the tier and a fingerprint of its policy. The fin
 
 ## Amazon Bedrock runtime APIs
 
-The query Lambda and the sync machines call a small set of Bedrock APIs. We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs only with a reranker model, through a client pinned to eu-central-1. To see when each call runs, read [stages 5 to 8](question-path-reference.md#stage-5-retrieval) for the question and [the ingestion path](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) for the sync.
+The query Lambda and the sync machines call a small set of Bedrock APIs. We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs when a reranker model is set, which dev and production do, through a client pinned to eu-central-1. To see when each call runs, read [stages 5 to 8](question-path-reference.md#stage-5-retrieval) for the question and [the ingestion path](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) for the sync.
 
 | API | Purpose |
 |---|---|
 | `InvokeModel` | Embed the question with the Knowledge Base embedding model (`EMBEDDING_MODEL_ARN`) |
 | `Converse` | The answer, the follow-up rewrite and the Non-answer check |
-| `Rerank` | Optional reranking, in eu-central-1 |
+| `Rerank` | Reranking, in eu-central-1; the code runs it only when a reranker model is set |
 | `ApplyGuardrail` | The Grounding check |
 | `StartIngestionJob`, `GetIngestionJob` | Start and poll the ingestion job in the IndexSource machine; the start call has its own retry setting for index capacity |
 | `GetIngestionJob`, `ListIngestionJobs` (filter `STATUS`) | Inspect a recorded job or the active jobs before a recovery or a release, from the acceptance Lambda and `FinaliseResult` |
@@ -264,12 +264,12 @@ An evaluator can score a run offline on a laptop with the opt-in Eval judge (`pn
 
 ## Models
 
-The system uses 3 model roles: an embedding model, an optional reranker and a generation model. Every model comes from configuration, and the code holds no model ID.
+The system uses 3 model roles: an embedding model, a reranker and a generation model. Every model comes from configuration, and the code holds no model ID.
 
 | Role | Identifier | Detail |
 |---|---|---|
 | Embedding | Context `embeddingModelArn`; `amazon.titan-embed-text-v2:0` in dev (`cdk.json`) and in `deployment/production.json` | 1024 dimensions. Only an eu-west-1 foundation-model ARN is accepted. A change replaces the Knowledge Base. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) |
-| Reranker | Context `rerankerModelArn`, no default | Only when set; a foundation-model ARN in eu-central-1 |
+| Reranker | Context `rerankerModelArn`; no code default, and `cohere.rerank-v3-5:0` in dev (`cdk.json`) and in `deployment/production.json` | The code reranks only when set; a foundation-model ARN in eu-central-1 |
 | Generation | The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it | The dev deploy script passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=ask-hiba`. It runs `Converse`, the Non-answer check and the rewrite |
 
 ## Outside services

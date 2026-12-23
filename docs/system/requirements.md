@@ -23,7 +23,7 @@ For each question, HIBA finds passages, writes an answer and decides whether to 
 | ANS-9 | Retrieval must combine keyword search and vector search. | One query sends a vector part and a keyword part, and we fuse the two rankings ([Answering](answering.md)). | Test of hybrid retrieval |
 | ANS-10 | The Owner must be able to set how many passages retrieval returns, without a code change. [Stage 6: Reranking](question-path-reference.md#stage-6-reranking) gives the default. | A deploy setting sets the number, with a default for a cold start. | Architecture test of stack ownership |
 | ANS-11 | Retrieval must leave out documents marked deprecated, unless a setting turns that filter off. | The query filter drops documents whose deprecated attribute is true ([Answering](answering.md)). | Test of hybrid retrieval |
-| ANS-12 | The system must rerank the retrieved passages before it writes the answer. Off by default, and a deploy setting turns it on. Reranking runs in eu-central-1, because eu-west-1 has no reranking model. No measurement shows a gain. | Bedrock Rerank runs only when a reranking model is configured. | not checked yet |
+| ANS-12 | The system must rerank the retrieved passages before it writes the answer. The code leaves it off by default, and a deploy setting turns it on; dev and production turn it on with Cohere Rerank 3.5. Reranking runs in eu-central-1, because eu-west-1 has no reranking model. No measurement shows a gain. | Bedrock Rerank runs only when a reranking model is configured. | not checked yet |
 
 ## Chat and API
 

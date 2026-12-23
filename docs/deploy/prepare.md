@@ -56,16 +56,19 @@ In order to confirm that the account can take the deploy, do each of these check
 
    It prints the account id from item 7 above.
 
-2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. Claude Haiku 4.5 still needs 2 things in this account, and the person with AWS admin rights does both:
+2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. Claude Haiku 4.5 still needs 2 things in this account, and Cohere Rerank 3.5 needs a third, and the person with AWS admin rights does all 3:
    1. Submit the Anthropic use case form once, unless the organisation already submitted it. The form is in the Bedrock console, Region eu-west-1, page Model catalog, on the page of Claude Haiku 4.5.
    2. Make the first call. In the Bedrock console, Region eu-west-1, page Model catalog, open Claude Haiku 4.5 in the playground and send one message. The first call starts the model's AWS Marketplace subscription for the account. It needs Marketplace rights, which the stack's roles do not have. The subscription can take up to 15 minutes, a figure that we have not measured in the production account.
+   3. Enable Cohere Rerank 3.5 the same way, in Region eu-central-1, because reranking is on in production (`rerankerModelArn` in the file below). Cohere is a third-party provider, so Bedrock starts an AWS Marketplace subscription on the first invocation and the person who makes it needs `aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe` and `aws-marketplace:ViewSubscriptions`. Open Cohere Rerank 3.5 on the Model catalog page and use it there when the console offers it. If the console offers no way to call it, run `aws bedrock list-foundation-model-agreement-offers --region eu-central-1 --model-id cohere.rerank-v3-5:0` and then `aws bedrock create-foundation-model-agreement` with the offer token. Without this step, the first question in production fails with `AccessDeniedException` at the rerank step.
 
-   Titan Text Embeddings V2 is an Amazon model and needs neither step. Then run:
+   Titan Text Embeddings V2 is an Amazon model and needs none of these steps. Then run:
 
    ```bash
    aws bedrock get-foundation-model-availability --region eu-west-1 --model-id anthropic.claude-haiku-4-5-20251001-v1:0 \
      --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
    aws bedrock get-foundation-model-availability --region eu-west-1 --model-id amazon.titan-embed-text-v2:0 \
+     --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
+   aws bedrock get-foundation-model-availability --region eu-central-1 --model-id cohere.rerank-v3-5:0 \
      --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
    ```
 
@@ -163,6 +166,7 @@ You edit only one file, `deployment/production.json`, and never put a token in i
   "targetStacks": ["RagIngestionStack", "RagRetrievalStack"],
   "context": {
     "embeddingModelArn": "arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0",
+    "rerankerModelArn": "arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0",
     "modelArn": "arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
     "dailyCap": <DAILY_CAP>,
     "allowedOrigins": [],
@@ -185,6 +189,7 @@ You edit only one file, `deployment/production.json`, and never put a token in i
 | `expectedAccountId` and `<ACCOUNT_ID>` | Item 7 above, confirmed by the account id check |
 | `modelArn` | The `eu.` profile ARN from the model profile check, or the company's tagged application inference profile ARN |
 | `embeddingModelArn` | Keep the value in the repository file, Titan Text Embeddings V2, unless you choose another model |
+| `rerankerModelArn` | Keep the value in the repository file, Cohere Rerank 3.5 in eu-central-1, which turns reranking on |
 | `allowedOrigins` | Always `[]` |
 | `gitlabProjects`, `gitlabBaseUrl`, `confluenceSpaces`, `confluenceBaseUrl`, `sourceImport` | The step "Prepare the sources and their tokens", or the unused-source values below |
 | `monthlyBudgetUsd` | Item 5 above, but at least the budget rule below |
@@ -212,7 +217,7 @@ The following rules decide the values that need more than a lookup.
 - Leave `conversationWindowTurns` out unless you intentionally want a wider follow-up window ([configuration reference](configuration-reference.md)), because a larger window costs more per follow-up question.
 - Leave `syncSchedulesEnabled` out for the first deploy. You add `true` in [3. Verify and go live](hand-over.md), after a manual sync with the real tokens completes. Until then the sync schedules of the configured sources stay off.
 - The grounding guardrail always uses the Standard tier, and `guardrailTier` controls only the input-output guardrail, the separate guardrail that the query function applies to the model call. After the deploy, the job reads the published grounding guardrail back and checks that the guardrail has a published version number, that the status is `READY`, that the tier is Standard, and that its filter and threshold match `groundingThreshold`. The deploy fails when one check fails.
-- Keep the other values as shown, and leave every other optional key out. Never set `rerankerModelArn` or `guardrailTier` for the first production deploy.
+- Keep the other values as shown, and leave every other optional key out. Never set `guardrailTier` for the first production deploy. Keep `rerankerModelArn` as the repository file sets it: production reranks every question, and the first question needs the Cohere Rerank 3.5 access from [Check the AWS account](#check-the-aws-account) step 2.
 
 ## Check the file on your machine
 

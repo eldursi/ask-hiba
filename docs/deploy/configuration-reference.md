@@ -40,7 +40,7 @@ Each key must be in the file. A list can be empty where the table says so.
 | `suppressDeprecated` | `true` leaves documents marked deprecated out of the search ([Importing and indexing](../system/importing-and-indexing.md#how-a-document-becomes-a-retrievable-chunk)). | `true` |
 | `opsAlertEmail` | The email address that `OpsAlerts` sends alarms, sync failure emails and thumbs-down reports to. A `.invalid` or `replace-me` address fails the review. | `"rag-ops@acme.com"` |
 
-A deploy without the production file, such as a dev deploy, can leave out some of these keys, and the code default then applies. The context keys `rerankCandidates` and `passagesToModel` are not in the production file and apply only with a reranker.
+A deploy without the production file, such as a dev deploy, can leave out some of these keys, and the code default then applies. The context keys `rerankCandidates` and `passagesToModel` are not in the production file and apply only with a reranker. The production file sets a reranker (`rerankerModelArn`), so they apply there with their code defaults.
 
 | Key | Code default |
 |---|---|
@@ -71,7 +71,7 @@ A key that we leave unset keeps the stack default.
 | `generationTemperature` | 0.2 | The answer model temperature, from 0 to 1 ([Answering](../system/answering.md#the-question-path-end-to-end)). |
 | `generationMaxOutput` | 800 | The most output tokens of a single answer, from 64 to 4096 ([Answering](../system/answering.md#the-question-path-end-to-end)). The deploy passes it as the CDK context `generationMaxTokens`. |
 | `indexWarnAfterHours` | 48 | The index age in hours after which an answer reports the index as stale ([Answering](../system/answering.md#what-the-reader-sees)). A positive integer. |
-| `rerankerModelArn` | unset | A foundation-model ARN in eu-central-1, the only EU Region with Rerank ([Answering](../system/answering.md#the-question-path-end-to-end)). When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. The synth, a production configuration and the model Region checks (`deploy:review` and `scripts/deploy-dev.sh`) refuse any other Region, including the other EU Regions. The step needs no credential, because it runs under the query role's IAM grant. |
+| `rerankerModelArn` | unset in the code; `deployment/production.json` and dev (`cdk.json`) set Cohere Rerank 3.5, `cohere.rerank-v3-5:0` | A foundation-model ARN in eu-central-1, the only EU Region with Rerank ([Answering](../system/answering.md#the-question-path-end-to-end)). When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. The synth, a production configuration and the model Region checks (`deploy:review` and `scripts/deploy-dev.sh`) refuse any other Region, including the other EU Regions. The step needs no credential, because it runs under the query role's IAM grant. |
 | `guardrailTier` | `classic` | `standard` puts the input-output guardrail on the Standard tier, through the EU guardrail profile `eu.guardrail.v1:0`, so its check can run in another EU Region ([Answering](../system/answering.md#the-question-path-end-to-end)). The grounding guardrail is always Standard. |
 
 ### API protection

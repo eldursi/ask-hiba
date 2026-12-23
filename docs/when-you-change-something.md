@@ -8,7 +8,7 @@ In order to let you extend the code without editing its core, the code has 3 pla
 
 ### How an answer is generated
 
-`AnswerGeneration` takes the question and conversation history and returns a `Draft` for `AnswerPolicy.finalise` ([Code](system/code.md#interfaces-and-implementations)). `ConverseGeneration` runs hybrid retrieval (`hybridRetriever`), optional Rerank in eu-central-1, `Converse` with the input-output guardrail, and citation marker parsing; `FakeAnswerGeneration` serves tests under the same contract test.
+`AnswerGeneration` takes the question and conversation history and returns a `Draft` for `AnswerPolicy.finalise` ([Code](system/code.md#interfaces-and-implementations)). `ConverseGeneration` runs hybrid retrieval (`hybridRetriever`), Rerank in eu-central-1 (when a reranker model is set), `Converse` with the input-output guardrail, and citation marker parsing; `FakeAnswerGeneration` serves tests under the same contract test.
 
 ### Query Lambda settings
 
