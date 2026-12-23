@@ -227,6 +227,7 @@ Each item names the claim, the page it is on and what would settle it.
 ### Conversation retrieval
 
 - The retrieval quality of the [follow-up rewrite](question-path-reference.md#why-we-rewrite-before-search) is unverified against searching with the original question or the whole conversation. The current follow-up tests use fixed model replies and check request construction and failure handling. Compare the 3 approaches on the same real conversations, including references to earlier subjects, topic changes, corrections, ambiguous references and exact identifiers. Record whether the expected passage appears among the retrieved results, together with latency and cost, before choosing a different search strategy or claiming that rewriting performs best.
+- The rewrite prompt's language preservation, multi-part preservation and resolution of short follow-ups are unverified with a deployed model. The draft cases in `eval/README.md` include these cases and unchanged-text cases. Local tests check the prompt and tagged message sent to Bedrock and the routing of fixed replies; they do not establish model behaviour. A deployed comparison of the prompts on the same conversations and corpus settles the effect on retrieval.
 
 ### Plugin install
 

@@ -35,4 +35,29 @@ DRAFT_MODEL_ARN=<eu. Haiku inference profile ARN> pnpm run eval:draft \
 - Each page yields 1 factual candidate plus 1 exact-identifier candidate when it declares an identifier; `--pairs N` (default 5) samples random page pairs for multi-part cases; `--seed` makes sampling repeatable.
 - Output (`--out`) is marked `Status: draft, not approved` with a 1-line critique per candidate. The script refuses to write `evaluation_set.json`; a person reviews each candidate and adds approved cases by hand.
 
+## Follow-up rewrite candidates
+
+Status: draft, not approved. These synthetic cases supplement real conversations. A person reviews them before they enter an approved evaluation set. The current live runner sends independent questions and does not replay the history below.
+
+Each history entry below contains one user question and its answered reply. The expected search text describes the rewrite; it does not assert that the configured model produces it. Source paths name documents in the sample corpus.
+
+| Case | History (user → assistant) | Latest message | Expected search text | Expected source |
+|---|---|---|---|---|
+| Pronoun | Who owns checkout-api? → Team Payments owns checkout-api. | Which route does it serve? | Which route does checkout-api serve? | `sample-corpus/services/checkout-api.md` |
+| Ellipsis | Who owns checkout-api? → Team Payments owns checkout-api. | And auth-service? | Who owns auth-service? | `sample-corpus/services/auth-service.md` |
+| Topic change | How do I deploy checkout-api in dev? → Use the dev deployment script. | How long are application logs retained? | How long are application logs retained? | `sample-corpus/security/data-classification.md` |
+| Ambiguous | Compare checkout-api and auth-service deployments. → Both services have deployment runbooks. | How do I roll it back? | How do I roll it back? | No required source; check unchanged text. |
+| Non-English | Qui possède checkout-api ? → Team Payments possède checkout-api. | Quelle route expose ce service ? | Quelle route expose checkout-api ? | `sample-corpus/services/checkout-api.md` |
+| Multi-part | Who owns checkout-api? → Team Payments owns checkout-api. | Who owns it, and which route does it serve? | Who owns checkout-api, and which route does checkout-api serve? | `sample-corpus/services/checkout-api.md` |
+| Self-contained request | Who owns checkout-api? → Team Payments owns checkout-api. | List the dependencies of auth-service. | List the dependencies of auth-service. | `sample-corpus/services/auth-service.md` |
+| Correction and identifier | Who owns checkout-api? → Team Payments owns checkout-api. Then: I mean auth-service. → Team Identity owns auth-service. | Does it depend on checkout-api? | Does auth-service depend on checkout-api? | `sample-corpus/services/auth-service.md` |
+| Missing context | Who owns checkout-api? → Team Payments owns checkout-api. | What | What | No required source; check unchanged text. |
+
+To compare prompts after deployment:
+
+1. Use the same corpus, retrieval settings, model and histories for both prompts. Run each conversation in a separate session for each version and record the actual answered history, since earlier model answers can differ.
+2. Compare the search text with the expected meaning and preservation rules above. Check for added labels, translation, missing parts and inherited constraints. Matching wording alone is not the pass criterion for a resolved follow-up.
+3. For cases with an expected source, record whether that source appears in the audit record's retrieved results, together with latency and cost. The audit record does not include the rewritten search text; inspecting it requires a controlled model-call test.
+4. Record the before/after observations separately from the approved set. Agree pass marks with a person before drawing a quality conclusion.
+
 All pages: [docs home](../docs/index.md).
