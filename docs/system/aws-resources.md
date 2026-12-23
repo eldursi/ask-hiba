@@ -121,7 +121,7 @@ We run the query API, the importers, the sync helpers and a few opt-in, dev-only
 
 ## Amazon API Gateway
 
-The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`, and no `GET` method. The stage throttle allows a steady rate and a burst that stay below the reserved Lambda concurrency. To see the values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path). The dev source mock adds a separate HTTP API in dev only.
+The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`. With `docsSite=true`, the same API also serves the documentation site on `GET /docs` and `GET /docs/{proxy+}`, which read from S3 without the Lambda (see [Documentation hosting and endpoint parameters](#documentation-hosting-and-endpoint-parameters)). The stage throttle allows a steady rate and a burst that stay below the reserved Lambda concurrency. To see the values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path). The dev source mock adds a separate HTTP API in dev only.
 
 CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, which allows the session id header, and the Lambda enforces the same origin list on its own. Wildcard origins are rejected. To understand unauthenticated API access, read [API access](answering.md#api-access).
 
@@ -212,8 +212,6 @@ To see the whole sync from schedule to finished index, read [The ingestion path,
 
 Secrets Manager holds the source tokens. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, even for a source with nothing configured, and the Owner fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
 
-The application uses no SSM Parameter Store: the Spend stop lives in DynamoDB.
-
 | Item | Where |
 |---|---|
 | `GitlabToken`, `ConfluenceToken` | Ingestion stack; rotation in [Sources and tokens](../sources-and-tokens.md) |
@@ -236,7 +234,19 @@ With documentation enabled, API Gateway reads the private documentation bucket t
 
 Each docs method has a throttle target of 50 requests per second and a burst of 100. Query and feedback keep 3 and 10. All methods share account-level API Gateway capacity, and throttles are best effort. Binary responses use `*/*` media matching to cover browser Accept headers. There is no edge cache or Lambda for object reads.
 
-SSM Parameter Store holds the query API URL and the optional docs URL as standard String parameters. The [configuration reference](../deploy/configuration-reference.md#endpoint-discovery) gives their names and values.
+SSM Parameter Store holds the query API URL and the optional docs URL as standard String parameters, so other services can find the generated API address. The [configuration reference](../deploy/configuration-reference.md#endpoint-discovery) explains how Backstage uses them.
+
+| Item | Value |
+|---|---|
+| Construct | `DocsSite`, in `AskHibaRetrievalStack`, only with `docsSite=true` |
+| Bucket | `DocsSite/Bucket`, private, filled from the built `site/` folder on each deploy |
+| Read role | `DocsSite/ReadRole`, trusted by API Gateway, `s3:GetObject` on the bucket only |
+| Routes | `GET /docs` (redirect), `GET /docs/{proxy+}` (S3 object) |
+| Docs throttle | 50 requests per second, burst 100 |
+| Query API URL parameter | `QueryApi/QueryApiUrl`, name `/ask-hiba/query-api-url`, value `https://<id>.execute-api.eu-west-1.amazonaws.com/prod/`, on every deploy |
+| Docs URL parameter | `DocsSite/DocsUrl`, name `/ask-hiba/docs-url`, value `<query API URL>docs/index.html` |
+| Stack outputs | `QueryApiEndpoint`, `DocsUrl` |
+| Decision | [the documentation hosting ADR](../adr/0029-documentation-is-served-from-s3-through-the-query-api.md) |
 
 ## AWS IAM
 
