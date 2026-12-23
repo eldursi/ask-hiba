@@ -416,12 +416,8 @@ body,
 
 .md-header__button.md-logo img,
 .md-nav__title .md-logo img {
-  width: 4.6rem;
-  height: 2.2rem;
-}
-
-body[data-md-color-scheme="slate"] .md-logo img {
-  filter: brightness(0) invert(1);
+  width: 3.8rem;
+  height: 1.85rem;
 }
 
 .md-header__title {

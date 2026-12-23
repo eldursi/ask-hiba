@@ -4458,7 +4458,7 @@
     "path": "docs/assets/logo.svg",
     "type": "file",
     "summary": "HIBA wordmark with an integrated roof and baseline.",
-    "details": "A self-contained SVG with vector letterforms. The header displays a white version in dark mode.",
+    "details": "A self-contained SVG with vector letterforms in green in both light and dark themes.",
     "key": []
   },
   {

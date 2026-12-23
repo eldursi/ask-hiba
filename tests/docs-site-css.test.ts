@@ -8,6 +8,14 @@ import { repoPath } from './support/repo.js';
 
 const extraCss = () => readDoc('docs/stylesheets/extra.css');
 
+it('keeps the roof wordmark in Dunelm green in both themes', () => {
+  const logo = readDoc('docs/assets/logo.svg');
+  expect(logo).toContain('fill="#3f9e46"');
+  expect(logo).toContain('stroke="#3f9e46"');
+  expect(extraCss()).not.toMatch(/\.md-logo img\s*\{[^}]*filter:/);
+  expect(readDoc('scripts/repo-explorer/template.html')).not.toMatch(/\.brand img\s*\{[^}]*filter:/);
+});
+
 describe('home page role cards CSS matches docs/index.md', () => {
   it('keeps the full name, labelled static example and 6 task guides on the home page', () => {
     const index = readDoc('docs/index.md');
