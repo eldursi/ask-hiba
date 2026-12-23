@@ -1,8 +1,8 @@
-// The question box and its keyboard rules, through `RagChatWidget`.
+// The question box and its keyboard rules, through `AskHibaChatWidget`.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { RAG_QUERY_TIMEOUT_MS } from '../../src/chat/errors.js';
+import { ASK_HIBA_QUERY_TIMEOUT_MS } from '../../src/chat/errors.js';
 import { json } from '../backstage-fakes.js';
 import { groundedAnswer, answering, hanging, mountChat, askQuestion, typeAndSubmit } from './helpers.js';
 
@@ -79,7 +79,7 @@ describe('chat: question box', () => {
       expect(input).toHaveValue('');
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(RAG_QUERY_TIMEOUT_MS);
+        await vi.advanceTimersByTimeAsync(ASK_HIBA_QUERY_TIMEOUT_MS);
         for (let i = 0; i < 20; i += 1) await Promise.resolve();
       });
 

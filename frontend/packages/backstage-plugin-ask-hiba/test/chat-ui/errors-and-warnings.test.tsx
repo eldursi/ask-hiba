@@ -1,9 +1,18 @@
-// Failed requests, index warnings and error severity in the chat, through `RagChatWidget`.
+// Failed requests, index warnings and error severity in the chat, through `AskHibaChatWidget`.
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RAG_QUERY_TIMEOUT_MS } from '../../src/chat/errors.js';
+import { ASK_HIBA_QUERY_TIMEOUT_MS } from '../../src/chat/errors.js';
 import { json } from '../backstage-fakes.js';
-import { groundedAnswer, refusalAnswer, answering, hanging, mountChat, askQuestion, typeAndSubmit } from './helpers.js';
+import {
+  groundedAnswer,
+  refusalAnswer,
+  answering,
+  hanging,
+  mountChat,
+  askQuestion,
+  typeAndSubmit,
+  NOTICE_BORDER,
+} from './helpers.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('../backstage-fakes.js');
@@ -25,7 +34,7 @@ describe('chat: a request that does not come back', () => {
     expect(screen.queryByRole('button', { name: 'Ask' })).not.toBeInTheDocument();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(RAG_QUERY_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(ASK_HIBA_QUERY_TIMEOUT_MS);
       // Let the aborted request walk the rest of its promise chain into React state.
       for (let i = 0; i < 20; i += 1) await Promise.resolve();
     });
@@ -126,7 +135,7 @@ describe('chat: index age', () => {
 });
 
 describe('chat: error severity', () => {
-  // Both are alerts; only the colours differ, and `data-severity` names them.
+  // Both are alerts; only the colours differ, and the border colour shows which.
   it.each([
     { status: 429, kind: 'cost/over-cap', text: 'Daily limit hit.', severity: 'warning' },
     { status: 500, kind: 'serving/unexpected', text: 'Something broke.', severity: 'error' },
@@ -137,6 +146,6 @@ describe('chat: error severity', () => {
 
     const alert = (await screen.findByText(text)).closest('[role="alert"]');
     expect(alert).toHaveAttribute('role', 'alert');
-    expect(alert).toHaveAttribute('data-severity', severity);
+    expect(alert).toHaveStyle({ borderLeftColor: NOTICE_BORDER[severity as 'warning' | 'error'] });
   });
 });

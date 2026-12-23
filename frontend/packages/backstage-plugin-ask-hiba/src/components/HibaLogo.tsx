@@ -1,8 +1,8 @@
 // The HIBA roof logo as inline SVG. The wordmark paths are copied from docs/assets/wordmark.svg
-// (the colours become currentColor); test/RagChatWidget.test.tsx checks the 2 copies stay equal.
+// (the colours become currentColor); test/AskHibaChatWidget.test.tsx checks the 2 copies stay equal.
 // Both drawings are decorative: the caller supplies the accessible name.
 
-/** The brand green of the wordmark per theme type; test/RagChatWidget.test.tsx checks its contrast. */
+/** The brand green of the wordmark per theme type; test/AskHibaChatWidget.test.tsx checks its contrast. */
 export const wordmarkColors = { light: '#3f9e46', dark: '#5cbf63' } as const;
 
 export const HibaWordmark = ({ className }: { className?: string }): React.JSX.Element => (

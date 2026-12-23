@@ -10,10 +10,10 @@
  * The backend plugin has the same 35 s deadline (`DEFAULT_TIMEOUT_MS`). This one starts first and
  * wins, so the plugin's `TIMED_OUT` answer serves only a host that sets `askHiba.timeoutMs` lower.
  */
-export const RAG_QUERY_TIMEOUT_MS = 35_000;
+export const ASK_HIBA_QUERY_TIMEOUT_MS = 35_000;
 
-/** The `kind` values `RagClient` produces itself, when there is no backend error body to relay. */
-export const RAG_ERROR_KIND = {
+/** The `kind` values `AskHibaClient` produces itself, when there is no backend error body to relay. */
+export const ASK_HIBA_ERROR_KIND = {
   /** The request never completed: DNS, TLS, offline, CORS, a dead proxy. */
   network: 'network_error',
   /** The client's own deadline elapsed before the server answered. */
@@ -33,15 +33,15 @@ export const RAG_ERROR_KIND = {
 } as const;
 
 /** An error kind the client makes itself, not the backend. */
-export type RagClientErrorKind = (typeof RAG_ERROR_KIND)[keyof typeof RAG_ERROR_KIND];
+export type AskHibaClientErrorKind = (typeof ASK_HIBA_ERROR_KIND)[keyof typeof ASK_HIBA_ERROR_KIND];
 
 /**
  * Abort reasons a caller passes to `AbortController.abort()`.
  *
  * An `AbortSignal` carries its `reason`, and `fetch` rejects with exactly that value, so the
  * reason is the only channel through which the client can learn which abort happened.
- * `useRagQuery` (`hooks.ts`) says why it composes the two sources by hand.
+ * `useAskHibaQuery` (`hooks.ts`) says why it composes the two sources by hand.
  */
-export const RAG_TIMEOUT_ABORT_REASON = 'ask-hiba:timeout';
+export const ASK_HIBA_TIMEOUT_ABORT_REASON = 'ask-hiba:timeout';
 /** The abort reason for a Stop, a newer question or an unmount: reported as `cancelled`. */
-export const RAG_CANCEL_ABORT_REASON = 'ask-hiba:cancelled';
+export const ASK_HIBA_CANCEL_ABORT_REASON = 'ask-hiba:cancelled';

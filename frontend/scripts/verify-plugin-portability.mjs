@@ -20,7 +20,7 @@ const note = (m) => console.log(`  ${m}`);
 
 // Pack one plugin and inspect what a host would receive.
 const checkPlugin = (pluginDir) => {
-  const work = mkdtempSync(join(tmpdir(), 'rag-plugin-portability-'));
+  const work = mkdtempSync(join(tmpdir(), 'ask-hiba-plugin-portability-'));
   try {
     // 1. Produce the real deliverable, exactly as a release would.
     const packed = execFileSync('pnpm', ['pack', '--pack-destination', work], {

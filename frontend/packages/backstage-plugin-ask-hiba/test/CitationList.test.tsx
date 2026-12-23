@@ -33,7 +33,7 @@ describe('CitationList number colours', () => {
       </ThemeProvider>,
     );
     const rules = rulesFor(screen.getByText('1')).filter((rule) => rule.style.color !== '');
-    const ours = rules.find((rule) => rule.selectorText.includes('RagCitationList'));
+    const ours = rules.find((rule) => rule.selectorText.includes('AskHibaCitationList'));
     const muiSpecificity = Math.max(
       ...rules.filter((rule) => rule.selectorText.includes('Mui')).map((rule) => classCount(rule.selectorText)),
     );

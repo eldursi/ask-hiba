@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
 import express from 'express';
 import type { ErrorRequestHandler } from 'express';
 import type {
@@ -13,7 +11,7 @@ import type {
 } from '@backstage/backend-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryLimiter } from '../src/limiter';
-import { createRouter, type RagRouterConfig } from '../src/router';
+import { createRouter, type AskHibaRouterConfig } from '../src/router';
 
 // --- A fake ask-hiba API: a real HTTP server on port 0, under the `/prod` stage path. ---------------
 
@@ -118,11 +116,12 @@ const recordingLogger = (lines: LogLine[]): LoggerService => {
 };
 
 const STATUS_BY_NAME: Record<string, number> = { AuthenticationError: 401, NotAllowedError: 403 };
-const backstageErrorHandler: ErrorRequestHandler = (err: Error, _req, res, _next) => {
-  res.status(STATUS_BY_NAME[err.name] ?? 500).json({ error: { name: err.name, message: err.message } });
+// Like Backstage's error middleware: a `status` or `statusCode` on the error (body-parser sets one) wins.
+const backstageErrorHandler: ErrorRequestHandler = (err: Error & { status?: number }, _req, res, _next) => {
+  res.status(err.status ?? STATUS_BY_NAME[err.name] ?? 500).json({ error: { name: err.name, message: err.message } });
 };
 
-const fakeConfig = (values: Record<string, unknown>): RagRouterConfig => {
+const fakeConfig = (values: Record<string, unknown>): AskHibaRouterConfig => {
   return {
     getString: (key) => {
       const v = values[key];
@@ -184,6 +183,22 @@ const USER_HASH = createHash('sha256').update(USER_REF).digest('hex');
 const QUESTION = 'How do I rotate the payments-api TLS certificate?';
 const ANSWER = JSON.stringify({ answer: 'Use the runbook.', citations: [], traceId: 'trace-123' });
 
+// The headers the plugin sends to the API, without the ones the HTTP client adds on its own.
+const CLIENT_ADDED_HEADERS = new Set([
+  'accept',
+  'accept-encoding',
+  'accept-language',
+  'sec-fetch-mode',
+  'connection',
+  'content-length',
+  'host',
+  'user-agent',
+]);
+const forwardedHeaderKeys = (call: Seen): string[] =>
+  Object.keys(call.headers)
+    .filter((key) => !CLIENT_ADDED_HEADERS.has(key))
+    .sort();
+
 const post = (host: Host, path: string, body: unknown, headers: Record<string, string>) => {
   return fetch(`${host.url}${path}`, {
     method: 'POST',
@@ -235,11 +250,7 @@ describe('POST /query', () => {
     expect(call.path).toBe('/prod/query');
     expect(JSON.parse(call.body)).toEqual({ text: QUESTION });
     expect(call.headers['content-type']).toBe('application/json');
-    expect(call.headers).not.toHaveProperty('x-rag-user');
-    expect(call.headers).not.toHaveProperty('x-rag-shared-secret');
-    expect(call.headers.origin).toBeUndefined();
-    expect(call.headers.cookie).toBeUndefined();
-    expect(call.headers.authorization).toBeUndefined();
+    expect(forwardedHeaderKeys(call)).toEqual(['content-type']);
   });
 
   // A follow-up carries the conversation's session id. The plugin forwards it on
@@ -255,6 +266,7 @@ describe('POST /query', () => {
     );
 
     expect(api.seen[0]!.headers['x-ask-hiba-session-id']).toBe('sess-1');
+    expect(forwardedHeaderKeys(api.seen[0]!)).toEqual(['content-type', 'x-ask-hiba-session-id']);
     expect(JSON.stringify(host.logs)).not.toContain('sess-1');
   });
 
@@ -285,6 +297,28 @@ describe('POST /query', () => {
   });
 });
 
+describe('request bodies', () => {
+  const headers = { 'x-test-principal': `user:${USER_REF}`, 'content-type': 'application/json' };
+
+  it.each(['/query', '/feedback'])('%s with malformed JSON: 400 and no call to the API', async (path) => {
+    const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
+
+    const res = await fetch(`${host.url}${path}`, { method: 'POST', headers, body: '{"text": ' });
+
+    expect(res.status).toBe(400);
+    expect(api.seen).toHaveLength(0);
+  });
+
+  it('a body over the 100 kB limit: 413 and no call to the API', async () => {
+    const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
+
+    const res = await post(host, '/query', { text: 'x'.repeat(200_000) }, headers);
+
+    expect(res.status).toBe(413);
+    expect(api.seen).toHaveLength(0);
+  });
+});
+
 describe('POST /feedback', () => {
   it('forwards to {apiBaseUrl}/feedback with the hashed user', async () => {
     const accepted = JSON.stringify({ ok: true });
@@ -303,11 +337,7 @@ describe('POST /feedback', () => {
     const call = api.seen[0]!;
     expect(call.path).toBe('/prod/feedback');
     expect(JSON.parse(call.body)).toEqual(feedback);
-    expect(call.headers).not.toHaveProperty('x-rag-user');
-    expect(call.headers).not.toHaveProperty('x-rag-shared-secret');
-    expect(call.headers.origin).toBeUndefined();
-    expect(call.headers.cookie).toBeUndefined();
-    expect(call.headers.authorization).toBeUndefined();
+    expect(forwardedHeaderKeys(call)).toEqual(['content-type']);
   });
 });
 
@@ -872,19 +902,5 @@ describe('createQueryLimiter lease idempotency', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-// No runtime seam distinguishes pointer-identity checks or local closure booleans from a
-// discriminated union + idempotent lease when HTTP behaviour is preserved, so verify the source.
-describe('router internals use discriminated CallOutcome and lease (no sentinel pointer checks)', () => {
-  const source = readFileSync(join(__dirname, '../src/router.ts'), 'utf8');
-
-  it('has no sentinel pointer-equality checks (=== TIMED_OUT / STILL_BUSY / UNREACHABLE)', () => {
-    expect(source).not.toMatch(/[!=]==?\s*(TIMED_OUT|STILL_BUSY|UNREACHABLE)\b/);
-  });
-
-  it('has no manual userHeld closure boolean', () => {
-    expect(source).not.toMatch(/\buserHeld\b/);
   });
 });

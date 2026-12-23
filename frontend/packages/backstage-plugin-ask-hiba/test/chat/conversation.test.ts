@@ -2,9 +2,9 @@
 // turns the thread shows.
 import { describe, expect, it } from 'vitest';
 import { NEW_CONVERSATION, addTurn } from '../../src/chat/conversation.js';
-import type { RagAnswer, RagResult } from '../../src/chat/types.js';
+import type { AskHibaAnswer, AskHibaResult } from '../../src/chat/types.js';
 
-const answer = (over: Partial<RagAnswer> = {}): RagResult => ({
+const answer = (over: Partial<AskHibaAnswer> = {}): AskHibaResult => ({
   ok: true,
   answer: {
     answer: 'Deploys freeze on Friday.',
@@ -14,7 +14,7 @@ const answer = (over: Partial<RagAnswer> = {}): RagResult => ({
     ...over,
   },
 });
-const failure = (kind: 'cost/over-cap' | 'cancelled'): RagResult => ({
+const failure = (kind: 'cost/over-cap' | 'cancelled'): AskHibaResult => ({
   ok: false,
   status: kind === 'cancelled' ? 0 : 429,
   error: { error: 'x', kind },

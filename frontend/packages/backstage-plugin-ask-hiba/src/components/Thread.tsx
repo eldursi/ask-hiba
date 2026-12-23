@@ -1,11 +1,11 @@
 // The scrolling list of turns: each question with its answer, refusal or error, the pending
 // question while a request is in flight, and the line that tells a screen reader a turn arrived.
-// It only draws what `answer-view-model.ts` decides; the thread state lives in `useRagConversation`.
+// It only draws what `answer-view-model.ts` decides; the thread state lives in `useAskHibaConversation`.
 import { useEffect, useRef, type Ref } from 'react';
 import { CircularProgress, Typography, alpha, makeStyles } from '@material-ui/core';
 import { ChatBubbleOutline as EmptyIcon } from '@material-ui/icons';
 import { EMPTY_STATE, THINKING, toErrorView, turnAnnouncement, type ErrorView } from '../chat/answer-view-model.js';
-import type { RagConversation, RagTurn } from '../chat/conversation.js';
+import type { AskHibaConversation, AskHibaTurn } from '../chat/conversation.js';
 import { AnswerView } from './AnswerView.js';
 import { IndexAge, IndexWarnings } from './IndexStatus.js';
 import { Notice, NoticeTitle } from './Notice.js';
@@ -41,7 +41,7 @@ const useStyles = makeStyles(
     emptyIcon: { fontSize: 40, color: theme.palette.text.secondary },
     thinking: { display: 'flex', alignItems: 'center', gap: theme.spacing(1) },
   }),
-  { name: 'RagThread' },
+  { name: 'AskHibaThread' },
 );
 
 /** Scrolls `thread` so that the top of `turn` is at the top of the thread. */
@@ -84,7 +84,7 @@ const Turn = ({
   position,
   turnRef,
 }: {
-  turn: RagTurn;
+  turn: AskHibaTurn;
   position: number;
   turnRef?: Ref<HTMLDivElement>;
 }): React.JSX.Element => {
@@ -115,7 +115,7 @@ const EmptyState = (): React.JSX.Element => {
 };
 
 interface ThreadProps {
-  conversation: RagConversation;
+  conversation: AskHibaConversation;
   loading: boolean;
   /** The question in flight, drawn as a bubble until its turn joins the thread; else null. */
   pendingQuestion: string | null;

@@ -2,14 +2,15 @@
 // Each test file keeps its own `vi.mock` of `@backstage/core-plugin-api` (vitest hoists it per file).
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { expect } from 'vitest';
-import type { RagAnswer } from '../../src/chat/types.js';
-import { RagChatWidget } from '../../src/components/RagChatWidget.js';
+import type { AskHibaAnswer } from '../../src/chat/types.js';
+import { AskHibaChatWidget } from '../../src/components/AskHibaChatWidget.js';
 import { json, renderInTheme, setUpBackstage, type FetchCall } from '../backstage-fakes.js';
 
 export type Respond = (call: FetchCall) => Response | Promise<Response>;
 
-export const groundedAnswer: RagAnswer = {
+export const groundedAnswer: AskHibaAnswer = {
   answer: 'The sky is blue because of **Rayleigh scattering**.',
   citations: [
     {
@@ -21,7 +22,7 @@ export const groundedAnswer: RagAnswer = {
   traceId: 'trace-grounded-1',
 };
 
-export const refusalAnswer: RagAnswer = {
+export const refusalAnswer: AskHibaAnswer = {
   answer: '',
   citations: [],
   refused: true,
@@ -56,9 +57,10 @@ export const hanging = (): { respond: Respond; signals: AbortSignal[] } => {
 };
 
 /** Mounts the widget and opens its panel. `thread` is the scrolling element that holds the turns. */
-export const mountChat = async (respond: Respond) => {
+export const mountChat = async (respond: Respond, { strict = false } = {}) => {
   const backstage = setUpBackstage({ respond });
-  renderInTheme(<RagChatWidget />);
+  const widget = <AskHibaChatWidget />;
+  renderInTheme(strict ? <StrictMode>{widget}</StrictMode> : widget);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'HIBA' }));
   const panel = await screen.findByRole('dialog', { name: 'HIBA' });
@@ -88,3 +90,14 @@ export const typeAndSubmit = (input: HTMLElement, question: string): void => {
 
 export const feedbackBody = (calls: FetchCall[]) =>
   JSON.parse(String(calls.find((c) => c.url.endsWith('/feedback'))?.init?.body));
+
+// The border colours of a notice in the default Material UI theme, as jsdom reports them.
+export const NOTICE_BORDER = { warning: 'rgb(255, 152, 0)', error: 'rgb(244, 67, 54)' } as const;
+
+/** The notice box around a text: the nearest ancestor with a coloured left border. */
+export const noticeAround = (text: HTMLElement): HTMLElement => {
+  for (let el = text.parentElement; el; el = el.parentElement) {
+    if (getComputedStyle(el).borderLeftStyle === 'solid') return el;
+  }
+  throw new Error('no notice around the text');
+};

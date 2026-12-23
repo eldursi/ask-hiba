@@ -4,7 +4,12 @@
   "private": true,
   "description": "Backstage backend plugin (new backend system): forwards 'HIBA' questions and feedback from signed-in Backstage users to the ask-hiba query API.",
   "backstage": {
-    "role": "backend-plugin"
+    "role": "backend-plugin",
+    "pluginId": "ask-hiba",
+    "pluginPackages": [
+      "@internal/plugin-ask-hiba",
+      "@internal/plugin-ask-hiba-backend"
+    ]
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

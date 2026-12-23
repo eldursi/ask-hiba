@@ -1,16 +1,16 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { RagClient } from '../../src/chat/client.js';
-import { useRagConversation } from '../../src/chat/hooks.js';
-import type { RagAnswer, RagResult } from '../../src/chat/types.js';
+import { AskHibaClient } from '../../src/chat/client.js';
+import { useAskHibaConversation } from '../../src/chat/hooks.js';
+import type { AskHibaAnswer, AskHibaResult } from '../../src/chat/types.js';
 
 /**
- * `useRagConversation`: the thread the chat shows. Each question sends back
+ * `useAskHibaConversation`: the thread the chat shows. Each question sends back
  * the session the last answer ended in; "New conversation" forgets the turns and the session.
- * Timeout, cancel and unmount come from `useRagQuery`, pinned in `useRagQuery.test.tsx`.
+ * Timeout, cancel and unmount come from `useAskHibaQuery`, pinned in `useAskHibaQuery.test.tsx`.
  */
 
-const answer = (traceId: string, sessionId?: string): RagAnswer => {
+const answer = (traceId: string, sessionId?: string): AskHibaAnswer => {
   return {
     answer: `answer ${traceId}`,
     citations: [],
@@ -20,17 +20,17 @@ const answer = (traceId: string, sessionId?: string): RagAnswer => {
   };
 };
 
-describe('useRagConversation', () => {
+describe('useAskHibaConversation', () => {
   it('a reset while a question is in flight drops its late answer', async () => {
     let release: (r: Response) => void = () => {};
     const fetchImpl = (() =>
       new Promise<Response>((resolve) => {
         release = resolve;
       })) as typeof fetch;
-    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
-    const { result } = renderHook(() => useRagConversation(client));
+    const client = new AskHibaClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+    const { result } = renderHook(() => useAskHibaConversation(client));
 
-    let asked: Promise<RagResult | null> = Promise.resolve(null);
+    let asked: Promise<AskHibaResult | null> = Promise.resolve(null);
     act(() => {
       asked = result.current.ask('slow question');
     });
@@ -53,11 +53,11 @@ describe('useRagConversation', () => {
 
   it('a reset clears loading at once when the request cannot be stopped', async () => {
     // A discovery lookup that never settles and a fetch that ignores abort: nothing ends the request.
-    const client = new RagClient({
+    const client = new AskHibaClient({
       apiBaseUrl: () => new Promise<string>(() => {}),
       fetchImpl: (() => new Promise<Response>(() => {})) as typeof fetch,
     });
-    const { result } = renderHook(() => useRagConversation(client));
+    const { result } = renderHook(() => useAskHibaConversation(client));
 
     act(() => {
       void result.current.ask('stuck question');
@@ -79,16 +79,16 @@ describe('useRagConversation', () => {
         calls += 1;
         releases.push(resolve);
       })) as typeof fetch;
-    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
-    const { result } = renderHook(() => useRagConversation(client));
+    const client = new AskHibaClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+    const { result } = renderHook(() => useAskHibaConversation(client));
     const ok = (id: string) =>
       new Response(JSON.stringify(answer(id, `s-${id}`)), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
 
-    let first: Promise<RagResult | null> = Promise.resolve(null);
-    let second: Promise<RagResult | null> = Promise.resolve(null);
+    let first: Promise<AskHibaResult | null> = Promise.resolve(null);
+    let second: Promise<AskHibaResult | null> = Promise.resolve(null);
     act(() => {
       first = result.current.ask('old');
     });
@@ -123,7 +123,7 @@ describe('useRagConversation', () => {
         new Promise<Response>((resolve) => {
           releases.push(resolve);
         })) as typeof fetch;
-      const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+      const client = new AskHibaClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
       const ok = (id: string) =>
         new Response(JSON.stringify(answer(id, `s-${id}`)), {
           status: 200,
@@ -133,7 +133,7 @@ describe('useRagConversation', () => {
         act(async () => {
           for (let i = 0; i < 10; i += 1) await Promise.resolve();
         });
-      return { releases, ok, flush, hook: renderHook(() => useRagConversation(client)) };
+      return { releases, ok, flush, hook: renderHook(() => useAskHibaConversation(client)) };
     };
 
     it('a normal answer clears pendingQuestion and adds the turn', async () => {
@@ -141,7 +141,7 @@ describe('useRagConversation', () => {
       const { result } = hook;
       expect(result.current.pendingQuestion).toBeNull();
 
-      let asked: Promise<RagResult | null> = Promise.resolve(null);
+      let asked: Promise<AskHibaResult | null> = Promise.resolve(null);
       act(() => {
         asked = result.current.ask('why?');
       });
@@ -161,7 +161,7 @@ describe('useRagConversation', () => {
       const { releases, ok, flush, hook } = setup();
       const { result } = hook;
 
-      let a: Promise<RagResult | null> = Promise.resolve(null);
+      let a: Promise<AskHibaResult | null> = Promise.resolve(null);
       act(() => {
         a = result.current.ask('A');
       });
@@ -184,7 +184,7 @@ describe('useRagConversation', () => {
       const { releases, ok, flush, hook } = setup();
       const { result } = hook;
 
-      let a: Promise<RagResult | null> = Promise.resolve(null);
+      let a: Promise<AskHibaResult | null> = Promise.resolve(null);
       act(() => {
         a = result.current.ask('A');
       });
@@ -211,8 +211,8 @@ describe('useRagConversation', () => {
       const { releases, ok, flush, hook } = setup();
       const { result } = hook;
 
-      let first: Promise<RagResult | null> = Promise.resolve(null);
-      let second: Promise<RagResult | null> = Promise.resolve(null);
+      let first: Promise<AskHibaResult | null> = Promise.resolve(null);
+      let second: Promise<AskHibaResult | null> = Promise.resolve(null);
       act(() => {
         first = result.current.ask('same');
       });

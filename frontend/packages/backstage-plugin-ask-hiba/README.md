@@ -83,14 +83,14 @@ The copy is a snapshot. A later change in this repository must be copied again b
 Add the import:
 
 ```tsx
-import { RagChatWidget } from '@internal/plugin-ask-hiba';
+import { AskHibaChatWidget } from '@internal/plugin-ask-hiba';
 ```
 
 Mount the widget in `app.createRoot(...)`, right after `<SignalsDisplay />`:
 
 ```tsx
 <SignalsDisplay />
-<RagChatWidget />
+<AskHibaChatWidget />
 ```
 
 ### `packages/backend/src/index.ts`

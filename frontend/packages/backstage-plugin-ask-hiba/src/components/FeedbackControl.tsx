@@ -1,11 +1,11 @@
-// The thumbs-up / report-a-problem control under an answer, on `useRagFeedback`.
+// The thumbs-up / report-a-problem control under an answer, on `useAskHibaFeedback`.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Chip, IconButton, TextField, Tooltip, Typography, makeStyles } from '@material-ui/core';
 import { ThumbDownOutlined as ThumbDownIcon, ThumbUpOutlined as ThumbUpIcon } from '@material-ui/icons';
 import { FEEDBACK, feedbackCategoryLabel } from '../chat/answer-view-model.js';
-import { useRagFeedback } from '../chat/hooks.js';
+import { useAskHibaFeedback } from '../chat/hooks.js';
 import { FEEDBACK_CATEGORIES, type FeedbackCategory } from '../chat/types.js';
-import { useRagClient } from '../backstage/useRagClient.js';
+import { useAskHibaClient } from '../backstage/useAskHibaClient.js';
 
 const useStyles = makeStyles(
   (theme) => ({
@@ -27,7 +27,7 @@ const useStyles = makeStyles(
     failure: { order: 10, flexBasis: '100%' },
     confirmation: { '&:focus': { outline: 'none' } },
   }),
-  { name: 'RagFeedbackControl' },
+  { name: 'AskHibaFeedbackControl' },
 );
 
 /**
@@ -37,7 +37,7 @@ const useStyles = makeStyles(
  */
 export const FeedbackControl = ({ traceId }: { traceId: string }): React.JSX.Element => {
   const classes = useStyles();
-  const { submit, state } = useRagFeedback(useRagClient());
+  const { submit, state } = useAskHibaFeedback(useAskHibaClient());
   const [reportOpen, setReportOpen] = useState(false);
   const [category, setCategory] = useState<FeedbackCategory | ''>('');
   const [comment, setComment] = useState('');

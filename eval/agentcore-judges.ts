@@ -20,7 +20,7 @@ import { JudgeError, type Judge, type JudgeCase, type JudgeObservation } from '.
 
 export { JudgeError, type Judge, type JudgeScore } from './scoring.js';
 
-export const SCOPE_NAME = 'opentelemetry.instrumentation.rag_system';
+export const SCOPE_NAME = 'opentelemetry.instrumentation.ask_hiba';
 const TOOL_NAME = 'search_documentation';
 
 const FAITHFULNESS = 'Builtin.Faithfulness';

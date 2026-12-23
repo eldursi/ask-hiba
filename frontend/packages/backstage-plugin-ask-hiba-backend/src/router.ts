@@ -8,14 +8,14 @@ import { BUSY_TEXT, busy, createQueryLimiter, type QueryLease } from './limiter.
 const SESSION_HEADER = 'x-ask-hiba-session-id';
 
 /** The config reads the router needs; `RootConfigService` satisfies it. */
-export type RagRouterConfig = Pick<RootConfigService, 'getString' | 'getOptionalNumber'>;
+export type AskHibaRouterConfig = Pick<RootConfigService, 'getString' | 'getOptionalNumber'>;
 
 /** Services and settings for {@link createRouter}. */
-interface RagRouterOptions {
+interface AskHibaRouterOptions {
   httpAuth: HttpAuthService;
   userInfo: UserInfoService;
   logger: LoggerService;
-  config: RagRouterConfig;
+  config: AskHibaRouterConfig;
 }
 
 type Route = '/query' | '/feedback';
@@ -118,7 +118,7 @@ const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
  * Builds the `/query` and `/feedback` routes. Each route accepts only a Backstage user credential
  * and forwards the JSON body to the ask-hiba API at `askHiba.apiBaseUrl`.
  */
-export const createRouter = (options: RagRouterOptions): express.Router => {
+export const createRouter = (options: AskHibaRouterOptions): express.Router => {
   const { httpAuth, userInfo, logger, config } = options;
   const apiBaseUrl = config.getString('askHiba.apiBaseUrl').replace(/\/+$/, '');
   const timeoutMs = config.getOptionalNumber('askHiba.timeoutMs') ?? DEFAULT_TIMEOUT_MS;
@@ -146,7 +146,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     const { userEntityRef } = await userInfo.getUserInfo(credentials);
 
     // A fresh header set: the caller's Origin, Cookie and Authorization are never forwarded.
-    // The hash keeps names out of API logs.
+    // The hash appears only in this plugin's logs, so they hold no user names; it is not sent to the API.
     const user = createHash('sha256').update(userEntityRef).digest('hex');
     const headers: Record<string, string> = { 'content-type': 'application/json' };
     if (route === '/query') {

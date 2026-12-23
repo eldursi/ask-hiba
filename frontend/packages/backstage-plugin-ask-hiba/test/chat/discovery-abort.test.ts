@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RagClient } from '../../src/chat/client.js';
-import { RAG_CANCEL_ABORT_REASON, RAG_ERROR_KIND, RAG_TIMEOUT_ABORT_REASON } from '../../src/chat/errors.js';
+import { AskHibaClient } from '../../src/chat/client.js';
+import {
+  ASK_HIBA_CANCEL_ABORT_REASON,
+  ASK_HIBA_ERROR_KIND,
+  ASK_HIBA_TIMEOUT_ABORT_REASON,
+} from '../../src/chat/errors.js';
 
 /**
  * Discovery (`apiBaseUrl`) can stall. An abort or deadline during that wait must settle the call at
@@ -8,7 +12,7 @@ import { RAG_CANCEL_ABORT_REASON, RAG_ERROR_KIND, RAG_TIMEOUT_ABORT_REASON } fro
  */
 
 const stalledClient = (): {
-  client: RagClient;
+  client: AskHibaClient;
   fetchImpl: ReturnType<typeof vi.fn>;
   resolveUrl: (url: string) => void;
   rejectUrl: (e: Error) => void;
@@ -20,7 +24,7 @@ const stalledClient = (): {
     rejectUrl = reject;
   });
   const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }));
-  const client = new RagClient({ apiBaseUrl: () => pending, fetchImpl: fetchImpl as unknown as typeof fetch });
+  const client = new AskHibaClient({ apiBaseUrl: () => pending, fetchImpl: fetchImpl as unknown as typeof fetch });
   return { client, fetchImpl, resolveUrl, rejectUrl };
 };
 
@@ -31,14 +35,14 @@ const settledWithin = async (promise: Promise<unknown>): Promise<'settled' | 'pe
   ]);
 };
 
-describe('RagClient with a stalled discovery lookup', () => {
+describe('AskHibaClient with a stalled discovery lookup', () => {
   it('query settles as cancelled on abort and sends nothing when the lookup resolves late', async () => {
     const { client, fetchImpl, resolveUrl } = stalledClient();
     const controller = new AbortController();
     const result = client.query('q', { signal: controller.signal });
-    controller.abort(RAG_CANCEL_ABORT_REASON);
+    controller.abort(ASK_HIBA_CANCEL_ABORT_REASON);
     expect(await settledWithin(result)).toBe('settled');
-    expect(await result).toMatchObject({ ok: false, error: { kind: RAG_ERROR_KIND.cancelled } });
+    expect(await result).toMatchObject({ ok: false, error: { kind: ASK_HIBA_ERROR_KIND.cancelled } });
     resolveUrl('https://api.example.com');
     await new Promise((r) => setTimeout(r, 10));
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -48,9 +52,9 @@ describe('RagClient with a stalled discovery lookup', () => {
     const { client } = stalledClient();
     const controller = new AbortController();
     const result = client.query('q', { signal: controller.signal });
-    controller.abort(RAG_TIMEOUT_ABORT_REASON);
+    controller.abort(ASK_HIBA_TIMEOUT_ABORT_REASON);
     expect(await settledWithin(result)).toBe('settled');
-    expect(await result).toMatchObject({ ok: false, error: { kind: RAG_ERROR_KIND.timeout } });
+    expect(await result).toMatchObject({ ok: false, error: { kind: ASK_HIBA_ERROR_KIND.timeout } });
   });
 
   it('a lookup that rejects after the abort causes no unhandled rejection', async () => {
@@ -59,7 +63,7 @@ describe('RagClient with a stalled discovery lookup', () => {
     process.on('unhandledRejection', unhandled);
     const controller = new AbortController();
     const result = client.query('q', { signal: controller.signal });
-    controller.abort(RAG_CANCEL_ABORT_REASON);
+    controller.abort(ASK_HIBA_CANCEL_ABORT_REASON);
     await result;
     rejectUrl(new Error('discovery down'));
     await new Promise((r) => setTimeout(r, 10));
@@ -71,7 +75,7 @@ describe('RagClient with a stalled discovery lookup', () => {
     const { client, fetchImpl, resolveUrl } = stalledClient();
     const controller = new AbortController();
     const result = client.submitFeedback({ traceId: 't', verdict: 'up' }, { signal: controller.signal });
-    controller.abort(RAG_CANCEL_ABORT_REASON);
+    controller.abort(ASK_HIBA_CANCEL_ABORT_REASON);
     expect(await settledWithin(result)).toBe('settled');
     expect(await result).toEqual({ ok: false });
     resolveUrl('https://api.example.com');

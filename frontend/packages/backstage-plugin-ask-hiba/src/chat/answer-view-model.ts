@@ -3,16 +3,16 @@
  * only draw what this returns, so a new display field is added here, in `toAnswerView`, not in
  * the components. Pure and framework-free.
  */
-import { RAG_ERROR_KIND, RAG_QUERY_TIMEOUT_MS } from './errors.js';
+import { ASK_HIBA_ERROR_KIND, ASK_HIBA_QUERY_TIMEOUT_MS } from './errors.js';
 import { GUARDRAIL_BLOCK_TEXT } from './types.js';
 import type {
   FeedbackCategory,
-  RagAnswer,
-  RagCitation,
-  RagError,
-  RagErrorKind,
-  RagIndexStatus,
-  RagResult,
+  AskHibaAnswer,
+  AskHibaCitation,
+  AskHibaError,
+  AskHibaErrorKind,
+  AskHibaIndexStatus,
+  AskHibaResult,
 } from './types.js';
 
 /** One numbered source card: a number and a title that links out. `href` is set only for an http(s) URL. */
@@ -61,7 +61,7 @@ type AnswerViewModel = RefusalView | GroundedAnswerView;
 
 /** What the chat draws for a failed request: a cap, a pause, a fault, a timeout or a Stop. */
 export interface ErrorView {
-  severity: RagErrorSeverity;
+  severity: AskHibaErrorSeverity;
   title: string;
   message: string;
   /** Set only when the backend sent `index` with the error (the freshness check read it). */
@@ -84,7 +84,7 @@ export const isWebLink = (href: string | undefined): href is string => {
 };
 
 /** The source card for citation number `index` (1-based). */
-export const toCitationView = (citation: RagCitation, index: number): CitationView => {
+export const toCitationView = (citation: AskHibaCitation, index: number): CitationView => {
   return {
     index,
     label: citation.title?.trim() || citation.sourceUri || `Source ${index}`,
@@ -127,7 +127,7 @@ export const THINKING = 'Thinking…';
  * The line the chat's status region reads when a turn arrives. An error has none: its own
  * `role="alert"` box reads itself.
  */
-export const turnAnnouncement = (result: RagResult): string => {
+export const turnAnnouncement = (result: AskHibaResult): string => {
   if (!result.ok) return '';
   return result.answer.refused ? 'No answer found' : 'Answer ready';
 };
@@ -175,7 +175,7 @@ const ago = (ms: number): string => {
  * The index line and warnings, in words an employee reads. Undefined when the backend sent no
  * `index`: showing nothing is better than showing a guess.
  */
-const toIndexView = (index: RagIndexStatus | undefined, now: number = Date.now()): IndexView | undefined => {
+const toIndexView = (index: AskHibaIndexStatus | undefined, now: number = Date.now()): IndexView | undefined => {
   if (!index) return undefined;
   const updatedAt = index.updatedAt === null ? Number.NaN : Date.parse(index.updatedAt);
   const age = Number.isNaN(updatedAt)
@@ -190,13 +190,13 @@ const toIndexView = (index: RagIndexStatus | undefined, now: number = Date.now()
 };
 
 /** Spread target: the key is absent, not undefined, when there is no index to show. */
-const indexField = (index: RagIndexStatus | undefined, now: number): { index?: IndexView } => {
+const indexField = (index: AskHibaIndexStatus | undefined, now: number): { index?: IndexView } => {
   const view = toIndexView(index, now);
   return view ? { index: view } : {};
 };
 
 /** Every display decision for one `/query` answer: a refusal view or an answer view. */
-export const toAnswerView = (answer: RagAnswer, now: number = Date.now()): AnswerViewModel => {
+export const toAnswerView = (answer: AskHibaAnswer, now: number = Date.now()): AnswerViewModel => {
   // A Refusal is its own view, never the answer body with citations.
   if (answer.refused) {
     // A guardrail block has no wire flag; its fixed text is the signal (contract `guardrailBlockText`).
@@ -226,9 +226,9 @@ export const toAnswerView = (answer: RagAnswer, now: number = Date.now()): Answe
  * pressed, which is not a fault and uses the warning colours; `error` when something broke or the
  * request was refused, which is red.
  */
-type RagErrorSeverity = 'warning' | 'error';
+type AskHibaErrorSeverity = 'warning' | 'error';
 
-/** The heading of a busy service, shared between `errorTitle` and `ragErrorMessage`. */
+/** The heading of a busy service, shared between `errorTitle` and `askHibaErrorMessage`. */
 const BUSY_TITLE = 'HIBA is busy';
 
 /**
@@ -236,7 +236,7 @@ const BUSY_TITLE = 'HIBA is busy';
  * branch is unreachable. Exhaustive on purpose: a new kind is a compile error here, so someone
  * decides what a user reads for it.
  */
-const errorClassification = (kind: RagErrorKind): { severity: RagErrorSeverity; title: string } => {
+const errorClassification = (kind: AskHibaErrorKind): { severity: AskHibaErrorSeverity; title: string } => {
   switch (kind) {
     // A budget, not a fault. The user needs to know it resets, not that something failed.
     case 'cost/over-cap':
@@ -286,13 +286,13 @@ const errorClassification = (kind: RagErrorKind): { severity: RagErrorSeverity; 
 };
 
 /** The severity of an error kind: whether the reader sees a warning or an error. */
-export const errorSeverity = (kind: RagErrorKind): RagErrorSeverity => errorClassification(kind).severity;
+export const errorSeverity = (kind: AskHibaErrorKind): AskHibaErrorSeverity => errorClassification(kind).severity;
 
 /**
  * The heading a user reads above the message: it says which kind of problem this is before
  * they read the backend's own sentence.
  */
-export const errorTitle = (kind: RagErrorKind): string => errorClassification(kind).title;
+export const errorTitle = (kind: AskHibaErrorKind): string => errorClassification(kind).title;
 
 /** What the category picker shows for a wire key. */
 export const feedbackCategoryLabel = (category: FeedbackCategory): string => {
@@ -320,23 +320,23 @@ export const feedbackCategoryLabel = (category: FeedbackCategory): string => {
  * invariant lives at the serving boundary and is pinned by `query-handler.test.ts` ("does not leak
  * internal detail to the caller").
  */
-export const ragErrorMessage = (error: RagError): string => {
+export const askHibaErrorMessage = (error: AskHibaError): string => {
   switch (error.kind) {
-    case RAG_ERROR_KIND.timeout:
+    case ASK_HIBA_ERROR_KIND.timeout:
       return (
-        `No response after ${Math.round(RAG_QUERY_TIMEOUT_MS / 1000)} seconds, so the request was ` +
+        `No response after ${Math.round(ASK_HIBA_QUERY_TIMEOUT_MS / 1000)} seconds, so the request was ` +
         'stopped. The service is busy. Try again.'
       );
-    case RAG_ERROR_KIND.cancelled:
+    case ASK_HIBA_ERROR_KIND.cancelled:
       return 'Request cancelled.';
     // The raw text is a runtime artefact ("Failed to fetch", a JSON parse error, an HTML page).
-    case RAG_ERROR_KIND.network:
+    case ASK_HIBA_ERROR_KIND.network:
       return "Couldn't connect to HIBA. Check your connection and try again.";
     // Purpose-written: a 401 or 403 with no backend sentence (in practice from Backstage),
-    case RAG_ERROR_KIND.notAllowed:
+    case ASK_HIBA_ERROR_KIND.notAllowed:
       return 'HIBA refused this request. If you use Backstage, sign in again.';
     // API Gateway's own busy answer has no sentence to relay; a contract 429 keeps its own.
-    case RAG_ERROR_KIND.busy: {
+    case ASK_HIBA_ERROR_KIND.busy: {
       const seconds = error.retryAfterSeconds;
       const wait = seconds === undefined ? 'a few seconds' : `${seconds} second${seconds === 1 ? '' : 's'}`;
       return `${BUSY_TITLE}. Try again in ${wait}.`;
@@ -347,11 +347,11 @@ export const ragErrorMessage = (error: RagError): string => {
 };
 
 /** Cap, pause, broken backend, client abort and an access refusal all come through here. */
-export const toErrorView = (error: RagError, now: number = Date.now()): ErrorView => {
+export const toErrorView = (error: AskHibaError, now: number = Date.now()): ErrorView => {
   return {
     severity: errorSeverity(error.kind),
     title: errorTitle(error.kind),
-    message: ragErrorMessage(error),
+    message: askHibaErrorMessage(error),
     ...indexField(error.index, now),
   };
 };

@@ -4,7 +4,7 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import { Link, Typography, alpha, makeStyles } from '@material-ui/core';
 import { isWebLink, toAnswerView } from '../chat/answer-view-model.js';
 import { MARKER_ATTRIBUTE, citationLinker } from '../chat/citation-linker.js';
-import type { RagAnswer } from '../chat/types.js';
+import type { AskHibaAnswer } from '../chat/types.js';
 import { CitationList } from './CitationList.js';
 import { CopyButton } from './CopyButton.js';
 import { FeedbackControl } from './FeedbackControl.js';
@@ -56,18 +56,35 @@ const useStyles = makeStyles(
           '&:hover': { backgroundColor: alpha(theme.palette.primary.main, 0.24) },
         },
       },
+      heading: { margin: theme.spacing(1.5, 0, 0.75), fontWeight: 'bold' },
       foot: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing(0.5) },
       hint: { marginTop: theme.spacing(0.5) },
     };
   },
-  { name: 'RagAnswerView' },
+  { name: 'AskHibaAnswerView' },
 );
 
 // Every web link in an answer opens in a new tab; any other link is drawn as plain text. A `[n]`
 // marker link (tagged by `citationLinker`, not by its title) is drawn as a small numbered pill,
 // and its title is its screen-reader name. The tag is read from the parsed node, where text
 // written in an answer cannot set it.
+// A heading from the model is drawn at body size, so a `# Title` does not become a page heading in the chat.
+const Heading = ({ children }: { children?: React.ReactNode }): React.JSX.Element => {
+  const classes = useStyles();
+  return (
+    <Typography component="h3" variant="subtitle2" className={classes.heading}>
+      {children}
+    </Typography>
+  );
+};
+
 const MARKDOWN_COMPONENTS: Components = {
+  h1: Heading,
+  h2: Heading,
+  h3: Heading,
+  h4: Heading,
+  h5: Heading,
+  h6: Heading,
   a: ({ node, href, title, children }) => {
     if (!isWebLink(href)) return <span>{children}</span>;
     const marker = node?.properties?.[MARKER_ATTRIBUTE] === 'true';
@@ -91,7 +108,7 @@ const MARKDOWN_COMPONENTS: Components = {
  * visually and structurally distinct block - never the normal answer with citations.
  * What to show is decided in `toAnswerView`, not here.
  */
-export const AnswerView = ({ answer }: { answer: RagAnswer }): React.JSX.Element => {
+export const AnswerView = ({ answer }: { answer: AskHibaAnswer }): React.JSX.Element => {
   const classes = useStyles();
   const view = toAnswerView(answer);
 

@@ -1,12 +1,24 @@
-// The thread: announcements, copy, scrolling, follow-ups and New conversation, through `RagChatWidget`.
+// The thread: announcements, copy, scrolling, follow-ups and New conversation, through `AskHibaChatWidget`.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { json, type FetchCall } from '../backstage-fakes.js';
-import { groundedAnswer, refusalAnswer, answering, mountChat, askQuestion } from './helpers.js';
+import { groundedAnswer, refusalAnswer, answering, mountChat, askQuestion, noticeAround } from './helpers.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('../backstage-fakes.js');
   return { ...(await importOriginal<object>()), useApi: fakeUseApi };
+});
+
+describe('chat: React.StrictMode', () => {
+  // StrictMode runs effects twice on mount; the chat must still send 1 request and show 1 answer.
+  it('answers a question once when mounted under StrictMode', async () => {
+    const chat = await mountChat(answering(), { strict: true });
+
+    await askQuestion(chat, 'why is the sky blue?');
+
+    expect(await screen.findByText(/Rayleigh scattering/)).toBeInTheDocument();
+    expect(chat.calls.filter((c) => c.url.endsWith('/query'))).toHaveLength(1);
+  });
 });
 
 describe('chat: layout and announcements', () => {
@@ -27,7 +39,7 @@ describe('chat: layout and announcements', () => {
   it('announces a refusal as "No answer found", and the refusal box is not a second status region', async () => {
     const chat = await mountChat(answering(refusalAnswer));
     await askQuestion(chat, 'something totally ungrounded');
-    const notice = (await screen.findByText(/couldn.t find an answer/i)).closest('[data-severity]');
+    const notice = noticeAround(await screen.findByText(/couldn.t find an answer/i));
 
     expect(chat.announcer).toHaveTextContent(/^No answer found$/);
     expect(notice).not.toHaveAttribute('role');
@@ -128,7 +140,7 @@ describe('chat: layout and announcements', () => {
 });
 
 // Continuing a conversation. The thread keeps every turn; a follow-up sends back the session.
-// "New conversation" is in the widget header: `RagChatWidget.test.tsx`.
+// "New conversation" is in the widget header: `AskHibaChatWidget.test.tsx`.
 describe('chat: conversation thread', () => {
   const sessionHeader = (call: FetchCall | undefined) =>
     (call?.init?.headers as Record<string, string> | undefined)?.['x-ask-hiba-session-id'];

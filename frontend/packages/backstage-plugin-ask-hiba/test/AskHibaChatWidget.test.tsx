@@ -1,5 +1,5 @@
 // The floating "HIBA" widget: a Fab that opens a right-hand panel with the chat.
-// Everything below the Backstage API fakes is real: the widget, `useRagClient`, `RagClient`,
+// Everything below the Backstage API fakes is real: the widget, `useAskHibaClient`, `AskHibaClient`,
 // `Thread` and `Composer`. Chat behaviour (answers, refusals, errors, the thread) is pinned
 // once, in `test/chat-ui/`; this file pins what the panel adds.
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import fixture from './fixtures/query-response.json' with { type: 'json' };
 import { json, renderInTheme, setUpBackstage, type FetchCall } from './backstage-fakes.js';
 import { HibaWordmark, wordmarkColors } from '../src/components/HibaLogo.js';
-import { RagChatWidget } from '../src/components/RagChatWidget.js';
+import { AskHibaChatWidget } from '../src/components/AskHibaChatWidget.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('./backstage-fakes.js');
@@ -22,7 +22,7 @@ vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
 
 const mountWidget = (respond: (call: FetchCall) => Response | Promise<Response>) => {
   const backstage = setUpBackstage({ respond });
-  renderInTheme(<RagChatWidget />);
+  renderInTheme(<AskHibaChatWidget />);
   return backstage;
 };
 
@@ -42,7 +42,7 @@ const ask = async (respond: (call: FetchCall) => Response | Promise<Response>) =
   return { ...backstage, user, panel };
 };
 
-describe('RagChatWidget: logo', () => {
+describe('AskHibaChatWidget: logo', () => {
   it('shows the visible text HIBA on the open button, which keeps its accessible name', () => {
     mountWidget(() => json(404, {}));
     const fab = screen.getByRole('button', { name: 'HIBA' });
@@ -68,7 +68,7 @@ describe('RagChatWidget: logo', () => {
   });
 });
 
-describe('RagChatWidget: wordmark colours', () => {
+describe('AskHibaChatWidget: wordmark colours', () => {
   it.each(['light', 'dark'] as const)('the %s wordmark green has at least 3:1 contrast on the panel', (type) => {
     const paper = createTheme({ palette: { type } }).palette.background.paper;
     const ratio = getContrastRatio(wordmarkColors[type], paper);
@@ -76,7 +76,7 @@ describe('RagChatWidget: wordmark colours', () => {
   });
 });
 
-describe('RagChatWidget: open and close', () => {
+describe('AskHibaChatWidget: open and close', () => {
   it('shows a closed Fab that names its panel and opens it on click', async () => {
     mountWidget(() => json(404, {}));
     const fab = screen.getByRole('button', { name: 'HIBA' });
@@ -137,7 +137,7 @@ describe('RagChatWidget: open and close', () => {
   });
 });
 
-describe('RagChatWidget: Backstage refusals', () => {
+describe('AskHibaChatWidget: Backstage refusals', () => {
   // Backstage's own 401/403 body is `{ error: { name, message } }`: `error` is an object, so the
   // client treats it as bodiless and the view-model words it.
   it.each([
@@ -154,7 +154,7 @@ describe('RagChatWidget: Backstage refusals', () => {
 });
 
 // "New conversation" is an icon button in the panel header (owner decision, mock-up A).
-describe('RagChatWidget: New conversation', () => {
+describe('AskHibaChatWidget: New conversation', () => {
   const sessionHeader = (call: FetchCall | undefined) =>
     (call?.init?.headers as Record<string, string> | undefined)?.['x-ask-hiba-session-id'];
 

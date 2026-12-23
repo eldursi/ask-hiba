@@ -5,7 +5,7 @@ import { createComponentExtension, createPlugin } from '@backstage/core-plugin-a
  * The ask-hiba Backstage frontend plugin. The widget draws the chat with Material UI in the host's theme
  * (`src/components/`) and calls the ask-hiba backend plugin through `discoveryApi`/`fetchApi`.
  */
-export const ragPlugin = createPlugin({ id: 'ask-hiba' });
+export const askHibaPlugin = createPlugin({ id: 'ask-hiba' });
 
 /**
  * The floating "HIBA" widget: a button bottom-right that opens a side panel. Not routable.
@@ -13,15 +13,15 @@ export const ragPlugin = createPlugin({ id: 'ask-hiba' });
  *
  * ```tsx
  * // packages/app/src/App.tsx
- * import { RagChatWidget } from '@internal/plugin-ask-hiba';
- * app.createRoot(<> ... <SignalsDisplay /> <RagChatWidget /> <AppRouter>...</AppRouter> </>)
+ * import { AskHibaChatWidget } from '@internal/plugin-ask-hiba';
+ * app.createRoot(<> ... <SignalsDisplay /> <AskHibaChatWidget /> <AppRouter>...</AppRouter> </>)
  * ```
  */
-export const RagChatWidget = ragPlugin.provide(
+export const AskHibaChatWidget = askHibaPlugin.provide(
   createComponentExtension({
-    name: 'RagChatWidget',
+    name: 'AskHibaChatWidget',
     component: {
-      lazy: () => import('./components/RagChatWidget.js').then((m) => m.RagChatWidget),
+      lazy: () => import('./components/AskHibaChatWidget.js').then((m) => m.AskHibaChatWidget),
     },
   }),
 );

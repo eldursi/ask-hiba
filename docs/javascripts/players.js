@@ -531,9 +531,9 @@ content-type: application/json
       title: 'The employee sends a question',
       what: 'The chat widget in Backstage sends the text of the question to the Backstage backend. On a follow-up it also sends the session id of the last answer. While it waits it shows 3 moving dots, and the Ask button becomes Stop.',
       data: '{"text":"How do I rotate the payments API key?"}',
-      code: '`frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts` `RagClient.query`; `conversation.ts` `addTurn`',
+      code: '`frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts` `AskHibaClient.query`; `conversation.ts` `addTurn`',
       stops:
-        '`RagClient` returns an error value and never throws. The question goes back into the box so the employee can send it again.',
+        '`AskHibaClient` returns an error value and never throws. The question goes back into the box so the employee can send it again.',
     },
     be: {
       n: ['be'],

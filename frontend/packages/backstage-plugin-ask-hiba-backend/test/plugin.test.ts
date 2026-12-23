@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mockCredentials, mockServices, startTestBackend } from '@backstage/backend-test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import ragPlugin from '../src';
+import askHibaPlugin from '../src';
 
 let api: Server;
 let apiBaseUrl: string;
@@ -30,7 +30,7 @@ afterEach(async () => {
 /** Starts a backend with the plugin, POSTs `body` to `route` with `authorization`, and stops the backend. */
 const post = async (route: string, body: unknown, authorization: string): Promise<number> => {
   const backend = await startTestBackend({
-    features: [ragPlugin, mockServices.rootConfig.factory({ data: { askHiba: { apiBaseUrl } } })],
+    features: [askHibaPlugin, mockServices.rootConfig.factory({ data: { askHiba: { apiBaseUrl } } })],
   });
   try {
     const response = await fetch(`http://localhost:${backend.server.port()}/api/ask-hiba/${route}`, {

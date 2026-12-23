@@ -1,16 +1,16 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RagClient } from '../../src/chat/client.js';
-import { RAG_ERROR_KIND, RAG_QUERY_TIMEOUT_MS } from '../../src/chat/errors.js';
-import { useRagFeedback, useRagQuery } from '../../src/chat/hooks.js';
-import type { RagAnswer, RagResult } from '../../src/chat/types.js';
+import { AskHibaClient } from '../../src/chat/client.js';
+import { ASK_HIBA_ERROR_KIND, ASK_HIBA_QUERY_TIMEOUT_MS } from '../../src/chat/errors.js';
+import { useAskHibaFeedback, useAskHibaQuery } from '../../src/chat/hooks.js';
+import type { AskHibaAnswer, AskHibaResult } from '../../src/chat/types.js';
 
 /**
- * `useRagQuery` is the single loading-state owner for the chat, so its abort behaviour is
+ * `useAskHibaQuery` is the single loading-state owner for the chat, so its abort behaviour is
  * pinned once, here.
  */
 
-const answer = (text: string, traceId: string): RagAnswer => {
+const answer = (text: string, traceId: string): AskHibaAnswer => {
   return {
     answer: text,
     citations: [],
@@ -40,7 +40,7 @@ const deferred = (): Deferred => {
 };
 
 /** A fetch that never settles by itself but honours abort, like the real one. */
-const hangingClient = (): { client: RagClient; signals: AbortSignal[] } => {
+const hangingClient = (): { client: AskHibaClient; signals: AbortSignal[] } => {
   const signals: AbortSignal[] = [];
   const fetchImpl = ((_input: RequestInfo | URL, init?: RequestInit) => {
     const signal = init?.signal;
@@ -54,7 +54,7 @@ const hangingClient = (): { client: RagClient; signals: AbortSignal[] } => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     });
   }) as typeof fetch;
-  return { client: new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }), signals };
+  return { client: new AskHibaClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }), signals };
 };
 
 /**
@@ -76,17 +76,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('useRagQuery timeout', () => {
+describe('useAskHibaQuery timeout', () => {
   it('leaves the request alone right up to the deadline', async () => {
     vi.useFakeTimers();
     const { client } = hangingClient();
-    const { result } = renderHook(() => useRagQuery(client));
+    const { result } = renderHook(() => useAskHibaQuery(client));
 
     act(() => {
       void result.current.ask('q');
     });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(RAG_QUERY_TIMEOUT_MS - 1);
+      await vi.advanceTimersByTimeAsync(ASK_HIBA_QUERY_TIMEOUT_MS - 1);
     });
     await settle();
 
@@ -96,10 +96,10 @@ describe('useRagQuery timeout', () => {
   it('clears the deadline timer once a request settles, so a later tick cannot fire', async () => {
     vi.useFakeTimers();
     const fetchImpl = (async () => jsonResponse(answer('done', 't-1'))) as typeof fetch;
-    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
-    const { result } = renderHook(() => useRagQuery(client));
+    const client = new AskHibaClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+    const { result } = renderHook(() => useAskHibaQuery(client));
 
-    let first: RagResult | null = null;
+    let first: AskHibaResult | null = null;
     await act(async () => {
       first = await result.current.ask('q');
     });
@@ -111,13 +111,13 @@ describe('useRagQuery timeout', () => {
 
     // And nothing left over can stomp the answer that already arrived.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(RAG_QUERY_TIMEOUT_MS * 2);
+      await vi.advanceTimersByTimeAsync(ASK_HIBA_QUERY_TIMEOUT_MS * 2);
     });
     expect(result.current.loading).toBe(false);
   });
 });
 
-describe('useRagQuery cancellation', () => {
+describe('useAskHibaQuery cancellation', () => {
   /**
    * Cancelling in the window between `ask()` and the actual `fetch` is a real case, not a
    * contrived one: the Backstage plugin resolves its base URL through `discoveryApi.getBaseUrl()`,
@@ -130,13 +130,13 @@ describe('useRagQuery cancellation', () => {
       return new Promise<Response>(() => {});
     }) as typeof fetch;
     // An async resolver, exactly as the Backstage plugin builds its client.
-    const client = new RagClient({
+    const client = new AskHibaClient({
       apiBaseUrl: async () => 'https://api.example.com',
       fetchImpl,
     });
-    const { result } = renderHook(() => useRagQuery(client));
+    const { result } = renderHook(() => useAskHibaQuery(client));
 
-    let asked: Promise<RagResult | null> = Promise.resolve(null);
+    let asked: Promise<AskHibaResult | null> = Promise.resolve(null);
     act(() => {
       asked = result.current.ask('q');
       result.current.cancel();
@@ -146,11 +146,11 @@ describe('useRagQuery cancellation', () => {
 
     expect(signals).toHaveLength(0);
     expect(result.current.loading).toBe(false);
-    expect(cancelled).toMatchObject({ ok: false, error: { kind: RAG_ERROR_KIND.cancelled } });
+    expect(cancelled).toMatchObject({ ok: false, error: { kind: ASK_HIBA_ERROR_KIND.cancelled } });
   });
 });
 
-describe('useRagQuery request ordering', () => {
+describe('useAskHibaQuery request ordering', () => {
   /**
    * A fetch keyed by the question text, that deliberately IGNORES its abort signal. Keying by
    * text (not call order) keeps the test exact, because a superseded request can be dropped
@@ -158,7 +158,7 @@ describe('useRagQuery request ordering', () => {
    * fetch wrapper - Backstage's, a proxy, a polyfill - need not honour abort at all, and the id
    * guard has to hold even when nothing was actually torn down.
    */
-  const deafClient = (): { client: RagClient; pending: Map<string, Deferred> } => {
+  const deafClient = (): { client: AskHibaClient; pending: Map<string, Deferred> } => {
     const pending = new Map<string, Deferred>();
     const fetchImpl = ((_input: RequestInfo | URL, init?: RequestInit) => {
       const { text } = JSON.parse(String(init?.body)) as { text: string };
@@ -166,7 +166,7 @@ describe('useRagQuery request ordering', () => {
       pending.set(text, d);
       return d.promise;
     }) as typeof fetch;
-    return { client: new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }), pending };
+    return { client: new AskHibaClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }), pending };
   };
 
   /**
@@ -175,10 +175,10 @@ describe('useRagQuery request ordering', () => {
    */
   it('lets only the newer of two same-frame questions produce an answer', async () => {
     const { client, pending } = deafClient();
-    const { result } = renderHook(() => useRagQuery(client));
+    const { result } = renderHook(() => useAskHibaQuery(client));
 
-    let first: Promise<RagResult | null> = Promise.resolve(null);
-    let second: Promise<RagResult | null> = Promise.resolve(null);
+    let first: Promise<AskHibaResult | null> = Promise.resolve(null);
+    let second: Promise<AskHibaResult | null> = Promise.resolve(null);
     act(() => {
       first = result.current.ask('first');
       second = result.current.ask('second');
@@ -195,10 +195,10 @@ describe('useRagQuery request ordering', () => {
 
   it('never lets a superseded response overwrite a newer one', async () => {
     const { client, pending } = deafClient();
-    const { result } = renderHook(() => useRagQuery(client));
+    const { result } = renderHook(() => useAskHibaQuery(client));
 
-    let first: Promise<RagResult | null> = Promise.resolve(null);
-    let second: Promise<RagResult | null> = Promise.resolve(null);
+    let first: Promise<AskHibaResult | null> = Promise.resolve(null);
+    let second: Promise<AskHibaResult | null> = Promise.resolve(null);
     act(() => {
       first = result.current.ask('first');
     });
@@ -225,7 +225,7 @@ describe('useRagQuery request ordering', () => {
 
   it('aborts the superseded request rather than leaving it running', async () => {
     const { client, signals } = hangingClient();
-    const { result } = renderHook(() => useRagQuery(client));
+    const { result } = renderHook(() => useAskHibaQuery(client));
 
     act(() => {
       void result.current.ask('first');
@@ -242,10 +242,10 @@ describe('useRagQuery request ordering', () => {
   });
 });
 
-describe('useRagFeedback', () => {
+describe('useAskHibaFeedback', () => {
   it('aborts its post on unmount', async () => {
     const { client, signals } = hangingClient();
-    const { result, unmount } = renderHook(() => useRagFeedback(client));
+    const { result, unmount } = renderHook(() => useAskHibaFeedback(client));
 
     act(() => {
       void result.current.submit({ traceId: 't-1', verdict: 'up' });

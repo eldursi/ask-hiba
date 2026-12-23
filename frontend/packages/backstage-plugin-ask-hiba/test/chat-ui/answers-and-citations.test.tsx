@@ -1,8 +1,16 @@
-// Answers, refusals and sources in the chat, through `RagChatWidget`.
+// Answers, refusals and sources in the chat, through `AskHibaChatWidget`.
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { GUARDRAIL_BLOCK_TEXT } from '../../src/chat/types.js';
-import { groundedAnswer, refusalAnswer, answering, mountChat, askQuestion } from './helpers.js';
+import {
+  groundedAnswer,
+  refusalAnswer,
+  answering,
+  mountChat,
+  askQuestion,
+  noticeAround,
+  NOTICE_BORDER,
+} from './helpers.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('../backstage-fakes.js');
@@ -27,8 +35,8 @@ describe('chat: answers and refusals', () => {
     const title = await screen.findByText('Outside what I can answer');
     expect(screen.getByText(GUARDRAIL_BLOCK_TEXT)).toBeInTheDocument();
     expect(screen.queryByText(/couldn.t find an answer/i)).not.toBeInTheDocument();
-    const notice = title.closest('[data-severity]');
-    expect(notice).toHaveAttribute('data-severity', 'warning');
+    const notice = noticeAround(title);
+    expect(notice).toHaveStyle({ borderLeftColor: NOTICE_BORDER.warning });
     expect(notice).not.toHaveAttribute('role');
   });
 
@@ -37,8 +45,8 @@ describe('chat: answers and refusals', () => {
 
     await askQuestion(chat, 'something totally ungrounded');
 
-    const notice = (await screen.findByText(/couldn.t find an answer/i)).closest('[data-severity]');
-    expect(notice).toHaveAttribute('data-severity', 'warning');
+    const notice = noticeAround(await screen.findByText(/couldn.t find an answer/i));
+    expect(notice).toHaveStyle({ borderLeftColor: NOTICE_BORDER.warning });
     expect(screen.queryByRole('list', { name: 'Citations' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument();
   });

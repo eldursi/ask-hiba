@@ -2643,7 +2643,7 @@
     "type": "file",
     "summary": "Registers the ask-hiba backend plugin with Backstage.",
     "details": "On start it builds the router from the Backstage auth, user info, config and logger services and mounts it on the plugin's HTTP path.",
-    "key": ["ragPlugin"]
+    "key": ["askHibaPlugin"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
@@ -2725,7 +2725,7 @@
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/app-config.ask-hiba.example.yaml",
     "type": "file",
-    "summary": "Example Backstage config for the rag settings.",
+    "summary": "Example Backstage config for the ask-hiba settings.",
     "details": "Shows the API URL placeholder and the optional timeout to merge into the host config. It is not runnable as is.",
     "key": []
   },
@@ -2755,14 +2755,22 @@
     "type": "file",
     "summary": "Decides every visible word and display choice for answers and errors.",
     "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the severity (warning or error), title and message of each error kind, the feedback category labels and the check that a source address is a web link.",
-    "key": ["toAnswerView", "toErrorView", "toIndexView", "COMPOSER", "errorSeverity", "errorTitle", "ragErrorMessage"]
+    "key": [
+      "toAnswerView",
+      "toErrorView",
+      "toIndexView",
+      "COMPOSER",
+      "errorSeverity",
+      "errorTitle",
+      "askHibaErrorMessage"
+    ]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts",
     "type": "file",
     "summary": "The API client: sends questions and feedback and never throws.",
     "details": "It posts /query and /feedback, checks the response shape, keeps only the fields the chat uses and turns network failures, aborts, 401 and 403, and busy statuses into error values.",
-    "key": ["RagClient", "RagClientOptions", "RagQueryOptions"]
+    "key": ["AskHibaClient", "AskHibaClientOptions", "AskHibaQueryOptions"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/citation-linker.ts",
@@ -2776,21 +2784,21 @@
     "type": "file",
     "summary": "The conversation model: the questions and answers and the current session id.",
     "details": "Pure functions add a question and answer and decide whether the session continues. The server keeps the memory; the browser keeps only the ids and shown questions and answers in memory.",
-    "key": ["addTurn", "NEW_CONVERSATION", "RagConversation"]
+    "key": ["addTurn", "NEW_CONVERSATION", "AskHibaConversation"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/errors.ts",
     "type": "file",
     "summary": "The 35 second deadline, the abort reasons and the error kinds made by the client.",
     "details": "Defines the timeout and cancel reasons and the error kinds the client produces itself, including busy for a gateway answer with no body. The wording for them is in answer-view-model.ts.",
-    "key": ["RAG_QUERY_TIMEOUT_MS", "RAG_ERROR_KIND"]
+    "key": ["ASK_HIBA_QUERY_TIMEOUT_MS", "ASK_HIBA_ERROR_KIND"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/hooks.ts",
     "type": "file",
     "summary": "React hooks for one request, a whole conversation and feedback.",
-    "details": "useRagQuery adds the deadline, Stop and unmount abort and drops outdated answers. useRagConversation keeps the questions and answers, the question in flight and the session id. useRagFeedback posts a thumbs-up or report.",
-    "key": ["useRagQuery", "useRagConversation", "useRagFeedback"]
+    "details": "useAskHibaQuery adds the deadline, Stop and unmount abort and drops outdated answers. useAskHibaConversation keeps the questions and answers, the question in flight and the session id. useAskHibaFeedback posts a thumbs-up or report.",
+    "key": ["useAskHibaQuery", "useAskHibaConversation", "useAskHibaFeedback"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/submit-key.ts",
@@ -2804,7 +2812,7 @@
     "type": "file",
     "summary": "Wire types and fixed lists shared by the chat.",
     "details": "Defines the answer, citation, index status, error kinds, feedback input and the exact guardrail refusal text. The severity, title and message of each error kind are in answer-view-model.ts.",
-    "key": ["RagAnswer", "RagResult", "RAG_BACKEND_ERROR_KINDS", "GUARDRAIL_BLOCK_TEXT"]
+    "key": ["AskHibaAnswer", "AskHibaResult", "ASK_HIBA_BACKEND_ERROR_KINDS", "GUARDRAIL_BLOCK_TEXT"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/",
@@ -2812,13 +2820,6 @@
     "summary": "The chat components, built on Material UI v4 and the host theme.",
     "details": "Each component is 1 file. Colours, spacing and fonts come from the Backstage theme through makeStyles. These files hold the only code that imports Material UI.",
     "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/RagChatWidget.tsx",
-    "type": "file",
-    "summary": "The floating HIBA button and the right-hand panel.",
-    "details": "A Material UI button sits bottom-right and opens a 420 px side drawer (full width on small screens) with a header, a New conversation button once the chat holds a question and its reply, a close button, the thread and the question box. It owns the conversation hook and the API client. The panel stays mounted when closed.",
-    "key": ["RagChatWidget"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/AnswerView.tsx",
@@ -2891,6 +2892,27 @@
     "key": ["visuallyHidden"]
   },
   {
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/AskHibaChatWidget.tsx",
+    "type": "file",
+    "summary": "The floating HIBA button and the right-hand panel.",
+    "details": "A Material UI button sits bottom-right and opens a 420 px side drawer (full width on small screens) with a header, a New conversation button once the chat holds a question and its reply, a close button, the thread and the question box. It owns the conversation hook and the API client. The panel stays mounted when closed.",
+    "key": ["AskHibaChatWidget"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/index.ts",
+    "type": "file",
+    "summary": "Entry of the browser plugin package.",
+    "details": "It exports the plugin and the AskHibaChatWidget component for the host app.",
+    "key": ["askHibaPlugin", "AskHibaChatWidget"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/plugin.ts",
+    "type": "file",
+    "summary": "Registers the classic Backstage plugin ask-hiba and its widget extension.",
+    "details": "The widget loads lazily, so the chat code downloads only when needed. The host mounts it once at the app root.",
+    "key": ["askHibaPlugin", "AskHibaChatWidget"]
+  },
+  {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/backstage/",
     "type": "folder",
     "summary": "Code that uses Backstage services.",
@@ -2898,38 +2920,17 @@
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-ask-hiba/src/backstage/useRagClient.ts",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/backstage/useAskHibaClient.ts",
     "type": "file",
     "summary": "Builds the API client from Backstage services.",
     "details": "The base URL comes from discoveryApi for the rag plugin. Requests use fetchApi, which carries the user's sign-in token.",
-    "key": ["useRagClient", "RAG_PLUGIN_ID"]
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-ask-hiba/src/index.ts",
-    "type": "file",
-    "summary": "Entry of the browser plugin package.",
-    "details": "It exports the plugin and the RagChatWidget component for the host app.",
-    "key": ["ragPlugin", "RagChatWidget"]
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-ask-hiba/src/plugin.ts",
-    "type": "file",
-    "summary": "Registers the classic Backstage plugin rag and its widget extension.",
-    "details": "The widget loads lazily, so the chat code downloads only when needed. The host mounts it once at the app root.",
-    "key": ["ragPlugin", "RagChatWidget"]
+    "key": ["useAskHibaClient", "ASK_HIBA_PLUGIN_ID"]
   },
   {
     "path": "frontend/packages/backstage-plugin-ask-hiba/test/",
     "type": "folder",
     "summary": "Tests of the browser plugin.",
     "details": "Covers the widget, the chat behaviour, the notice colours, the contract with the backend, the plugin entry and the client hook. The chat code tests are in the chat subfolder.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-ask-hiba/test/RagChatWidget.test.tsx",
-    "type": "file",
-    "summary": "Tests the widget: open, close, focus and New conversation.",
-    "details": "Checks the button names its panel, focus moves to the question box, Esc returns focus, closing keeps the answer, Backstage 401 and 403 show Access refused, and New conversation clears the thread.",
     "key": []
   },
   {
@@ -3066,14 +3067,14 @@
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/useRagConversation.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/useAskHibaConversation.test.tsx",
     "type": "file",
     "summary": "Tests the conversation hook.",
     "details": "Checks the session is sent back, New conversation starts fresh and a reset drops a late answer.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/useRagQuery.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/chat/useAskHibaQuery.test.tsx",
     "type": "file",
     "summary": "Tests the request and feedback hooks.",
     "details": "Covers the deadline, cancel, unmount abort, newest question wins and feedback abort on unmount.",
@@ -3104,7 +3105,7 @@
     "path": "frontend/packages/backstage-plugin-ask-hiba/test/plugin.test.ts",
     "type": "file",
     "summary": "Checks the plugin entry exports.",
-    "details": "Confirms the plugin id is rag and only the plugin and the widget are exported.",
+    "details": "Confirms the plugin id is ask-hiba and only the plugin and the widget are exported.",
     "key": []
   },
   {
@@ -3115,7 +3116,14 @@
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-ask-hiba/test/useRagClient.test.tsx",
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/AskHibaChatWidget.test.tsx",
+    "type": "file",
+    "summary": "Tests the widget: open, close, focus and New conversation.",
+    "details": "Checks the button names its panel, focus moves to the question box, Esc returns focus, closing keeps the answer, Backstage 401 and 403 show Access refused, and New conversation clears the thread.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/useAskHibaClient.test.tsx",
     "type": "file",
     "summary": "Checks the client hook sends to the ask-hiba backend plugin.",
     "details": "Confirms /query and /feedback go through fetchApi to the discovered base URL.",

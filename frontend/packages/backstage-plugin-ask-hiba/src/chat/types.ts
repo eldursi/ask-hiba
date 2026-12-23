@@ -3,10 +3,10 @@
  * from here. The client keeps only the fields the Chat UI draws or sends back.
  */
 
-import type { RagClientErrorKind } from './errors.js';
+import type { AskHibaClientErrorKind } from './errors.js';
 
 /** A single citation attached to an answer. */
-export interface RagCitation {
+export interface AskHibaCitation {
   title?: string;
   sourceUri?: string;
   /** When the source last changed, in epoch seconds. Absent when the source has no date. */
@@ -20,22 +20,22 @@ export interface RagCitation {
  * - `stale`: true when `updatedAt` is null or older than the backend's threshold (default 48 hours).
  * - `partial`: true when a source recorded content it could not update.
  */
-export interface RagIndexStatus {
+export interface AskHibaIndexStatus {
   updatedAt: string | null;
   stale: boolean;
   partial: boolean;
 }
 
 /** A successful `/query` response. */
-export interface RagAnswer {
+export interface AskHibaAnswer {
   answer: string;
-  citations: RagCitation[];
+  citations: AskHibaCitation[];
   /** Present after the index read, including unknown age on a failed read. `toAnswerView` turns it into the index line and warnings. */
-  index?: RagIndexStatus;
+  index?: AskHibaIndexStatus;
   refused: boolean;
   traceId: string;
   /**
-   * The conversation session this answer ended in. Send it back as `RagQueryOptions.sessionId`
+   * The conversation session this answer ended in. Send it back as `AskHibaQueryOptions.sessionId`
    * to ask a follow-up. Absent when the backend returned no session.
    */
   sessionId?: string;
@@ -46,7 +46,7 @@ export interface RagAnswer {
  * get their own heading. It mirrors `errorKinds` in `contracts/query-response.contract.json`,
  * which `test/chat/contract.test.ts` checks.
  */
-export const RAG_BACKEND_ERROR_KINDS = [
+export const ASK_HIBA_BACKEND_ERROR_KINDS = [
   'retrieval/backend-unavailable',
   'retrieval/invalid-input',
   'retrieval/permanent',
@@ -70,21 +70,21 @@ export const RAG_BACKEND_ERROR_KINDS = [
  * Every kind the client may hold: the backend's, the ones the client produces itself when there
  * is no response to read, and `'unknown_error'` for a kind this build does not recognise.
  */
-export type RagErrorKind = (typeof RAG_BACKEND_ERROR_KINDS)[number] | RagClientErrorKind | 'unknown_error';
+export type AskHibaErrorKind = (typeof ASK_HIBA_BACKEND_ERROR_KINDS)[number] | AskHibaClientErrorKind | 'unknown_error';
 
 /** An error shape returned by `/query` (non-2xx, or missing `answer`). */
-export interface RagError {
+export interface AskHibaError {
   error: string;
-  kind: RagErrorKind;
+  kind: AskHibaErrorKind;
   traceId?: string;
   /** Present after the index read, including unknown age on a failed read. */
-  index?: RagIndexStatus;
+  index?: AskHibaIndexStatus;
   /** Only on kind `busy`: the wait from `Retry-After` in whole seconds, when it named one. */
   retryAfterSeconds?: number;
 }
 
-/** Discriminated result of a `RagClient.query()` call. Never thrown, always returned. */
-export type RagResult = { ok: true; answer: RagAnswer } | { ok: false; status: number; error: RagError };
+/** Discriminated result of a `AskHibaClient.query()` call. Never thrown, always returned. */
+export type AskHibaResult = { ok: true; answer: AskHibaAnswer } | { ok: false; status: number; error: AskHibaError };
 
 /** Thumbs-up or thumbs-down. */
 type FeedbackVerdict = 'up' | 'down';
@@ -105,7 +105,7 @@ export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
 export const GUARDRAIL_BLOCK_TEXT = "I can't help with this request.";
 
 /** The body of a `/feedback` request. */
-export interface RagFeedbackInput {
+export interface AskHibaFeedbackInput {
   traceId: string;
   verdict: FeedbackVerdict;
   /** Optional, only with verdict 'down'; the API answers 400 for a category on 'up'. */
@@ -114,6 +114,6 @@ export interface RagFeedbackInput {
 }
 
 /** The result of a `/feedback` request: `ok` is false when the API refused it or did not answer. */
-export interface RagFeedbackResult {
+export interface AskHibaFeedbackResult {
   ok: boolean;
 }

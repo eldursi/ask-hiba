@@ -10,7 +10,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from './fixtures/query-response.json' with { type: 'json' };
 import { json, renderInTheme, setUpBackstage } from './backstage-fakes.js';
-import { RagChatWidget } from '../src/components/RagChatWidget.js';
+import { AskHibaChatWidget } from '../src/components/AskHibaChatWidget.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('./backstage-fakes.js');
@@ -32,7 +32,7 @@ const contract = JSON.parse(readFileSync(contractPath, 'utf8')) as Contract;
 /** Renders the widget, asks once with `body` as the 200 response, and returns the open panel. */
 const renderAnswer = async (body: unknown): Promise<HTMLElement> => {
   setUpBackstage({ respond: () => json(200, body) });
-  renderInTheme(<RagChatWidget />);
+  renderInTheme(<AskHibaChatWidget />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'HIBA' }));
   const panel = await screen.findByRole('dialog', { name: 'HIBA' });

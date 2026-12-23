@@ -1,4 +1,4 @@
-// The thumbs-up and report-a-problem control, through `RagChatWidget`.
+// The thumbs-up and report-a-problem control, through `AskHibaChatWidget`.
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { json } from '../backstage-fakes.js';

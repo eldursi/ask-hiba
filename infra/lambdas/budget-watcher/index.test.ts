@@ -9,7 +9,7 @@ const ACCOUNT = '123456789012';
 const TOPIC_ARN = 'arn:aws:sns:eu-west-1:123456789012:AskHibaRetrievalStack-CostControlBudgetAlarmTopic';
 
 // The text shape AWS Budgets actually delivers over SNS today.
-const budgetMessage = (accountId = ACCOUNT, budgetName = 'RagDailyBudget'): string => {
+const budgetMessage = (accountId = ACCOUNT, budgetName = 'AskHibaDailyBudget'): string => {
   return [
     'AWS Budget Notification September 23, 2026',
     `AWS Account ${accountId}`,
@@ -57,7 +57,7 @@ describe('Budget watcher: only a Budgets notification for this account engages t
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const outcome = await handleBudgetEvent(doc, { spendStop, expected }, snsEvent());
     expect(outcome.engaged).toBe(true);
-    expect(outcome).toEqual({ engaged: true, budgetName: 'RagDailyBudget' });
+    expect(outcome).toEqual({ engaged: true, budgetName: 'AskHibaDailyBudget' });
     expect(doc.puts).toHaveLength(1);
     // The item DynamoCostGuard reads: a call is allowed only when `engaged` is absent or exactly false.
     const put = (doc.puts[0] as { input: { TableName: string; Item: Record<string, unknown> } }).input;
@@ -72,10 +72,10 @@ describe('Budget watcher: only a Budgets notification for this account engages t
 
   it('identifies the budget name after the colon rather than the notification heading', () => {
     expect(
-      identifyBudgetNotification(snsEvent({ message: budgetMessage(ACCOUNT, 'RagMonthlyBudget') }), expected),
+      identifyBudgetNotification(snsEvent({ message: budgetMessage(ACCOUNT, 'AskHibaMonthlyBudget') }), expected),
     ).toEqual({
       ok: true,
-      budgetName: 'RagMonthlyBudget',
+      budgetName: 'AskHibaMonthlyBudget',
     });
   });
 
@@ -89,9 +89,9 @@ describe('Budget watcher: only a Budgets notification for this account engages t
       '',
       'Dear AWS Customer,',
       '',
-      'You requested that we alert you when the ACTUAL Cost associated with your rag.monthly budget is greater than $0.24 for the current month. The ACTUAL Cost associated with this budget is $1.65. You can find additional details below and by accessing the AWS Budgets dashboard [1].',
+      'You requested that we alert you when the ACTUAL Cost associated with your ask-hiba.monthly budget is greater than $0.24 for the current month. The ACTUAL Cost associated with this budget is $1.65. You can find additional details below and by accessing the AWS Budgets dashboard [1].',
       '',
-      'Budget Name: rag.monthly',
+      'Budget Name: ask-hiba.monthly',
       'Budget Type: Cost',
       'Budgeted Amount: $0.30',
       'Alert Type: ACTUAL',
@@ -103,7 +103,7 @@ describe('Budget watcher: only a Budgets notification for this account engages t
     ].join('\n');
     expect(await handleBudgetEvent(doc, { spendStop, expected }, snsEvent({ message }))).toEqual({
       engaged: true,
-      budgetName: 'rag.monthly',
+      budgetName: 'ask-hiba.monthly',
     });
     expect(doc.puts).toHaveLength(1);
   });

@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent, type KeyboardEvent, type RefObject } f
 import { IconButton, InputBase, Typography, makeStyles } from '@material-ui/core';
 import { Send as SendIcon, Stop as StopIcon } from '@material-ui/icons';
 import { COMPOSER, COMPOSER_HINT } from '../chat/answer-view-model.js';
-import type { RagResult } from '../chat/types.js';
+import type { AskHibaResult } from '../chat/types.js';
 import { isSubmitKey } from '../chat/submit-key.js';
 import { visuallyHidden } from './visuallyHidden.js';
 
@@ -40,12 +40,12 @@ const useStyles = makeStyles(
       color: theme.palette.text.secondary,
     },
   }),
-  { name: 'RagComposer' },
+  { name: 'AskHibaComposer' },
 );
 
 interface ComposerProps {
   /** Asks the question. Resolves to the stored result, or null when it was dropped. */
-  onAsk: (text: string) => Promise<RagResult | null>;
+  onAsk: (text: string) => Promise<AskHibaResult | null>;
   /** Stops the request in flight. */
   onStop: () => void;
   loading: boolean;

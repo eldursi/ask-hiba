@@ -55,6 +55,13 @@ overrides:
 # that makes route matching slow) in react-router 6. The fix exists only in react-router 7, and every
 # Backstage release still requires react-router 6; at run time the plugin uses the Backstage host's copy.
 # Remove this entry when the host moves to react-router 7. Every other high or critical finding fails CI.
+#
+# Accepted advisory: GHSA-mrhx-c7xc-m3w5 in zod. It reaches us only through
+# @backstage/backend-plugin-api > @backstage/plugin-auth-node > @backstage/catalog-model, which pin a
+# zod range that excludes the fixed release, and no Backstage 1.51.0 pin changes that. Our code does
+# not import zod. Remove this entry when the Backstage pin moves to a
+# release whose catalog-model allows zod 4.6.6 or later.
 auditConfig:
   ignoreGhsas:
     - GHSA-x8j4-g9rr-8j87
+    - GHSA-mrhx-c7xc-m3w5

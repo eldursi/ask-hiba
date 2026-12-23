@@ -17,7 +17,7 @@ const COPY_ICONS = {
   failed: <FailedIcon fontSize="small" />,
 } as const;
 
-const useStyles = makeStyles({ hidden: visuallyHidden }, { name: 'RagCopyButton' });
+const useStyles = makeStyles({ hidden: visuallyHidden }, { name: 'AskHibaCopyButton' });
 
 /**
  * Copies the answer text; says "Copied", or "Copy failed" if the browser refuses, for 2 s.

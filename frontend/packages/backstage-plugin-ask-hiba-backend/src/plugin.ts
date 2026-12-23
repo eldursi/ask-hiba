@@ -8,7 +8,7 @@ import { createRouter } from './router';
  * It adds no auth policy: Backstage's default (a user or service credential) stays, and each route
  * then accepts only a user credential.
  */
-export const ragPlugin = createBackendPlugin({
+export const askHibaPlugin = createBackendPlugin({
   pluginId: 'ask-hiba',
   register(env) {
     env.registerInit({

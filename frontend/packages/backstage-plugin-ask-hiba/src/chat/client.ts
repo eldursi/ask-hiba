@@ -1,41 +1,41 @@
-// `RagClient`: calls `/query` and `/feedback` and turns every outcome into a value (`RagResult`).
+// `AskHibaClient`: calls `/query` and `/feedback` and turns every outcome into a value (`AskHibaResult`).
 // It never rejects, and it validates the wire shape here so the Chat UI renders without guards.
 // Pinned against the backend by `contracts/query-response.contract.json`.
-import { RAG_ERROR_KIND, RAG_TIMEOUT_ABORT_REASON, type RagClientErrorKind } from './errors.js';
-import { RAG_BACKEND_ERROR_KINDS } from './types.js';
+import { ASK_HIBA_ERROR_KIND, ASK_HIBA_TIMEOUT_ABORT_REASON, type AskHibaClientErrorKind } from './errors.js';
+import { ASK_HIBA_BACKEND_ERROR_KINDS } from './types.js';
 import type {
-  RagAnswer,
-  RagErrorKind,
-  RagCitation,
-  RagIndexStatus,
-  RagError,
-  RagFeedbackInput,
-  RagFeedbackResult,
-  RagResult,
+  AskHibaAnswer,
+  AskHibaErrorKind,
+  AskHibaCitation,
+  AskHibaIndexStatus,
+  AskHibaError,
+  AskHibaFeedbackInput,
+  AskHibaFeedbackResult,
+  AskHibaResult,
 } from './types.js';
 
 /**
  * Where the API lives, resolved per request: Backstage's `discoveryApi.getBaseUrl('ask-hiba')` is a
  * promise because the frontend and backend need not share an origin.
  */
-type RagApiBaseUrl = () => string | Promise<string>;
+type AskHibaApiBaseUrl = () => string | Promise<string>;
 
-/** How `RagClient` finds the API and calls it. */
-interface RagClientOptions {
+/** How `AskHibaClient` finds the API and calls it. */
+interface AskHibaClientOptions {
   /** Resolves the base URL of the `/query` + `/feedback` API, e.g. `http://backstage/api/ask-hiba`. */
-  apiBaseUrl: RagApiBaseUrl;
+  apiBaseUrl: AskHibaApiBaseUrl;
   /** The `fetch` to call: Backstage's `fetchApi.fetch`, which carries the user's sign-in. */
   fetchImpl: typeof fetch;
 }
 
 /** Options for any request: `/query` or `/feedback`. */
-interface RagRequestOptions {
+interface AskHibaRequestOptions {
   /**
    * Aborts the in-flight request. Passed straight to `fetch`, so the connection is actually torn
    * down rather than merely ignored - the difference between "the user stopped waiting" and "the
    * browser is still holding a socket open for a tab that no longer exists".
    *
-   * Abort with one of the `RAG_*_ABORT_REASON` values (see `errors.ts`) to have the resulting
+   * Abort with one of the `ASK_HIBA_*_ABORT_REASON` values (see `errors.ts`) to have the resulting
    * error come back as `kind: 'timeout'` or `kind: 'cancelled'`; a bare `abort()` is reported as
    * a cancellation.
    */
@@ -43,7 +43,7 @@ interface RagRequestOptions {
 }
 
 /** Options for a `/query` request. */
-export interface RagQueryOptions extends RagRequestOptions {
+export interface AskHibaQueryOptions extends AskHibaRequestOptions {
   /**
    * The conversation to continue: the `sessionId` of the previous answer, sent as
    * `x-ask-hiba-session-id`. Omit it for the first question of a conversation.
@@ -57,11 +57,11 @@ export interface RagQueryOptions extends RagRequestOptions {
  * through the returned discriminated result. Only truly unexpected internal errors would
  * escape as a rejected promise, and both public methods guard against that themselves.
  */
-export class RagClient {
-  private readonly apiBaseUrl: RagApiBaseUrl;
+export class AskHibaClient {
+  private readonly apiBaseUrl: AskHibaApiBaseUrl;
   private readonly fetchImpl: typeof fetch;
 
-  constructor(options: RagClientOptions) {
+  constructor(options: AskHibaClientOptions) {
     this.apiBaseUrl = options.apiBaseUrl;
     this.fetchImpl = options.fetchImpl;
   }
@@ -71,7 +71,7 @@ export class RagClient {
   }
 
   /** POST `/query` with `{ text }`. Resolves to `{ok:true, answer}` or `{ok:false, status, error}` - never rejects. */
-  async query(text: string, opts?: RagQueryOptions): Promise<RagResult> {
+  async query(text: string, opts?: AskHibaQueryOptions): Promise<AskHibaResult> {
     const signal = opts?.signal;
 
     // Short-circuit an already-aborted signal. `fetch` would do this itself, but a host-supplied
@@ -128,7 +128,7 @@ export class RagClient {
       };
     }
 
-    const answer = response.ok ? toRagAnswer(body) : null;
+    const answer = response.ok ? toAskHibaAnswer(body) : null;
     if (answer) {
       return { ok: true, answer };
     }
@@ -136,12 +136,12 @@ export class RagClient {
     return {
       ok: false,
       status: response.status,
-      error: toRagError(body, response.status, response.headers.get('retry-after')),
+      error: toAskHibaError(body, response.status, response.headers.get('retry-after')),
     };
   }
 
   /** POST `/feedback`. Resolves to `{ok:true}` on a 2xx response, `{ok:false}` otherwise - never rejects. */
-  async submitFeedback(input: RagFeedbackInput, opts?: RagRequestOptions): Promise<RagFeedbackResult> {
+  async submitFeedback(input: AskHibaFeedbackInput, opts?: AskHibaRequestOptions): Promise<AskHibaFeedbackResult> {
     const signal = opts?.signal;
     if (signal?.aborted) return { ok: false };
     try {
@@ -199,19 +199,19 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
 };
 
 /**
- * Turn a `/query` body into a complete `RagAnswer`, or null if it is not an answer at all.
+ * Turn a `/query` body into a complete `AskHibaAnswer`, or null if it is not an answer at all.
  *
  * The guarantee lives here, not as `?? []` at each render site: a caller that receives
  * `{ok: true}` can render every field without a guard (a missing `citations` would crash the
  * render, and the Chat UI mounts no error boundary). Fields the Chat UI does not use are dropped, so a
  * backend change cannot leak an unvalidated value into the UI.
  */
-const toRagAnswer = (body: unknown): RagAnswer | null => {
+const toAskHibaAnswer = (body: unknown): AskHibaAnswer | null => {
   if (!isRecord(body) || typeof body.answer !== 'string') return null;
   return {
     answer: body.answer,
-    citations: toRagCitations(body.citations),
-    index: toRagIndex(body.index),
+    citations: toAskHibaCitations(body.citations),
+    index: toAskHibaIndex(body.index),
     refused: typeof body.refused === 'boolean' ? body.refused : false,
     traceId: typeof body.traceId === 'string' ? body.traceId : '',
     ...(typeof body.sessionId === 'string' && body.sessionId !== '' ? { sessionId: body.sessionId } : {}),
@@ -223,7 +223,7 @@ const toRagAnswer = (body: unknown): RagAnswer | null => {
  * dropped, so the UI never shows an age or a warning built from a half-read value. No `index`
  * reads as "no index line", not as an error.
  */
-const toRagIndex = (value: unknown): RagIndexStatus | undefined => {
+const toAskHibaIndex = (value: unknown): AskHibaIndexStatus | undefined => {
   if (!isRecord(value)) return undefined;
   const { updatedAt, stale, partial } = value;
   if (
@@ -237,12 +237,12 @@ const toRagIndex = (value: unknown): RagIndexStatus | undefined => {
 };
 
 /** Citations are evidence: a malformed entry is dropped rather than rendered as a broken card. */
-const toRagCitations = (value: unknown): RagCitation[] => {
+const toAskHibaCitations = (value: unknown): AskHibaCitation[] => {
   if (!Array.isArray(value)) return [];
-  const citations: RagCitation[] = [];
+  const citations: AskHibaCitation[] = [];
   for (const entry of value) {
     if (!isRecord(entry)) continue;
-    const citation: RagCitation = {};
+    const citation: AskHibaCitation = {};
     if (typeof entry.title === 'string') citation.title = entry.title;
     if (typeof entry.sourceUri === 'string') citation.sourceUri = entry.sourceUri;
     if (typeof entry.modifiedAt === 'number' && Number.isFinite(entry.modifiedAt)) {
@@ -256,21 +256,21 @@ const toRagCitations = (value: unknown): RagCitation[] => {
 // A kind this build does not recognise narrows to 'unknown_error', which `errorSeverity` treats
 // as an error. The backend may ship a new kind before the client is redeployed; that must become an
 // error, not throw.
-const isBackendErrorKind = (value: unknown): value is (typeof RAG_BACKEND_ERROR_KINDS)[number] => {
-  return RAG_BACKEND_ERROR_KINDS.some((kind) => kind === value);
+const isBackendErrorKind = (value: unknown): value is (typeof ASK_HIBA_BACKEND_ERROR_KINDS)[number] => {
+  return ASK_HIBA_BACKEND_ERROR_KINDS.some((kind) => kind === value);
 };
 
-const toRagErrorKind = (value: unknown): RagErrorKind => {
+const toAskHibaErrorKind = (value: unknown): AskHibaErrorKind => {
   return isBackendErrorKind(value) ? value : 'unknown_error';
 };
 
-const toRagError = (body: unknown, status: number, retryAfter: string | null): RagError => {
+const toAskHibaError = (body: unknown, status: number, retryAfter: string | null): AskHibaError => {
   if (isRecord(body) && typeof body.error === 'string') {
     return {
       error: body.error,
-      kind: toRagErrorKind(body.kind),
+      kind: toAskHibaErrorKind(body.kind),
       traceId: typeof body.traceId === 'string' ? body.traceId : undefined,
-      index: toRagIndex(body.index),
+      index: toAskHibaIndex(body.index),
     };
   }
   // Reached only when the response carried no `{error}` to relay.
@@ -279,7 +279,7 @@ const toRagError = (body: unknown, status: number, retryAfter: string | null): R
     const retryAfterSeconds = parseRetryAfterSeconds(retryAfter);
     return {
       error: `busy (HTTP ${status})`,
-      kind: RAG_ERROR_KIND.busy,
+      kind: ASK_HIBA_ERROR_KIND.busy,
       ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     };
   }
@@ -299,7 +299,7 @@ const isBusy = (status: number): boolean => {
 
 /**
  * Positive whole seconds from `Retry-After`, or undefined when the header is missing, an HTTP date,
- * hidden by CORS, or not positive. `ragErrorMessage` turns it into the sentence a user reads.
+ * hidden by CORS, or not positive. `askHibaErrorMessage` turns it into the sentence a user reads.
  */
 const parseRetryAfterSeconds = (retryAfter: string | null): number | undefined => {
   const trimmed = retryAfter?.trim() ?? '';
@@ -322,34 +322,34 @@ const isBackendRefusal = (status: number): boolean => {
  * Needed in two places because the Backstage backend may answer with its own JSON (which parses but carries no
  * `error`) or with a non-JSON body (which fails `response.json()`). Both are the same fact for the
  * reader. `error` holds the technical cause; the sentence a user reads comes from
- * `ragErrorMessage`, which owns the copy for every client-produced kind.
+ * `askHibaErrorMessage`, which owns the copy for every client-produced kind.
  */
-const toNotAllowedError = (status: number): RagError => {
-  return { error: `refused before it reached HIBA (HTTP ${status})`, kind: RAG_ERROR_KIND.notAllowed };
+const toNotAllowedError = (status: number): AskHibaError => {
+  return { error: `refused before it reached HIBA (HTTP ${status})`, kind: ASK_HIBA_ERROR_KIND.notAllowed };
 };
 
-const toNetworkError = (err: unknown, fallbackMessage = 'Network error'): RagError => {
+const toNetworkError = (err: unknown, fallbackMessage = 'Network error'): AskHibaError => {
   const message = err instanceof Error ? err.message : fallbackMessage;
-  return { error: message, kind: RAG_ERROR_KIND.network };
+  return { error: message, kind: ASK_HIBA_ERROR_KIND.network };
 };
 
 /**
  * Map a failed request to an error, telling an abort apart from a genuine network failure: a dead
  * connection, a Stop press and the client's own deadline need 3 different sentences.
  */
-const toRequestError = (err: unknown, signal?: AbortSignal, fallbackMessage?: string): RagError => {
+const toRequestError = (err: unknown, signal?: AbortSignal, fallbackMessage?: string): AskHibaError => {
   const abortKind = abortKindOf(err, signal);
-  if (abortKind === RAG_ERROR_KIND.timeout) {
+  if (abortKind === ASK_HIBA_ERROR_KIND.timeout) {
     return { error: 'The request timed out.', kind: abortKind };
   }
-  if (abortKind === RAG_ERROR_KIND.cancelled) {
+  if (abortKind === ASK_HIBA_ERROR_KIND.cancelled) {
     return { error: 'The request was cancelled.', kind: abortKind };
   }
   return toNetworkError(err, fallbackMessage);
 };
 
 /** `'timeout'` / `'cancelled'` if this failure was an abort, `null` if it was a real failure. */
-const abortKindOf = (err: unknown, signal?: AbortSignal): RagClientErrorKind | null => {
+const abortKindOf = (err: unknown, signal?: AbortSignal): AskHibaClientErrorKind | null => {
   const errName = nameOf(err);
   // The signal is the authority: a host `fetchImpl` may reject with its own wrapper error rather
   // than the spec'd AbortError, so an aborted signal counts even when the name says otherwise.
@@ -358,8 +358,10 @@ const abortKindOf = (err: unknown, signal?: AbortSignal): RagClientErrorKind | n
   }
   // A host `fetchImpl` such as Backstage's `fetchApi` can reject with its own TimeoutError.
   const isTimeout =
-    errName === 'TimeoutError' || signal?.reason === RAG_TIMEOUT_ABORT_REASON || err === RAG_TIMEOUT_ABORT_REASON;
-  return isTimeout ? RAG_ERROR_KIND.timeout : RAG_ERROR_KIND.cancelled;
+    errName === 'TimeoutError' ||
+    signal?.reason === ASK_HIBA_TIMEOUT_ABORT_REASON ||
+    err === ASK_HIBA_TIMEOUT_ABORT_REASON;
+  return isTimeout ? ASK_HIBA_ERROR_KIND.timeout : ASK_HIBA_ERROR_KIND.cancelled;
 };
 
 const nameOf = (value: unknown): string => {

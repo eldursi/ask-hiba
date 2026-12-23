@@ -5,8 +5,8 @@ import { useId, useRef, useState } from 'react';
 import { Drawer, Fab, IconButton, Tooltip, Typography, makeStyles } from '@material-ui/core';
 import { AddBox as NewConversationIcon, Close as CloseIcon } from '@material-ui/icons';
 import { WIDGET } from '../chat/answer-view-model.js';
-import { useRagConversation } from '../chat/hooks.js';
-import { useRagClient } from '../backstage/useRagClient.js';
+import { useAskHibaConversation } from '../chat/hooks.js';
+import { useAskHibaClient } from '../backstage/useAskHibaClient.js';
 import { HibaMark, HibaWordmark, wordmarkColors } from './HibaLogo.js';
 import { Composer } from './Composer.js';
 import { Thread } from './Thread.js';
@@ -58,7 +58,7 @@ const useStyles = makeStyles(
       borderBottom: `1px solid ${theme.palette.divider}`,
     },
   }),
-  { name: 'RagChatWidget' },
+  { name: 'AskHibaChatWidget' },
 );
 
 /**
@@ -67,10 +67,10 @@ const useStyles = makeStyles(
  * keeps the answer and any request in flight. On a screen narrower than 600 px the panel is full
  * width.
  */
-export const RagChatWidget = (): React.JSX.Element => {
+export const AskHibaChatWidget = (): React.JSX.Element => {
   const classes = useStyles();
-  const client = useRagClient();
-  const { ask, cancel, reset, loading, conversation, pendingQuestion } = useRagConversation(client);
+  const client = useAskHibaClient();
+  const { ask, cancel, reset, loading, conversation, pendingQuestion } = useAskHibaConversation(client);
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const titleId = useId();

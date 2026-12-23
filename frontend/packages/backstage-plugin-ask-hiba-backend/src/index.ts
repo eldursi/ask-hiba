@@ -4,4 +4,4 @@
  *
  * @packageDocumentation
  */
-export { ragPlugin as default } from './plugin';
+export { askHibaPlugin as default } from './plugin';

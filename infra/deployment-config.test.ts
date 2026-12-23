@@ -245,7 +245,7 @@ describe('production deployment configuration', () => {
   });
 
   it('rejects an accidental legacy or optional stack before AWS identity is consulted', () => {
-    expect(() => parseDeploymentConfig({ ...valid, targetStacks: ['RagStack', 'AskHibaRetrievalStack'] })).toThrow(
+    expect(() => parseDeploymentConfig({ ...valid, targetStacks: ['OtherStack', 'AskHibaRetrievalStack'] })).toThrow(
       'targetStacks must be exactly',
     );
   });

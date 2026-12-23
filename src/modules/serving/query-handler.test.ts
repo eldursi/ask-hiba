@@ -447,7 +447,7 @@ describe('handleQuery does not leak internal detail to the caller', () => {
   it('withholds a raw AWS failure message but keeps it in the audit record', async () => {
     // The shape a real AccessDeniedException arrives in.
     const AWS =
-      'User: arn:aws:sts::123456789012:assumed-role/RagQueryFn/abc is not authorized to ' +
+      'User: arn:aws:sts::123456789012:assumed-role/AskHibaQueryFn/abc is not authorized to ' +
       'perform: bedrock:InvokeModel on resource: arn:aws:bedrock:eu-west-1:123456789012:' +
       'inference-profile/eu.test';
     const audit = new FakeAuditLog();

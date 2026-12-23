@@ -86,7 +86,7 @@ When the reader sends a question, the box clears and the question shows as a bub
 
 From top to bottom, an answer has these parts:
 
-- The answer body renders as Markdown with no box around it.
+- The answer body renders as Markdown with no box around it. A heading in the answer text is drawn as a bold line at body size, so it does not look like a page heading.
 - Each `[n]` marker becomes a small numbered link to source n. The linking runs on parsed text only, never inside code or inside an existing link, and only for a source with an http(s) URL. Only these links get the marker style; a link the answer text writes itself is drawn as a normal link, and a link that is not http(s) is drawn as plain text.
 - Below the body, an ordered list labelled "Citations" shows a chip for each source, with its number in a circle and its title, which links to the page in a new tab. When the source has a date, the chip shows it in the reader's locale after the title.
 - An action row holds the copy button, the 2 feedback buttons and the index age line. [Chat messages](chat-messages.md#answer-with-citations) gives the button states and the age line wording.
@@ -131,7 +131,7 @@ A reader can ask a follow-up (such as "and for production?") in the same convers
 | What | Where |
 |---|---|
 | Session header | `x-ask-hiba-session-id` |
-| Conversation model and hook | `src/chat/conversation.ts`, `useRagConversation` in `src/chat/hooks.ts` |
+| Conversation model and hook | `src/chat/conversation.ts`, `useAskHibaConversation` in `src/chat/hooks.ts` |
 | Server store | `ConversationTable`, setting `conversationWindowTurns` |
 
 ## Outstanding checks and limits

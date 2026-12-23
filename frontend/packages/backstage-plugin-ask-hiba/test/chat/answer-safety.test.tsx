@@ -1,8 +1,8 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ragErrorMessage, toErrorView } from '../../src/chat/answer-view-model.js';
-import { RAG_ERROR_KIND } from '../../src/chat/errors.js';
-import type { RagAnswer } from '../../src/chat/types.js';
+import { askHibaErrorMessage, toErrorView } from '../../src/chat/answer-view-model.js';
+import { ASK_HIBA_ERROR_KIND } from '../../src/chat/errors.js';
+import type { AskHibaAnswer } from '../../src/chat/types.js';
 import { AnswerView } from '../../src/components/AnswerView.js';
 import { json, renderInTheme, setUpBackstage } from '../backstage-fakes.js';
 
@@ -16,7 +16,7 @@ vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
  * internal error text must not reach the reader.
  */
 
-const answerWith = (text: string, sourceUri = 'https://docs.example.com/sky'): RagAnswer => {
+const answerWith = (text: string, sourceUri = 'https://docs.example.com/sky'): AskHibaAnswer => {
   return {
     answer: text,
     citations: [{ title: 'Sky FAQ', sourceUri }],
@@ -25,7 +25,7 @@ const answerWith = (text: string, sourceUri = 'https://docs.example.com/sky'): R
   };
 };
 
-const renderAnswer = (answer: RagAnswer) => {
+const renderAnswer = (answer: AskHibaAnswer) => {
   setUpBackstage({ respond: () => json(200, { ok: true }) });
   return renderInTheme(<AnswerView answer={answer} />);
 };
@@ -61,6 +61,14 @@ describe('AnswerView links', () => {
   );
 });
 
+describe('AnswerView headings', () => {
+  it.each(['#', '##', '######'])('draws a "%s" heading from the model as text, not a page heading', (hashes) => {
+    renderAnswer(answerWith(`${hashes} Title\n\nBlue.`));
+    expect(screen.getByText('Title')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+});
+
 describe('AnswerView citations', () => {
   it.each(['https://docs.example.com/sky', 'http://docs.example.com/sky'])(
     'draws a source with a %s address as a link that opens in a new tab',
@@ -86,14 +94,14 @@ describe('AnswerView citations', () => {
   });
 });
 
-describe('ragErrorMessage for a network failure', () => {
+describe('askHibaErrorMessage for a network failure', () => {
   it.each(['Unexpected token < in JSON at position 0', '<!DOCTYPE html><html>502</html>', 'Failed to fetch'])(
     'does not show the raw text %s',
     (raw) => {
-      const message = ragErrorMessage({ error: raw, kind: RAG_ERROR_KIND.network });
+      const message = askHibaErrorMessage({ error: raw, kind: ASK_HIBA_ERROR_KIND.network });
       expect(message).not.toContain(raw);
       expect(message).toMatch(/connect|network/i);
-      expect(toErrorView({ error: raw, kind: RAG_ERROR_KIND.network }).message).toBe(message);
+      expect(toErrorView({ error: raw, kind: ASK_HIBA_ERROR_KIND.network }).message).toBe(message);
     },
   );
 });

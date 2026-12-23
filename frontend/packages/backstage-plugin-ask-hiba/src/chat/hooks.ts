@@ -1,17 +1,17 @@
-/** React hooks on top of `RagClient`: request state, the conversation thread and feedback. */
+/** React hooks on top of `AskHibaClient`: request state, the conversation thread and feedback. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RagClient } from './client.js';
-import { RAG_CANCEL_ABORT_REASON, RAG_QUERY_TIMEOUT_MS, RAG_TIMEOUT_ABORT_REASON } from './errors.js';
-import { NEW_CONVERSATION, addTurn, type RagConversation } from './conversation.js';
-import type { RagFeedbackInput, RagResult } from './types.js';
+import type { AskHibaClient } from './client.js';
+import { ASK_HIBA_CANCEL_ABORT_REASON, ASK_HIBA_QUERY_TIMEOUT_MS, ASK_HIBA_TIMEOUT_ABORT_REASON } from './errors.js';
+import { NEW_CONVERSATION, addTurn, type AskHibaConversation } from './conversation.js';
+import type { AskHibaFeedbackInput, AskHibaResult } from './types.js';
 
-/** What `useRagQuery` returns. */
-interface UseRagQueryResult {
+/** What `useAskHibaQuery` returns. */
+interface UseAskHibaQueryResult {
   /**
    * Asks one question. Resolves to the result it stored, or null when the result was dropped (a
    * newer question overtook it, or the tree unmounted).
    */
-  ask: (text: string, sessionId?: string) => Promise<RagResult | null>;
+  ask: (text: string, sessionId?: string) => Promise<AskHibaResult | null>;
   /** Stops the in-flight request, if any. The result comes back as `kind: 'cancelled'`. */
   cancel: () => void;
   /**
@@ -23,12 +23,12 @@ interface UseRagQueryResult {
 }
 
 /**
- * Drives a single `RagClient.query()` call and tracks its loading state.
+ * Drives a single `AskHibaClient.query()` call and tracks its loading state.
  *
  * This hook is the only loading-state owner for the chat, so the
  * three things that can go wrong with an in-flight request are handled once, here:
  *
- * 1. **It never comes back.** Every call carries the `RAG_QUERY_TIMEOUT_MS` deadline, after which the request
+ * 1. **It never comes back.** Every call carries the `ASK_HIBA_QUERY_TIMEOUT_MS` deadline, after which the request
  *    is aborted and reported as `kind: 'timeout'`, so a wedged backend cannot leave the UI
  *    in the loading state.
  * 2. **The tree unmounts while it is in flight.** The request is aborted on unmount, so the
@@ -37,7 +37,7 @@ interface UseRagQueryResult {
  *    `loading === false` (`setLoading(true)` has not flushed yet), so the component-level guard
  *    cannot stop the second. A monotonic request id decides which response is allowed to land.
  */
-export const useRagQuery = (client: RagClient): UseRagQueryResult => {
+export const useAskHibaQuery = (client: AskHibaClient): UseAskHibaQueryResult => {
   const [loading, setLoading] = useState(false);
 
   /** Monotonic: only the response whose id is still the latest may write state. */
@@ -48,18 +48,18 @@ export const useRagQuery = (client: RagClient): UseRagQueryResult => {
     return () => {
       // Bumping the id drops the in-flight response, so `ask` resolves to null after unmount.
       latestRequestId.current += 1;
-      inFlight.current?.abort(RAG_CANCEL_ABORT_REASON);
+      inFlight.current?.abort(ASK_HIBA_CANCEL_ABORT_REASON);
       inFlight.current = null;
     };
   }, []);
 
   const cancel = useCallback(() => {
-    inFlight.current?.abort(RAG_CANCEL_ABORT_REASON);
+    inFlight.current?.abort(ASK_HIBA_CANCEL_ABORT_REASON);
   }, []);
 
   const dropInFlight = useCallback(() => {
     latestRequestId.current += 1;
-    inFlight.current?.abort(RAG_CANCEL_ABORT_REASON);
+    inFlight.current?.abort(ASK_HIBA_CANCEL_ABORT_REASON);
     inFlight.current = null;
     setLoading(false);
   }, []);
@@ -71,7 +71,7 @@ export const useRagQuery = (client: RagClient): UseRagQueryResult => {
 
       // A newer question cancels the older one rather than racing it: the answer is already
       // unwanted, and the socket is better released than left to finish into a void.
-      inFlight.current?.abort(RAG_CANCEL_ABORT_REASON);
+      inFlight.current?.abort(ASK_HIBA_CANCEL_ABORT_REASON);
 
       const controller = new AbortController();
       inFlight.current = controller;
@@ -79,7 +79,7 @@ export const useRagQuery = (client: RagClient): UseRagQueryResult => {
       // Not `AbortSignal.any([controller.signal, AbortSignal.timeout(ms)])`: a composed signal does
       // not say which input fired, so a timeout and a Stop could not get different copy. It also
       // needs Safari 17.4+, and the Backstage host's browser floor is not ours to choose.
-      const timer = setTimeout(() => controller.abort(RAG_TIMEOUT_ABORT_REASON), RAG_QUERY_TIMEOUT_MS);
+      const timer = setTimeout(() => controller.abort(ASK_HIBA_TIMEOUT_ABORT_REASON), ASK_HIBA_QUERY_TIMEOUT_MS);
 
       setLoading(true);
       try {
@@ -103,25 +103,25 @@ export const useRagQuery = (client: RagClient): UseRagQueryResult => {
   return { ask, cancel, dropInFlight, loading };
 };
 
-/** What `useRagConversation` returns. */
-interface UseRagConversationResult {
+/** What `useAskHibaConversation` returns. */
+interface UseAskHibaConversationResult {
   /**
    * Asks a question in this conversation: it sends back the session the last answer ended in.
    * Resolves to the result added to the thread, or null when it was dropped (overtaken or reset).
    */
-  ask: (text: string) => Promise<RagResult | null>;
+  ask: (text: string) => Promise<AskHibaResult | null>;
   /** Stops the in-flight request, if any; it shows as a cancelled turn. */
   cancel: () => void;
   /** "New conversation": stops any request and forgets the turns and the session. */
   reset: () => void;
   loading: boolean;
-  conversation: RagConversation;
+  conversation: AskHibaConversation;
   /** The question in flight, drawn as a bubble until its turn joins the thread; else null. */
   pendingQuestion: string | null;
 }
 
 /**
- * The thread the chat shows, on top of `useRagQuery`, which keeps the deadline, cancel and
+ * The thread the chat shows, on top of `useAskHibaQuery`, which keeps the deadline, cancel and
  * unmount rules. The backend keeps the conversation's memory; this hook keeps the session id and
  * the turns, in memory only (`conversation.ts` says why).
  *
@@ -132,11 +132,11 @@ interface UseRagConversationResult {
  * twice. Only the request that still owns the pending question clears it, so a dropped result
  * (overtaken or reset) never clears a newer question's bubble.
  */
-export const useRagConversation = (client: RagClient): UseRagConversationResult => {
-  const { ask: askOnce, cancel, dropInFlight, loading } = useRagQuery(client);
-  const [conversation, setConversation] = useState<RagConversation>(NEW_CONVERSATION);
+export const useAskHibaConversation = (client: AskHibaClient): UseAskHibaConversationResult => {
+  const { ask: askOnce, cancel, dropInFlight, loading } = useAskHibaQuery(client);
+  const [conversation, setConversation] = useState<AskHibaConversation>(NEW_CONVERSATION);
   /** The latest conversation, read at ask time: a quick second question still sees the newest session. */
-  const latest = useRef<RagConversation>(NEW_CONVERSATION);
+  const latest = useRef<AskHibaConversation>(NEW_CONVERSATION);
   const generation = useRef(0);
   const [pending, setPending] = useState<{ id: number; text: string } | null>(null);
   const lastPendingId = useRef(0);
@@ -170,35 +170,35 @@ export const useRagConversation = (client: RagClient): UseRagConversationResult 
 };
 
 /** Where a feedback post is: not sent, in flight, sent or failed. */
-type UseRagFeedbackState = 'idle' | 'sending' | 'sent' | 'error';
+type UseAskHibaFeedbackState = 'idle' | 'sending' | 'sent' | 'error';
 
-/** What `useRagFeedback` returns: `submit` posts 1 feedback, `state` says where it is. */
-interface UseRagFeedbackResult {
-  submit: (input: RagFeedbackInput) => Promise<void>;
-  state: UseRagFeedbackState;
+/** What `useAskHibaFeedback` returns: `submit` posts 1 feedback, `state` says where it is. */
+interface UseAskHibaFeedbackResult {
+  submit: (input: AskHibaFeedbackInput) => Promise<void>;
+  state: UseAskHibaFeedbackState;
 }
 
 /**
- * Drives a single `RagClient.submitFeedback()` call and tracks its lifecycle state.
+ * Drives a single `AskHibaClient.submitFeedback()` call and tracks its lifecycle state.
  *
- * Feedback gets the unmount half of the same treatment as `useRagQuery` (abort the post, set no
+ * Feedback gets the unmount half of the same treatment as `useAskHibaQuery` (abort the post, set no
  * state afterwards) but no deadline: a report that takes a while is still worth landing, and
  * there is no spinner blocking the user on it.
  */
-export const useRagFeedback = (client: RagClient): UseRagFeedbackResult => {
-  const [state, setState] = useState<UseRagFeedbackState>('idle');
+export const useAskHibaFeedback = (client: AskHibaClient): UseAskHibaFeedbackResult => {
+  const [state, setState] = useState<UseAskHibaFeedbackState>('idle');
   const inFlight = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
-      inFlight.current?.abort(RAG_CANCEL_ABORT_REASON);
+      inFlight.current?.abort(ASK_HIBA_CANCEL_ABORT_REASON);
       inFlight.current = null;
     };
   }, []);
 
   const submit = useCallback(
-    async (input: RagFeedbackInput) => {
-      inFlight.current?.abort(RAG_CANCEL_ABORT_REASON);
+    async (input: AskHibaFeedbackInput) => {
+      inFlight.current?.abort(ASK_HIBA_CANCEL_ABORT_REASON);
       const controller = new AbortController();
       inFlight.current = controller;
 

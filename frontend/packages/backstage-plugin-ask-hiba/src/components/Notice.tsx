@@ -50,7 +50,7 @@ const useStyles = makeStyles(
     content: { minWidth: 0, overflowWrap: 'anywhere' },
     title: { fontWeight: 'bold' },
   }),
-  { name: 'RagNotice' },
+  { name: 'AskHibaNotice' },
 );
 
 interface NoticeProps {
@@ -60,11 +60,11 @@ interface NoticeProps {
   children: ReactNode;
 }
 
-/** A coloured box with an optional icon. `data-severity` names the colours for tests and host CSS. */
+/** A coloured box with an optional icon. */
 export const Notice = ({ severity, role, icon, children }: NoticeProps): React.JSX.Element => {
   const classes = useStyles();
   return (
-    <div className={`${classes.root} ${classes[severity]}`} role={role} data-severity={severity}>
+    <div className={`${classes.root} ${classes[severity]}`} role={role}>
       {icon && <span className={classes.icon}>{icon}</span>}
       <div className={classes.content}>{children}</div>
     </div>

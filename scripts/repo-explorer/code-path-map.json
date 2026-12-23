@@ -11,7 +11,7 @@
       "citations": [
         {
           "path": "frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts",
-          "anchor": "export class RagClient {",
+          "anchor": "export class AskHibaClient {",
           "role": "definition"
         }
       ]
@@ -27,7 +27,7 @@
       "citations": [
         {
           "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
-          "anchor": "export const createRouter = (options: RagRouterOptions): express.Router => {",
+          "anchor": "export const createRouter = (options: AskHibaRouterOptions): express.Router => {",
           "role": "definition"
         }
       ]

@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 import {
   FEEDBACK_CATEGORIES,
   GUARDRAIL_BLOCK_TEXT,
-  RAG_BACKEND_ERROR_KINDS,
-  type RagIndexStatus,
+  ASK_HIBA_BACKEND_ERROR_KINDS,
+  type AskHibaIndexStatus,
 } from '../../src/chat/types.js';
 import { errorSeverity, errorTitle, feedbackCategoryLabel } from '../../src/chat/answer-view-model.js';
 
@@ -52,23 +52,23 @@ describe('guardrail block text contract (client side)', () => {
 
 // Every answer and Refusal carries `index: { updatedAt, stale, partial }`.
 describe('/query index contract (client side)', () => {
-  it('RagIndexStatus has exactly the contract index fields', () => {
+  it('AskHibaIndexStatus has exactly the contract index fields', () => {
     // The type checker rejects a missing or an extra key, so this object lists the interface's fields.
-    const fields: Record<keyof RagIndexStatus, true> = { updatedAt: true, stale: true, partial: true };
+    const fields: Record<keyof AskHibaIndexStatus, true> = { updatedAt: true, stale: true, partial: true };
     expect(Object.keys(fields).sort()).toEqual([...contract.indexFields].sort());
   });
 });
 
 describe('/query error-kind contract (client side)', () => {
-  it('RAG_BACKEND_ERROR_KINDS is exactly the contract error-kind set', () => {
-    expect([...RAG_BACKEND_ERROR_KINDS].sort()).toEqual([...contract.errorKinds].sort());
+  it('ASK_HIBA_BACKEND_ERROR_KINDS is exactly the contract error-kind set', () => {
+    expect([...ASK_HIBA_BACKEND_ERROR_KINDS].sort()).toEqual([...contract.errorKinds].sort());
   });
 
   // The compiler checks exhaustiveness only for kinds it knows about. This catches a kind added
   // to the contract and to the union, then given no thought beyond satisfying the switch.
   it('every contract kind has a severity and a heading', () => {
     for (const kind of contract.errorKinds) {
-      const k = kind as (typeof RAG_BACKEND_ERROR_KINDS)[number];
+      const k = kind as (typeof ASK_HIBA_BACKEND_ERROR_KINDS)[number];
       expect(errorSeverity(k), `no severity for "${kind}"`).toBeTruthy();
       expect(errorTitle(k), `no heading for "${kind}"`).toBeTruthy();
     }

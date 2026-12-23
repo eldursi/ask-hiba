@@ -21,7 +21,7 @@ const useStyles = makeStyles(
       dotWarn: dot(theme.palette.warning.main),
     };
   },
-  { name: 'RagIndexStatus' },
+  { name: 'AskHibaIndexStatus' },
 );
 
 /** The index warnings, each in a warning notice that a screen reader reads as a status. */

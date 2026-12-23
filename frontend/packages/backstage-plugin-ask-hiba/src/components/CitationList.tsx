@@ -39,7 +39,7 @@ const useStyles = makeStyles(
     number: {},
     date: { marginLeft: theme.spacing(0.75), color: theme.palette.text.secondary },
   }),
-  { name: 'RagCitationList' },
+  { name: 'AskHibaCitationList' },
 );
 
 /**

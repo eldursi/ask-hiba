@@ -9,17 +9,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
 import { citationLinker } from '../../src/chat/citation-linker.js';
 import {
-  ragErrorMessage,
+  askHibaErrorMessage,
   toAnswerView,
   toCitationView,
   toErrorView,
   type CitationView,
 } from '../../src/chat/answer-view-model.js';
-import { RAG_ERROR_KIND } from '../../src/chat/errors.js';
+import { ASK_HIBA_ERROR_KIND } from '../../src/chat/errors.js';
 import { GUARDRAIL_BLOCK_TEXT } from '../../src/chat/types.js';
-import type { RagAnswer, RagError } from '../../src/chat/types.js';
+import type { AskHibaAnswer, AskHibaError } from '../../src/chat/types.js';
 
-const answer = (over: Partial<RagAnswer> = {}): RagAnswer => ({
+const answer = (over: Partial<AskHibaAnswer> = {}): AskHibaAnswer => ({
   answer: 'Rotate the key monthly.',
   citations: [],
   refused: false,
@@ -187,7 +187,7 @@ describe('toAnswerView: guardrail block', () => {
 });
 
 describe('toErrorView', () => {
-  const err = (kind: RagError['kind'], message = 'backend text'): RagError => ({ error: message, kind });
+  const err = (kind: AskHibaError['kind'], message = 'backend text'): AskHibaError => ({ error: message, kind });
 
   it('a spent daily cap is a warning, not a fault, and keeps the backend sentence', () => {
     expect(toErrorView(err('cost/over-cap', 'Limit hit.'))).toEqual({
@@ -249,7 +249,7 @@ describe('toErrorView', () => {
 // The index age and the stale / partial warnings are decided here, once.
 describe('index view', () => {
   const NOW = Date.parse('2026-11-18T12:00:00Z');
-  const index = (over: Partial<NonNullable<RagAnswer['index']>> = {}) => ({
+  const index = (over: Partial<NonNullable<AskHibaAnswer['index']>> = {}) => ({
     updatedAt: '2026-11-18T09:00:00Z',
     stale: false,
     partial: false,
@@ -297,7 +297,7 @@ describe('index view', () => {
   it('carries the index on a refusal and on an error', () => {
     const refusal = toAnswerView(answer({ refused: true, index: index() }), NOW);
     expect(refusal.index?.age).toBe('Docs last refreshed 3 hours ago');
-    const err: RagError = { error: 'Answering is paused.', kind: 'cost/spend-stop', index: index({ stale: true }) };
+    const err: AskHibaError = { error: 'Answering is paused.', kind: 'cost/spend-stop', index: index({ stale: true }) };
     expect(toErrorView(err, NOW).index?.warnings).toHaveLength(1);
   });
 
@@ -338,34 +338,38 @@ describe('toCitationView updated date', () => {
   });
 });
 
-describe('ragErrorMessage', () => {
+describe('askHibaErrorMessage', () => {
   // The owner-approved text for a refused request.
   it('asks the reader to sign in again on a refused request', () => {
-    const message = ragErrorMessage({ error: 'refused (HTTP 401)', kind: RAG_ERROR_KIND.notAllowed });
+    const message = askHibaErrorMessage({ error: 'refused (HTTP 401)', kind: ASK_HIBA_ERROR_KIND.notAllowed });
     expect(message).toBe('HIBA refused this request. If you use Backstage, sign in again.');
   });
 
   it("passes a backend error through untouched and never shows a network failure's raw text", () => {
-    expect(ragErrorMessage({ error: 'text is required', kind: 'retrieval/invalid-input' })).toBe('text is required');
-    expect(ragErrorMessage({ error: 'Failed to fetch', kind: RAG_ERROR_KIND.network })).toBe(
+    expect(askHibaErrorMessage({ error: 'text is required', kind: 'retrieval/invalid-input' })).toBe(
+      'text is required',
+    );
+    expect(askHibaErrorMessage({ error: 'Failed to fetch', kind: ASK_HIBA_ERROR_KIND.network })).toBe(
       "Couldn't connect to HIBA. Check your connection and try again.",
     );
   });
 
   it('words a busy error the client made from Retry-After, and keeps the backend sentence of a contract 429', () => {
-    expect(ragErrorMessage({ error: 'busy (HTTP 429)', kind: RAG_ERROR_KIND.busy, retryAfterSeconds: 5 })).toBe(
-      'HIBA is busy. Try again in 5 seconds.',
-    );
-    expect(ragErrorMessage({ error: 'busy (HTTP 429)', kind: RAG_ERROR_KIND.busy, retryAfterSeconds: 1 })).toBe(
-      'HIBA is busy. Try again in 1 second.',
-    );
-    expect(ragErrorMessage({ error: 'busy (HTTP 503)', kind: RAG_ERROR_KIND.busy })).toBe(
+    expect(
+      askHibaErrorMessage({ error: 'busy (HTTP 429)', kind: ASK_HIBA_ERROR_KIND.busy, retryAfterSeconds: 5 }),
+    ).toBe('HIBA is busy. Try again in 5 seconds.');
+    expect(
+      askHibaErrorMessage({ error: 'busy (HTTP 429)', kind: ASK_HIBA_ERROR_KIND.busy, retryAfterSeconds: 1 }),
+    ).toBe('HIBA is busy. Try again in 1 second.');
+    expect(askHibaErrorMessage({ error: 'busy (HTTP 503)', kind: ASK_HIBA_ERROR_KIND.busy })).toBe(
       'HIBA is busy. Try again in a few seconds.',
     );
-    expect(ragErrorMessage({ error: 'You already have a question in progress.', kind: 'request/rate-limited' })).toBe(
-      'You already have a question in progress.',
-    );
-    expect(toErrorView({ error: 'busy (HTTP 429)', kind: RAG_ERROR_KIND.busy, retryAfterSeconds: 5 })).toMatchObject({
+    expect(
+      askHibaErrorMessage({ error: 'You already have a question in progress.', kind: 'request/rate-limited' }),
+    ).toBe('You already have a question in progress.');
+    expect(
+      toErrorView({ error: 'busy (HTTP 429)', kind: ASK_HIBA_ERROR_KIND.busy, retryAfterSeconds: 5 }),
+    ).toMatchObject({
       title: 'HIBA is busy',
       message: 'HIBA is busy. Try again in 5 seconds.',
     });
