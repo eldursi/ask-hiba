@@ -5,7 +5,7 @@ import { Link, Typography, alpha, makeStyles } from '@material-ui/core';
 import { isWebLink, toAnswerView } from '../chat/answer-view-model.js';
 import { MARKER_ATTRIBUTE, citationLinker } from '../chat/citation-linker.js';
 import type { AskHibaAnswer } from '../chat/types.js';
-import { CitationList } from './CitationList.js';
+import { CitationList, citationNumberColors } from './CitationList.js';
 import { CopyButton } from './CopyButton.js';
 import { FeedbackControl } from './FeedbackControl.js';
 import { IndexAge, IndexWarnings } from './IndexStatus.js';
@@ -14,15 +14,17 @@ import { Notice, NoticeTitle } from './Notice.js';
 const useStyles = makeStyles(
   (theme) => {
     const codeBackground = alpha(theme.palette.text.primary, 0.08);
+    const numberColors = citationNumberColors(theme);
     return {
       root: { display: 'flex', flexDirection: 'column', gap: theme.spacing(1.5) },
       markdown: {
         overflowWrap: 'anywhere',
         '& > :first-child': { marginTop: 0 },
         '& > :last-child': { marginBottom: 0 },
-        '& p': { margin: theme.spacing(0, 0, 1.25) },
-        '& ul, & ol': { margin: theme.spacing(0, 0, 1.25), paddingLeft: theme.spacing(3) },
-        '& li': { margin: theme.spacing(0.5, 0) },
+        lineHeight: 1.5,
+        '& p': { margin: theme.spacing(0, 0, 1.5) },
+        '& ul, & ol': { margin: theme.spacing(0, 0, 1.5), paddingLeft: theme.spacing(3) },
+        '& li': { margin: theme.spacing(0.25, 0) },
         '& code': {
           fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
           fontSize: '0.88em',
@@ -42,22 +44,32 @@ const useStyles = makeStyles(
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          minWidth: '1.6em',
-          height: '1.6em',
+          minWidth: '1.4em',
+          height: '1.4em',
           margin: '0 1px',
           padding: theme.spacing(0, 0.5),
           fontSize: '0.75em',
           fontWeight: 'bold',
-          verticalAlign: '0.1em',
+          verticalAlign: 'baseline',
+          position: 'relative',
+          top: '-0.05em',
           textDecoration: 'none',
-          color: theme.palette.primary.main,
-          backgroundColor: alpha(theme.palette.primary.main, 0.12),
+          color: numberColors.text,
+          backgroundColor: numberColors.background,
           borderRadius: 999,
           '&:hover': { backgroundColor: alpha(theme.palette.primary.main, 0.24) },
         },
       },
       heading: { margin: theme.spacing(1.5, 0, 0.75), fontWeight: 'bold' },
-      foot: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing(0.5) },
+      // The negative left margin lines the icon glyphs up with the text edge; the right edge stays.
+      foot: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: theme.spacing(0.5),
+        margin: theme.spacing(0.5, 0, 0, -0.75),
+      },
+      notices: { display: 'flex', flexDirection: 'column', gap: theme.spacing(1) },
       hint: { marginTop: theme.spacing(0.5) },
     };
   },
@@ -116,16 +128,18 @@ export const AnswerView = ({ answer }: { answer: AskHibaAnswer }): React.JSX.Ele
     return (
       <div className={classes.root}>
         {/* No live role: the chat's status line already says "No answer found". */}
-        <Notice severity="warning">
-          <NoticeTitle>{view.title}</NoticeTitle>
-          <Typography variant="body2">{view.body}</Typography>
-          {view.hint && (
-            <Typography variant="body2" className={classes.hint}>
-              {view.hint}
-            </Typography>
-          )}
-        </Notice>
-        <IndexWarnings index={view.index} />
+        <div className={classes.notices}>
+          <Notice severity="warning">
+            <NoticeTitle>{view.title}</NoticeTitle>
+            <Typography variant="body2">{view.body}</Typography>
+            {view.hint && (
+              <Typography variant="body2" className={classes.hint}>
+                {view.hint}
+              </Typography>
+            )}
+          </Notice>
+          <IndexWarnings index={view.index} />
+        </div>
         <div className={classes.foot}>
           <FeedbackControl key={view.traceId} traceId={view.traceId} />
           <IndexAge index={view.index} />

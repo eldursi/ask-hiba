@@ -26,7 +26,7 @@ const useStyles = makeStyles(
     },
     wordmark: {
       display: 'block',
-      height: 36,
+      height: 32,
       width: 'auto',
       color: wordmarkColors[theme.palette.type],
     },
@@ -54,7 +54,7 @@ const useStyles = makeStyles(
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: theme.spacing(1),
-      padding: theme.spacing(1, 1, 1, 2),
+      padding: theme.spacing(0.5, 2),
       borderBottom: `1px solid ${theme.palette.divider}`,
     },
   }),
@@ -129,7 +129,7 @@ export const AskHibaChatWidget = (): React.JSX.Element => {
                 </IconButton>
               </Tooltip>
             )}
-            <IconButton aria-label={WIDGET.close} onClick={() => setOpen(false)}>
+            <IconButton edge="end" aria-label={WIDGET.close} onClick={() => setOpen(false)}>
               <CloseIcon />
             </IconButton>
           </div>

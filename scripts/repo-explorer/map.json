@@ -2891,6 +2891,13 @@
     "key": ["AskHibaChatWidget"]
   },
   {
+    "path": "frontend/packages/backstage-plugin-ask-hiba/src/components/blend.ts",
+    "type": "file",
+    "summary": "Mixes a colour over a base into 1 opaque colour: what `alpha(colour, amount)` shows over the base.",
+    "details": "",
+    "key": []
+  },
+  {
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/index.ts",
     "type": "file",
     "summary": "Entry of the browser plugin package.",
@@ -3119,6 +3126,13 @@
     "type": "file",
     "summary": "Checks the client hook sends to the ask-hiba backend plugin.",
     "details": "Confirms /query and /feedback go through fetchApi to the discovered base URL.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-ask-hiba/test/blend.test.ts",
+    "type": "file",
+    "summary": "`blend` gives the opaque colour that `alpha(colour, amount)` shows over a base.",
+    "details": "",
     "key": []
   },
   {

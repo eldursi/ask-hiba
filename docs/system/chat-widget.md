@@ -51,19 +51,19 @@ On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; be
 ??? example "Widget layout"
 
     ```text
-    +---------------------------------------------+---------------------+
-    | Backstage sidebar | page content (dimmed)   | HIBA  [+][x]|
-    |                   |                         |---------------------|
-    |                   |                         |  [question 1 bubble]|
-    |                   |                         | answer text [1] [2] |
-    |                   |                         | (1) chip  (2) chip  |
-    |                   |                         | copy  up  down  age |
-    |                   |                         |  [question 2 bubble]|
-    |                   |                         | (thread scrolls)    |
-    |                   |                         |---------------------|
-    |                   |                         | [question box][Ask] |
-    |                   |                         | hint line           |
-    +---------------------------------------------+------- 420 px ------+
+    +-------------------+-------------------------+-----------------------+
+    | Backstage sidebar | page content (dimmed)   | HIBA          [+] [x] |
+    |                   |                         |-----------------------|
+    |                   |                         |  [question 1 bubble]  |
+    |                   |                         | answer text [1] [2]   |
+    |                   |                         | (1) chip   (2) chip   |
+    |                   |                         | copy  up  down  age   |
+    |                   |                         |  [question 2 bubble]  |
+    |                   |                         | (thread scrolls)      |
+    |                   |                         |-----------------------|
+    |                   |                         | [question box]  [Ask] |
+    |                   |                         | hint line             |
+    +-------------------+-------------------------+------ 420 px ---------+
     ```
 
 ## Light and dark theme

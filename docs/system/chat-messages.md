@@ -14,7 +14,7 @@ Each reply (an answer, a Refusal or a Guardrail block) carries the feedback butt
 
 The chat shows an answer when search finds passages, the model writes an answer citing at least one of them, and the [Grounding](../glossary.md#answers-and-refusals) check confirms the passages support it.
 
-The answer carries numbered markers such as `[1]` and matching source chips underneath, each showing the source title and "updated" with the page date when available. Below the chips sit "Copy answer", the feedback buttons and the age line ([Warnings and the age line](#warnings-and-the-age-line)). The copy button changes to "Copied" on success or "Copy failed" on failure. Under the question box, the chat always shows "Answers can be wrong: check the source."
+The answer carries numbered markers such as `[1]` and matching source chips underneath, each showing the source title and "updated" with the page date when available. Below the chips sit "Copy answer", the feedback buttons and the age line ([Warnings and the age line](#warnings-and-the-age-line)). The copy button changes to "Copied" on success or "Copy failed" on failure. Under the question box, the chat always shows "Enter to send · Answers can be wrong: check the source."
 
 <a id="refusal-couldnt-find-an-answer"></a>
 

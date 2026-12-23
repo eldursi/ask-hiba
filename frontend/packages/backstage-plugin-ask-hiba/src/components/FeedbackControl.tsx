@@ -12,9 +12,11 @@ const useStyles = makeStyles(
     // The buttons sit in the answer's action row; the report form and the error line take the
     // full row below it, so the control itself adds no box.
     root: { display: 'contents' },
+    // `marginLeft` undoes the foot row's negative left margin, so the form starts at the text edge.
     report: {
       order: 10,
       flexBasis: '100%',
+      marginLeft: theme.spacing(0.75),
       display: 'flex',
       flexDirection: 'column',
       gap: theme.spacing(1.5),
@@ -24,8 +26,11 @@ const useStyles = makeStyles(
     },
     chips: { display: 'flex', flexWrap: 'wrap', gap: theme.spacing(0.5) },
     actions: { display: 'flex', justifyContent: 'flex-end', gap: theme.spacing(1) },
-    failure: { order: 10, flexBasis: '100%' },
-    confirmation: { '&:focus': { outline: 'none' } },
+    failure: { order: 10, flexBasis: '100%', marginLeft: theme.spacing(0.75) },
+    // The foot row is pulled left to line the icons up; the text starts at the text edge again.
+    confirmation: { marginLeft: theme.spacing(0.75), '&:focus': { outline: 'none' } },
+    // Buttons in the form keep sentence case, as in the rest of the panel.
+    button: { textTransform: 'none' },
   }),
   { name: 'AskHibaFeedbackControl' },
 );
@@ -172,10 +177,16 @@ export const FeedbackControl = ({ traceId }: { traceId: string }): React.JSX.Ele
             onChange={(event) => setComment(event.target.value)}
           />
           <div className={classes.actions}>
-            <Button onClick={cancelReport} aria-disabled={sending}>
+            <Button className={classes.button} onClick={cancelReport} aria-disabled={sending}>
               {FEEDBACK.cancel}
             </Button>
-            <Button variant="contained" color="primary" type="submit" aria-disabled={sending}>
+            <Button
+              className={classes.button}
+              variant="contained"
+              color="primary"
+              type="submit"
+              aria-disabled={sending}
+            >
               {FEEDBACK.send}
             </Button>
           </div>

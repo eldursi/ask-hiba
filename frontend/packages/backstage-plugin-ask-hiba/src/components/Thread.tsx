@@ -16,7 +16,7 @@ const useStyles = makeStyles(
     // The announcer sits beside the scrolling thread, so the thread itself is not a live region.
     root: { flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' },
     hidden: visuallyHidden,
-    thread: { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: theme.spacing(2) },
+    thread: { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: theme.spacing(2, 2, 3) },
     turn: { display: 'flex', flexDirection: 'column', gap: theme.spacing(1.5) },
     errorBox: { display: 'flex', flexDirection: 'column', gap: theme.spacing(1) },
     turnGap: { marginTop: theme.spacing(3) },
@@ -39,6 +39,7 @@ const useStyles = makeStyles(
       textAlign: 'center',
     },
     emptyIcon: { fontSize: 40, color: theme.palette.text.secondary },
+    emptyTitle: { fontWeight: 500 },
     thinking: { display: 'flex', alignItems: 'center', gap: theme.spacing(1) },
   }),
   { name: 'AskHibaThread' },
@@ -104,7 +105,7 @@ const EmptyState = (): React.JSX.Element => {
   return (
     <div className={classes.empty}>
       <EmptyIcon className={classes.emptyIcon} />
-      <Typography variant="subtitle1" component="p">
+      <Typography variant="subtitle1" component="p" className={classes.emptyTitle}>
         {EMPTY_STATE.title}
       </Typography>
       <Typography variant="body2" color="textSecondary">

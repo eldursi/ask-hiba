@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { IconButton, InputBase, Typography, makeStyles } from '@material-ui/core';
 import { Send as SendIcon, Stop as StopIcon } from '@material-ui/icons';
-import { COMPOSER, COMPOSER_HINT } from '../chat/answer-view-model.js';
+import { COMPOSER, COMPOSER_FOOTER } from '../chat/answer-view-model.js';
 import type { AskHibaResult } from '../chat/types.js';
 import { isSubmitKey } from '../chat/submit-key.js';
 import { visuallyHidden } from './visuallyHidden.js';
@@ -12,7 +12,7 @@ const useStyles = makeStyles(
   (theme) => ({
     form: {
       flex: 'none',
-      padding: theme.spacing(1.5, 2, 1),
+      padding: theme.spacing(1.5, 2),
       borderTop: `1px solid ${theme.palette.divider}`,
     },
     hidden: visuallyHidden,
@@ -32,10 +32,6 @@ const useStyles = makeStyles(
     button: { alignSelf: 'flex-end' },
     input: { flex: 1, minWidth: 0, padding: theme.spacing(0.75, 0) },
     hint: {
-      display: 'flex',
-      flexWrap: 'wrap',
-      justifyContent: 'space-between',
-      gap: theme.spacing(0.25, 1.5),
       marginTop: theme.spacing(0.75),
       color: theme.palette.text.secondary,
     },
@@ -143,8 +139,7 @@ export const Composer = ({ onAsk, onStop, loading, hasTurns, inputRef }: Compose
         )}
       </div>
       <div className={classes.hint} id={hintId}>
-        <Typography variant="caption">{COMPOSER.keyboardHint}</Typography>
-        <Typography variant="caption">{COMPOSER_HINT}</Typography>
+        <Typography variant="caption">{COMPOSER_FOOTER}</Typography>
       </div>
     </form>
   );

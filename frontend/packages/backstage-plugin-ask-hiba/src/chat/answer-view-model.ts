@@ -117,8 +117,11 @@ export const COMPOSER = {
   followUpPlaceholder: 'Ask a follow-up',
   send: 'Ask',
   stop: 'Stop',
-  keyboardHint: 'Enter to send, Shift+Enter for a new line',
+  keyboardHint: 'Enter to send',
 } as const;
+
+/** The 1 line under the question box. */
+export const COMPOSER_FOOTER = `${COMPOSER.keyboardHint} · ${COMPOSER_HINT}`;
 
 /** Read out by a screen reader while a question is in flight. */
 export const THINKING = 'Thinking…';

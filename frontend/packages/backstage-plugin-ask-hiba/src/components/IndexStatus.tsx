@@ -1,7 +1,6 @@
 // Draws the index age and the index warnings from an `IndexView`.
 // Must not decide wording; that is `answer-view-model.ts`.
 import { Typography, makeStyles } from '@material-ui/core';
-import { ReportProblemOutlined as WarningIcon } from '@material-ui/icons';
 import type { IndexView } from '../chat/answer-view-model.js';
 import { Notice } from './Notice.js';
 
@@ -30,7 +29,7 @@ export const IndexWarnings = ({ index }: { index?: IndexView }): React.JSX.Eleme
   return (
     <>
       {index.warnings.map((warning) => (
-        <Notice key={warning} severity="warning" role="status" icon={<WarningIcon fontSize="small" />}>
+        <Notice key={warning} severity="warning" role="status">
           <Typography variant="body2">{warning}</Typography>
         </Notice>
       ))}
