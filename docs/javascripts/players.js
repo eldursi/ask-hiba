@@ -501,6 +501,7 @@
       { f: 'gen', t: 'vec', s: 'r', e: 'l', mx: 500, l: 'each question', lx: 604, ly: 333, ta: 'end' },
       { f: 'gen', t: 'rerank', s: 'r', e: 'l', mx: 500, l: 'if passages found', lx: 604, ly: 415, ta: 'end' },
       { f: 'gen', t: 'llm', s: 'r', e: 'l', mx: 520, l: 'after the rerank', lx: 604, ly: 497, ta: 'end' },
+      { f: 'gen', t: 'judge', s: 'r', e: 'l', mx: 540, l: 'rewrite, if model is set', lx: 604, ly: 548, ta: 'end' },
       { f: 'policy', t: 'ground', s: 'r', e: 'l', mx: 520, l: 'if cited', lx: 604, ly: 661, ta: 'end' },
       { f: 'policy', t: 'judge', s: 'r', e: 'l', mx: 520, l: 'if grounded', lx: 604, ly: 579, ta: 'end' },
       { f: 'audit', t: 'logs', s: 'r', e: 'l', sy: 12, l: 'every request', lx: 604, ly: 743, ta: 'end' },
@@ -529,7 +530,7 @@ content-type: application/json
     ui: {
       n: ['ui'],
       title: 'The employee sends a question',
-      what: 'The chat widget in Backstage sends the text of the question to the Backstage backend. On a follow-up it also sends the session id of the last answer. While it waits it shows 3 moving dots, and the Ask button becomes Stop.',
+      what: 'The chat widget in Backstage sends the text of the question to the Backstage backend. On a follow-up it also sends the session id of the last answer. While it waits it shows a spinner with the text "Thinking…", and the Ask button becomes Stop.',
       data: '{"text":"How do I rotate the payments API key?"}',
       code: '`frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts` `AskHibaClient.query`; `conversation.ts` `addTurn`',
       stops:
@@ -584,17 +585,17 @@ content-type: application/json
       e: ['router>conv'],
       title: 'Load the conversation (follow-ups only)',
       what: 'On a follow-up the answer path reads the conversation item from the conversation table (Amazon DynamoDB), 1 item per conversation read by key, and uses the last 6 questions and answers.',
-      data: 'GetItem ConversationTable pk=<sessionId>\n→ {"turns":[{question, answer, cited passages}, …], "lastTurn":…, "ttl":…}',
+      data: 'GetItem ConversationTable sessionId=<sessionId>\n→ {"turns":[{question, answer, cited passages}, …], "lastTurn":…, "ttl":…}',
       code: '`src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts`',
       stops:
-        'An unknown or expired session id starts a new conversation. A store fault lets the answer continue without saving the question and answer.',
+        'An unknown or expired session id starts a new conversation. A failed read starts a new session, and the answer continues. The answer path then saves the turn under the new session id, and the audit record notes `session-read-failed`.',
     },
     rewrite: {
-      n: ['gen', 'llm'],
-      e: ['router>gen', 'gen>llm'],
+      n: ['gen', 'judge'],
+      e: ['router>gen', 'gen>judge'],
       title: 'Rewrite the follow-up (follow-ups only)',
       what: 'Generation runs inside the query Lambda. When the conversation has earlier questions and answers, it sends 1 `Converse` call that turns the follow-up into a question that makes sense on its own, for example "And for staging?" becomes "How do I rotate the payments API key in staging?". The call runs on the Non-answer check model when one is set, else on the main model, and it does not use the guardrail. Only the search uses the rewritten question; the guardrail and the answer get the original question.',
-      data: 'Converse modelId=<Non-answer check model> temperature=0 maxTokens=200\n→ "How do I rotate the payments API key in staging?"',
+      data: 'Converse modelId=<Non-answer check model if set, else the Answer model> temperature=0 maxTokens=200\n→ "How do I rotate the payments API key in staging?"',
       code: '`src/implementations/bedrock/converse-generation.ts` `ConverseGeneration.rewrite`',
       stops:
         'A failed or empty rewrite searches with the original question, and the audit record notes `rewrite-failed`. The answer continues.',
@@ -765,7 +766,7 @@ content-type: application/json
       tag: 'refused',
       q: "What is the CEO's home address?",
       intro:
-        'The search finds nothing that supports an answer, so the Answer policy refuses. A refusal is a normal 200 reply, and it still uses 1 unit of the daily cap.',
+        'The passages the search returns do not answer the question, so the model cites none and the Answer policy refuses. A refusal is a normal 200 reply, and it still uses 1 unit of the daily cap.',
       steps: [
         S.ui,
         S.be,
@@ -789,6 +790,9 @@ content-type: application/json
           stops: '200 with `refused: true` and the text "I couldn\'t find an answer to this in the docs".',
           data: '{"refused":true,"answer":"I couldn\'t find an answer to this in the docs.", "citations":[]}',
         }),
+        clone(S.save, {
+          what: 'A refused turn is stored with an empty answer, so the conversation table keeps the question.',
+        }),
         S.audit,
         clone(S.reply, { data: '200 OK {"refused":true, …}' }),
       ],
@@ -806,7 +810,7 @@ content-type: application/json
       tag: 'refused',
       q: 'How long do we keep audit logs?',
       intro:
-        'The model writes a draft with citation markers, so the draft is not empty, but the Grounding check scores it below the threshold. The Answer policy refuses with the usual refusal text and does not run the Non-answer check. The chat shows the same refusal as when the search finds nothing (200, `refused: true`), and the question uses 1 unit of the daily cap.',
+        'The model writes a draft with citation markers, so the draft is not empty, but the Grounding check scores it below the threshold. The Answer policy refuses with the usual refusal text and does not run the Non-answer check. The chat shows the same refusal as when the model cites no passage (200, `refused: true`), and the question uses 1 unit of the daily cap.',
       steps: [
         S.ui,
         S.be,
@@ -829,6 +833,9 @@ content-type: application/json
           what: 'The Answer policy sends the cited passage, the question and the draft to `ApplyGuardrail`. The score is below the threshold, so the passage does not support "90 days". The policy returns the refusal text with no citations. The Non-answer check does not run after a grounding failure.',
           data: 'ApplyGuardrail (contextual grounding)\n  grounding source: passage [1]\n  query: the question\n  content: the draft answer\n→ grounding 0.31 < threshold → not grounded',
           stops: '200 with `refused: true` and the text "I couldn\'t find an answer to this in the docs".',
+        }),
+        clone(S.save, {
+          what: 'A refused turn is stored with an empty answer, so the conversation table keeps the question.',
         }),
         S.audit,
         clone(S.reply, { data: '200 OK {"refused":true,"answer":"I couldn\'t find an answer to this in the docs.", "citations":[], …}' }),
@@ -871,6 +878,9 @@ content-type: application/json
           what: 'The grounding check passed, because the reply is faithful to the passage. A small model then judges whether the reply answers the question, and it does not. The Answer policy returns the model\'s own reply as the refusal text, with no citations.',
           data: '{"refused":true,"answer":"The docs describe the staging database but do not say how often its password rotates.", "citations":[]}',
           stops: '200 with `refused: true` and the model\'s own reply as the text.',
+        }),
+        clone(S.save, {
+          what: 'A refused turn is stored with an empty answer, so the conversation table keeps the question.',
         }),
         S.audit,
         clone(S.reply, {
@@ -917,6 +927,9 @@ content-type: application/json
           what: 'The block flag makes the Answer policy refuse with the fixed text instead of the usual refusal text.',
           data: '{"refused":true,"answer":"I can\'t help with this request."}',
           stops: '',
+        }),
+        clone(S.save, {
+          what: 'A refused turn is stored with an empty answer, so the conversation table keeps the question.',
         }),
         S.audit,
         S.reply,
@@ -1086,7 +1099,7 @@ content-type: application/json
       tag: '502',
       q: 'What is our on-call policy?',
       intro:
-        'The model answers and every check passes, but the audit write fails. An answer must have its audit record, so the system withholds the answer and returns 502. A failed search, model or Grounding call also gives 502 with the same message, and so does an unexpected code fault. Each of these uses 1 unit of the daily cap.',
+        'The model answers and every check passes, but the audit write fails. An answer must have its audit record, so the system withholds the answer and returns 502. A failed search, model or Grounding call also gives 502 with the same message, and so does an unexpected code fault. The 2 `invalid-input` kinds (search and model) return 502 with the text "That question could not be processed. Try rephrasing it.". Each of these uses 1 unit of the daily cap.',
       steps: [
         S.ui,
         S.be,
@@ -1335,8 +1348,32 @@ content-type: application/json
       { f: 'sched', t: 'imp' },
       { f: 'imp', t: 'child' },
       { f: 'child', t: 'worker' },
-      { f: 'worker', t: 'clean' },
-      { f: 'clean', t: 'sqs' },
+      {
+        f: 'imp',
+        t: 'clean',
+        pts: [
+          [30, 140],
+          [24, 140],
+          [24, 380],
+          [30, 380],
+        ],
+        lx: 40,
+        ly: 262,
+        ta: 'start',
+      },
+      {
+        f: 'imp',
+        t: 'sqs',
+        pts: [
+          [30, 160],
+          [16, 160],
+          [16, 460],
+          [30, 460],
+        ],
+        lx: 40,
+        ly: 420,
+        ta: 'start',
+      },
       { f: 'sqs', t: 'cons' },
       { f: 'cons', t: 'idx' },
       { f: 'imp', t: 'lock', s: 'r', e: 'l' },
@@ -1428,14 +1465,14 @@ content-type: application/json
       e: ['worker>bucket', 'worker>statef'],
       title: 'Write only what changed',
       what: 'For each changed document the importer normalises the text, hashes it with SHA-256 and writes it only when the hash differs, so the Knowledge Base never embeds unchanged text again. Next to each body it writes a metadata file. It writes in batches of 25 and records each batch in the state file, so a stop loses at most 25 documents of work. It stops with 120 seconds to spare and returns `more`.',
-      data: 'PUT gitlab/payments/runbooks/key-rotation.md\nPUT gitlab/payments/runbooks/key-rotation.md.metadata.json\n  {"metadataAttributes":{"url":{"value":{"stringValue":"…","type":"STRING"}},"title":{"value":{"stringValue":"Key rotation","type":"STRING"}},"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}},"modified_at":{"value":{"numberValue":1765690000,"type":"NUMBER"}}}}\nDELETE gitlab/payments/old/vpn.md (+ its metadata file)',
+      data: 'DELETE gitlab/payments/old/vpn.md (+ its metadata file)\nPUT gitlab/payments/runbooks/key-rotation.md.metadata.json\n  {"metadataAttributes":{"url":{"value":{"stringValue":"…","type":"STRING"}},"title":{"value":{"stringValue":"Key rotation","type":"STRING"}},"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}},"modified_at":{"value":{"numberValue":1765690000,"type":"NUMBER"}}}}',
       code: '`ingestion/core/scope-run.ts`; `ingestion/core/metadata.ts`; `BATCH_SIZE` and `TIME_MARGIN_MS` in `contracts/runtime-constants.ts`',
       stops:
         'The importer holds back a document that cannot be indexed, such as a file that is not UTF-8 or one whose metadata file is over 921 bytes, which is 10 % under the 1 KB cap. The old copy stays but is marked deprecated, and an alarm fires.',
     },
     clean: {
-      n: ['clean', 'bucket', 'statef'],
-      e: ['worker>clean', 'clean>bucket', 'clean>statef'],
+      n: ['imp', 'clean', 'bucket', 'statef'],
+      e: ['imp>clean', 'clean>bucket', 'clean>statef'],
       title: 'Clean up removed projects',
       what: 'The cleanup Lambda lists the state files and finds projects or spaces that left the allowlist. It deletes their documents by prefix, then their state file.',
       code: '`ingestion/handlers/cleanup-removed-content.ts`; `ingestion/core/cleanup-by-prefix.ts`',
@@ -1443,10 +1480,10 @@ content-type: application/json
         'If another call owns a removed project, cleanup defers it and the run takes the failure path, so no index request goes out.',
     },
     send: {
-      n: ['sqs'],
-      e: ['clean>sqs'],
+      n: ['imp', 'sqs'],
+      e: ['imp>sqs'],
       title: 'Send 1 index request',
-      what: 'The import workflow (AWS Step Functions) puts 1 message on the index request queue (Amazon SQS) with 2 flags: `importComplete` (every document was read) and `partial` (a document was held back or a project could not be read). It sends the message even when nothing changed, so the next run repairs a failed Ingestion job. The source lock stays held for the index workflow (AWS Step Functions).',
+      what: 'The import workflow (AWS Step Functions) puts 1 message on the index request queue (Amazon SQS) with 2 flags: `importComplete` (every project or space finished or could not get its listing; a document that could not be read makes it false) and `partial` (a document was held back or a project could not be read). It sends the message even when nothing changed, so the next run repairs a failed Ingestion job. The source lock stays held for the index workflow (AWS Step Functions).',
       data: '{"source":"gitlab","importId":"…","snapshotCapturedAt":"2026-12-14T03:00:04Z","importComplete":true,"partial":false}',
       code: '`contracts/sync-protocol.contract.json` `indexRequest`; `infra/constructs/import-machine.ts` `SendIndexRequest`; `ingestion/handlers/index-consumer.ts`',
     },
@@ -1462,16 +1499,16 @@ content-type: application/json
       e: ['idx>lock'],
       title: 'The index workflow takes over the lock',
       what: 'The acceptance Lambda moves the source lock from the import run to this index run, with a 24-hour expiry.',
-      data: 'UpdateItem pk=lock#gitlab SET lockOwner=index#gitlab-<importId>\n  only if lockOwner = import#<importId>',
+      data: 'PutItem pk=lock#gitlab lockOwner=index#gitlab-<importId> lockExpiresAt=start + 86,400 s\n  only if lockOwner = import#<importId> OR lockOwner = index#gitlab-<importId>',
       code: '`ingestion/aws/source-lock.ts` `takeOver`',
-      stops: 'Another owner holds the lock, or no lock exists: `LockLost`, and the run fails with an email.',
+      stops: 'Another owner holds the lock, or no lock exists: `takeOver` throws `SourceLocked`, the acceptance Lambda rethrows it as `LockLost`, and the run fails with an email.',
     },
     job: {
       n: ['idx', 'kb', 'bucket'],
       e: ['idx>kb', 'bucket>kb'],
       title: 'Start 1 Knowledge Base ingestion job',
       what: "The index workflow (AWS Step Functions) starts 1 ingestion job for the source's data source. The Knowledge Base reads the changed files from the Corpus bucket, cuts them into chunks with semantic chunking (pieces of up to 512 tokens, split where the meaning changes), and turns each chunk into an embedding. The client token is a SHA-256 hash of the execution name, so a retry cannot start a second paid job.",
-      data: 'StartIngestionJob dataSourceId=<id of the data source <kb name>-s3-gitlab-sem>\n  clientToken=SHA-256 of the execution name',
+      data: 'StartIngestionJob dataSourceId=<id of the data source <kb name>-gitlab-sem>\n  clientToken=SHA-256 of the execution name',
       code: '`infra/constructs/index-machine.ts`; `INDEX_CAPACITY_RETRY`',
       stops: 'The Knowledge Base runs 1 job at a time. A busy refusal is retried up to 10 times, with waits from 60 seconds doubling to 30 minutes.',
     },
@@ -1533,7 +1570,7 @@ content-type: application/json
     },
     {
       id: 'outage',
-      label: 'A document import fails',
+      label: 'A project listing fails',
       tag: 'no deletion',
       intro:
         'The source cannot list a project or space, here GitLab, so the import of its documents fails. Any failed listing takes this path. The importer must not treat "nothing listed" as "everything deleted".',
@@ -1550,7 +1587,7 @@ content-type: application/json
           what: 'The listing call fails, so the call ends `failed` with `ListingUnavailable` before any removal. The state file keeps all documents and records the project as unreadable. Answers keep using the old text, with a "some docs could not be refreshed" warning.',
         }),
         clone(T.send, {
-          data: '{"source":"gitlab","importComplete":true,"partial":true}',
+          data: '{"source":"gitlab","importId":"…","snapshotCapturedAt":"2026-12-14T03:00:04Z","importComplete":true,"partial":true}',
           what: 'The import still sends an index request with `partial: true`, so the other projects of this source are indexed. If no project of the source can be listed, no index request goes out, and the Owner gets the email "ask-hiba sync: import failed".',
         }),
         T.consume,
@@ -1621,7 +1658,7 @@ content-type: application/json
           stop: true,
           stopNode: 'sns',
           title: 'Email the Owner; expired locks recover safely',
-          what: 'After releasing the lock, the import workflow sends 1 email ("ask-hiba sync: import failed") naming the error. If a run crashed or could not mark draining, the next schedule calls `safeToRecover`, confirms the old execution ended and no ingestion job is active, and recovers the lock once expiry plus the 960 s drain window has passed.',
+          what: 'After releasing the lock, the import workflow sends 1 email ("ask-hiba sync: import failed") naming the error. If a run crashed or could not mark draining, the next schedule calls `safeToRecover`, confirms the old execution ended. An index holder also needs no active ingestion job. An import holder also needs the time to pass its expiry plus the 960 s drain window, or the drain time on a lock marked as draining. It then recovers the lock.',
           code: '`ingestion/aws/source-lock.ts` `safeToRecover`; `docs/system/importing-and-indexing.md`',
           stops: 'The next scheduled sync starts cleanly once the lock is released or safely recovered.',
         },

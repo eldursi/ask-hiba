@@ -80,7 +80,7 @@ The 3 tables are all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 | Logical ID | Stack | Purpose |
 |---|---|---|
 | `FreshnessTable`, the system state table | `AskHibaIngestionStack`, imported by `AskHibaRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
-| `FeedbackTable` | `AskHibaRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
+| `FeedbackTable` | `AskHibaRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. Production has point-in-time recovery, as for `FreshnessTable`. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
 | `ConversationTable` | `AskHibaRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (`conversationWindowTurns`), with a `ttl`. No point-in-time recovery |
 
 `FreshnessTable` has 4 kinds of key:

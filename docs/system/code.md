@@ -24,9 +24,9 @@ The tests or the lint check each of these 4 rules of structure.
 
 ### Interfaces and implementations
 
-The application code that holds the rules knows nothing about AWS. It calls AWS through interfaces, which are TypeScript types that name an operation and hide which service does it, and all AWS SDK use stays in the implementations, the code behind each interface. The 9 interface files use only the domain types and the `Result` type. A lint rule and an architecture test enforce this.
+The application code that holds the rules knows nothing about AWS. It calls AWS through interfaces, which are TypeScript types that name an operation and hide which service does it, and all AWS SDK use stays in the implementations, the code behind each interface. The interface files use only the domain types and the `Result` type. A lint rule and an architecture test enforce this.
 
-An interface to an outside service has 1 production implementation and 1 fake for the tests. We call an interface swappable only when it has 2 production implementations, and no interface meets that rule. A replacement of an interface is one new file plus one line in the wiring file (a second generation path also needs a switch there), and `modules/` and `core/` do not change. The retriever inside `AnswerGeneration` is a function, not an interface.
+An interface to an outside service has 1 production implementation and a fake for the tests in `src/implementations/fake/`. We call an interface swappable only when it has 2 production implementations, and no interface meets that rule. A replacement of an interface is one new file plus one line in the wiring file (a second generation path also needs a switch there), and `modules/` and `core/` do not change. The retriever inside `AnswerGeneration` is a function type, `Retriever`, in `retriever.ts`: it has 1 production function, `hybridRetriever`, and no fake, so the rule above does not apply to it.
 
 | Interface | Method | Production implementation |
 |---|---|---|
@@ -41,7 +41,7 @@ An interface to an outside service has 1 production implementation and 1 fake fo
 
 | What | Exact name |
 |---|---|
-| The 9 interface files | `src/modules/interfaces/`: `answer-generation.ts`, `retriever.ts`, `cost-guard.ts`, `freshness-check.ts`, `grounding.ts`, `non-answer-check.ts`, `audit-log.ts`, `conversation-store.ts`, `feedback.ts` |
+| The interface files | `src/modules/interfaces/`: `answer-generation.ts`, `retriever.ts`, `cost-guard.ts`, `freshness-check.ts`, `grounding.ts`, `non-answer-check.ts`, `audit-log.ts`, `conversation-store.ts`, `feedback.ts` |
 | Domain types and `Result` | `src/core/entities/entities.ts`, `src/core/result/result.ts` |
 | AWS SDK use | `src/implementations/**` |
 | The 2 checks | Biome `noRestrictedImports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
@@ -162,7 +162,7 @@ graph TD
 
 ### The application calls the interfaces, and everything depends on `core/`
 
-The application calls 8 of the 9 interfaces directly; `ConverseGeneration` calls `Retriever`.
+The application calls every interface directly except `Retriever`, which `ConverseGeneration` calls.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -254,7 +254,7 @@ graph LR
 
 ### The query Lambda's wiring file names the implementations
 
-In tests, a separate file, `tests/support/fake-answer-path.ts`, builds the answer path from 5 fake implementations, including the Conversation store, so no AWS call is made.
+In tests, a separate file, `tests/support/fake-answer-path.ts`, builds the answer path from 5 of the fakes, including the Conversation store, so no AWS call is made.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 30, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -313,7 +313,7 @@ These 6 rules must always hold, and a test checks each one.
 
 ## Where each glossary term is built
 
-In order to find the code behind a glossary term, look it up in the table below. The [AWS architecture](architecture.md) page shows how a sync locks a source, keeps state and continues a conversation.
+In order to find the code behind a glossary term, look it up in the table below. The [AWS architecture](architecture.md) page shows the question and sync paths across the AWS services.
 
 | Term | Built by |
 |---|---|

@@ -15,7 +15,7 @@ The [configuration reference][config], [sources and tokens][sources], the [relea
 
 ## What takes waiting time
 
-Start these waits early. We have not measured any duration in the production account, except that the review artifact expires after 1 day, so record each one as [Checks to run after the rebuild][todo] lists.
+Start these waits early. The figures below are AWS limits or our estimates, except that the review artifact expires after 1 day. No production run has measured the others, so record each one as [Checks to run after the rebuild][todo] lists.
 
 | What you wait for | How long | Started at | Needed at |
 |---|---|---|---|

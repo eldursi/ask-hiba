@@ -44,7 +44,7 @@ This decision does not cover the index status read, which never stops an answer.
 ## Consequences
 
 - A refusal replaces a confident guess, and some correct answers are refused when the score falls below the threshold.
-- Nobody has calibrated the threshold. The code default and the production value stay provisional until the Owner picks a value from the first real-corpus Evaluation run.
+- Nobody has calibrated the threshold. The code default (0.7) and the production value (0.6) stay provisional until the Owner picks 1 value from the first real-corpus Evaluation run.
 - The non-answer check adds 1 model call per grounded answer, and none when it is turned off. When it is down, the system returns the grounded answer without the check.
 - The grounding guardrail has 1 writer, a custom resource, and its policy must always carry the tier setting.
 - We revisit this decision when the company Evaluation gives real scores, or when CloudFormation gets a grounding tier property.

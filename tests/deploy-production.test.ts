@@ -159,14 +159,14 @@ describe('deploy gate: review refuses a CLASSIC vector index', () => {
   it('refuses a CLASSIC index and names the in-place fix', () => {
     const verdict = indexModeVerdict('CLASSIC', true);
     expect(verdict.level).toBe('fail');
-    expect(verdict.message).toMatch(/CLASSIC.*UpdateIndexMode.*when-a-step-fails\.md/);
+    expect(verdict.message).toMatch(/CLASSIC.*update-index-mode.*when-a-step-fails\.md/);
   });
 
   it('refuses when the stack exists but the mode cannot be read', () => {
     expect(indexModeVerdict(undefined, true).level).toBe('fail');
   });
 
-  it('only warns on a first deploy: the stack creates the index in a new bucket, which defaults to ENHANCED', () => {
+  it('only warns on a first deploy: no index exists yet', () => {
     const verdict = indexModeVerdict(undefined, false);
     expect(verdict.level).toBe('warn');
     expect(verdict.message).toMatch(/first deploy/);
@@ -181,7 +181,7 @@ describe('deploy gate: review refuses a CLASSIC vector index', () => {
     );
     expect(verdict.level).toBe('fail');
     expect(verdict.message).toContain('AccessDeniedException: not authorized to perform s3vectors:GetIndex');
-    expect(verdict.message).not.toMatch(/not ENHANCED|UpdateIndexMode/);
+    expect(verdict.message).not.toMatch(/not ENHANCED|update-index-mode/);
   });
 });
 

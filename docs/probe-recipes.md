@@ -48,7 +48,7 @@ The first calls return `200`. A call over the stage throttle returns `429` (`req
 | `429` | Stage throttle (`request/rate-limited`), or Daily question cap once the count reaches `dailyCap` (`cost/over-cap`) |
 | any `5xx` | All reserved Lambda slots are busy, or Bedrock throttles the model call |
 
-The command prints only status codes, so it cannot tell the 2 kinds of `429` apart. The stage throttle writes no audit record, while the Daily question cap writes 1 per `cost/over-cap` response. Run `audit` after the burst and count the records with `errorKind` `cost/over-cap`; the remaining `429` responses came from the stage throttle.
+The command prints only status codes, so it cannot tell the 2 kinds of `429` apart. A `429` that API Gateway rejects before the call reaches the query Lambda, which is the stage throttle, writes no audit record, while the Daily question cap writes 1 per `cost/over-cap` response. Run `audit` after the burst and count the records with `errorKind` `cost/over-cap`; the remaining `429` responses came from the stage throttle.
 
 ## R2 DynamoDB conditional failure on a seeded counter
 
@@ -149,7 +149,12 @@ aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-e
 
 The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireSourceLock` takes the lock over with a single conditional write. We then repeat the probe with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
 
-To restore, delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME` (`--condition-expression 'lockOwner = :o'`).
+To restore, delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME`:
+
+```bash
+aws dynamodb delete-item --table-name "$STATE" --key '{"pk":{"S":"lock#gitlab"}}' \
+  --condition-expression 'lockOwner = :o' --expression-attribute-values "{\":o\":{\"S\":\"import#$OLD_NAME\"}}"
+```
 
 ## R7 A last complete sync older than the stale warning age
 

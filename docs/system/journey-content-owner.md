@@ -8,7 +8,7 @@ Once the Owner approves and adds an employee-readable project or space, you edit
 
 1. Save a Markdown file in GitLab or a page in Confluence.
 2. The next scheduled sync copies only changed pages. No webhook starts a sync on save. GitLab and Confluence import independently, so a failure in one source does not stop the other.
-3. After a source finishes importing, HIBA runs an [Ingestion job](../glossary.md#ingestion-job) to update the search index. The 2 sources index one after the other; once the job succeeds, answers use your change.
+3. After a source finishes importing, HIBA runs an [Ingestion job](../glossary.md#ingestion-job) to update the search index. Both sources share 1 Knowledge Base, and Bedrock refuses a second job while 1 runs, so the index step retries for up to about 3 hours; once the job succeeds, answers use your change.
 
 ??? example "Watch a change go from a saved page to the answers"
 

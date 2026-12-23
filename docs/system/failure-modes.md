@@ -41,28 +41,37 @@ The diagram shows where each step of [the question path](answering.md#the-questi
       E["API entry: origin, content type and body valid?"]
       E -- no --> E1["403, 415 or 400 request/*"]
       E -- yes --> F
-      F["Read index age, unknown age on a failed read"]
-      F --> K
-      K["Cost guard: Spend stop set?"]
-      K -- yes --> K1["429 cost/spend-stop"]
-      K -- no --> C
-      C["Cost guard: daily cap reached?"]
-      C -- yes --> C1["429 cost/over-cap"]
-      C -- no --> GN
-      GN["Generation: timeout or backend error?"]
-      GN -- yes --> GN1["504 answering/timeout, or 502 retrieval/* or generation/*"]
-      GN -- no --> GB
-      GB["Guardrail blocked the question?"]
-      GB -- yes --> GB1["200 refused, guardrail block"]
-      GB -- no --> P
-      P["Answer policy: a grounded answer?"]
-      P -- no --> P1["200 refused"]
-      P -- yes --> A
-      A["Audit record written?"]
+      subgraph DL["Request deadline: from the index read to the conversation save"]
+        F["Read index age, unknown age on a failed read"]
+        F --> K
+        K["Cost guard: Spend stop set?"]
+        K -- yes --> K1["429 cost/spend-stop"]
+        K -- no --> C
+        C["Cost guard: daily cap reached?"]
+        C -- yes --> C1["429 cost/over-cap"]
+        C -- no --> GN
+        GN["Generation: timeout or backend error?"]
+        GN -- yes --> GN1["504 answering/timeout, or 502 retrieval/* or generation/*"]
+        GN -- no --> GB
+        GB["Guardrail blocked the question?"]
+        GB -- yes --> GB1["200 refused, guardrail block"]
+        GB -- no --> P
+        P["Answer policy: a grounded answer?"]
+        P -- no --> P1["200 refused"]
+        P -- yes --> P2["Grounded answer"]
+        P1 --> SV
+        P2 --> SV
+        SV["Conversation save: skipped once the deadline has passed"]
+      end
+      K1 --> A
+      C1 --> A
+      GN1 --> A
+      GB1 --> A
+      SV --> A
+      A["Audit record written? Every routed outcome"]
       A -- no --> A1["502 audit/backend-unavailable"]
       A -- yes --> OK
-      OK(["200 answer with citations"])
-      E1 ~~~ K1 ~~~ C1 ~~~ GN1 ~~~ GB1 ~~~ P1 ~~~ A1
+      OK(["The response of the outcome: its status above, or 200 answer with citations"])
       classDef rejected stroke:#dd6b20,stroke-width:3px
       classDef paused stroke:#2b6cb0,stroke-width:3px
       classDef refused stroke:#6b46c1,stroke-width:3px
@@ -72,7 +81,7 @@ The diagram shows where each step of [the question path](answering.md#the-questi
       class K1,C1 paused
       class GB1,P1 refused
       class GN1,A1 broken
-      class OK ok
+      class OK,P2 ok
     ```
 
     The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a system state table failure in the cost guard (502), a Grounding check failure (502), and an unexpected exception (502).
@@ -107,7 +116,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | Serving | An unexpected exception | 502 | `serving/unexpected` |
 | Client ([Q1.1](failure-modes-question-path.md#q1-client)) | No response before the client deadline | none | `timeout` |
 | Client ([Q1.1](failure-modes-question-path.md#q1-client)) | Network or CORS failure | none | `network_error` |
-| Client ([Q1.2](failure-modes-question-path.md#q1-client)) | A 429, 502, 503 or 504 with no JSON `error`: the API Gateway request limit, or a gateway error or timeout | 429, 502, 503, 504 | `busy` (client) |
+| Client ([Q1.2](failure-modes-question-path.md#q1-client)) | A 429, 502, 503 or 504 with a JSON body that has no `error`: the API Gateway request limit, or a gateway error or timeout. A body that is not JSON gives `network_error` | 429, 502, 503, 504 | `busy` (client) |
 | Client ([Q1.2](failure-modes-question-path.md#q1-client)) | Another status the chat does not expect, with no message, such as a 500 | that status | `unknown_error` (client) |
 | Client | The user selects Stop while the question runs | none | `cancelled` (client) |
 
@@ -224,7 +233,7 @@ Answering stays off until a person with DynamoDB write rights clears the Spend s
 
 ### O6 A vector index in `CLASSIC` mode breaks hybrid search
 
-A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation has no index-mode property, so production review refuses an index that is not `ENHANCED`, and a first deploy only warns because a new vector bucket defaults to `ENHANCED`. The [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) gives the fix.
+A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation has no index-mode property, so production review refuses an index that is not `ENHANCED`, and a first deploy only warns because no index exists yet. The fix is `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`; the [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) has the steps.
 
 ### O8 The feedback email Pipe fails
 
@@ -236,5 +245,5 @@ The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to t
 | O2 | Nothing | `IndexSourceSourceFreshnessAlarm<source>` in ALARM | R13 after a deploy | Low |
 | O3 | Server errors with no alarm | See the text | R13 after R2 shows that `QueryApiApi5xxAlarm` and `QueryApiQueryFnErrorsAlarm` stay OK, while `ObservabilityCapReachedAlarm` goes into alarm | Alarm missing, Medium: an alarm for the other error kinds, such as `generation/backend-unavailable` and `cost/backend-unavailable`. The code marks the thresholds as not verified. |
 | O5 | 429 `cost/spend-stop` until a person with DynamoDB write rights clears it | `CostControlSpendStopSetAlarm` for a Budget watcher stop only | R3 | Low |
-| O6 | Every hybrid search fails with a `CLASSIC` index | `pnpm run deploy:review` fails on an index that is not `ENHANCED` | `aws s3vectors get-index` with `--debug` (or the SDK) in a new account, to read the raw body | Low: the new-account check belongs to the production go-live |
+| O6 | Every hybrid search fails with a `CLASSIC` index | `pnpm run deploy:review` fails on an index that is not `ENHANCED` | `aws s3vectors get-index` with `--debug` (or the SDK) on the first deploy, to read the raw body | Low: the new-account check belongs to the production go-live |
 | O8 | Nothing | `FeedbackNotifyDlqAlarm` on 1 message in 5 min | Give a thumbs-down in dev, then read the Pipe error log and the queue | Low: what to check or do first is in the [alarm table](../RUNBOOK.md#a-thumbs-down-email-is-lost) |

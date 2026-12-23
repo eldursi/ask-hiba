@@ -44,7 +44,7 @@ No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, 
 
 | Variable | Value | Settings |
 |---|---|---|
-| `DEPLOYMENT_ENABLED` | `true` | Protected. If it is not protected, the deploy job appears on every branch. |
+| `DEPLOYMENT_ENABLED` | `true` | Protected, so that only protected branches and tags receive it. The deploy jobs appear only on the default branch, because their rules require it. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Short-lived credentials for the AWS identity below, when the runner has no role of its own. These are the standard names that the AWS CLI and CDK read. | Protected, so that only jobs on protected branches receive them |
 | `EVAL_OBSERVATIONS` | Leave it unset | Optional. When set, `eval-gate` scores that observations file and reports without blocking ([GitLab CI pipeline](../ci-pipeline.md)). |
 
@@ -93,7 +93,7 @@ Confirm that `aws sts get-caller-identity --query Account --output text` with th
 
    Then make sure the settings of "Set up the GitLab project" above are in place. The pipeline of `main` starts and shows the 6 validation jobs. If `DEPLOYMENT_ENABLED` is set already, it also shows the 2 manual deploy jobs; do not run them yet, because `deployment:review` fails while `main` holds the placeholder file.
 2. Put the filled `deployment/production.json` on a new branch, push the branch to `company`, open a merge request, review it and merge it to the protected branch.
-   - The pipeline of your branch shows 6 green jobs and no deploy jobs, because only protected branches receive `DEPLOYMENT_ENABLED`.
+   - The pipeline of your branch shows 6 green jobs and no deploy jobs, because the deploy jobs run only on the default branch.
 3. Open the pipeline of the protected branch, which runs the same 6 jobs after the merge.
    - You see 6 green jobs, and the jobs `deployment:review` and `deployment:production` show as manual. If they are missing, check that `DEPLOYMENT_ENABLED` is available to this pipeline, is protected and equals `true`, and that the pipeline is the protected-branch pipeline, not a merge-request pipeline.
    - If a validation job fails, stop and report, because local tests are the only check of the pipeline file before it runs in the company GitLab.
@@ -105,7 +105,7 @@ Confirm that `aws sts get-caller-identity --query Account --output text` with th
    - When the stacks exist already, follow [Deploy a new version to stacks that exist](change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) instead.
 6. Record a person's written approval of the diff for this pipeline. If an agent ran `deployment:review`, send the diff to the Owner and wait for a written yes: an agent must not approve a diff or click `deployment:production`.
    - The review artifact expires 1 day after the review job ran. Record approval and run the next step within that day; after that, run the review again and check the new diff.
-7. Run `deployment:production`: a person allowed on the `production` environment clicks Run. That click is the deploy trigger, because CDK does not ask again, so click only after a person has checked and approved the diff. The first deploy takes 15 to 30 minutes. After the deploy, the job reads the published grounding guardrail back and fails when it has no published version number, its status is not `READY`, its tier is not Standard, or its filter and threshold do not match `groundingThreshold`.
+7. Run `deployment:production`: a person allowed on the `production` environment clicks Run. That click is the deploy trigger, because CDK does not ask again, so click only after a person has checked and approved the diff. The first deploy is estimated at 15 to 30 minutes. After the deploy, the job reads the published grounding guardrail back and fails when it has no published version number, its status is not `READY`, its tier is not Standard, its filter count is not 1, its filter does not match `groundingThreshold`, or its cross-Region profile is not `eu.guardrail.v1:0`.
 
    The job is green, and each command prints `CREATE_COMPLETE`:
 

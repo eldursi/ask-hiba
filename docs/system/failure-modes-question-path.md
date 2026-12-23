@@ -21,7 +21,7 @@ A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `e
 
 ## Q2. Limits in front of the Lambda
 
-Before a question reaches the query Lambda, 4 limits can refuse it, and none of them writes an audit record. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the 3 layers and the value of each limit.
+Before a question reaches the query Lambda, 3 limits can refuse it, and none of them writes an audit record. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the value of each limit.
 
 ### Q2.1 The stage throttle rejects the excess
 
@@ -172,7 +172,7 @@ Converse, the Bedrock API that writes the answer, returns no answer text for the
 
 ### Q7.6 The input-output guardrail blocks the question
 
-The input-output guardrail is the Bedrock guardrail that checks the question and the reply for prompt attacks and harmful content. The trigger is a prompt attack or harmful content, and Converse stops with `guardrail_intervened`. When the input assessment is BLOCKED, or the reply is the blocked-input message, the Draft is empty and carries the step `guardrail-intervened/input`. Any other intervention gets the step `guardrail-intervened/output` and goes on: a masked answer goes to grounding, and an uncited one to `no-evidence`.
+The input-output guardrail is the Bedrock guardrail that blocks a question that holds a prompt attack or harmful content and masks personal data in the reply. The trigger for a block is a prompt attack or harmful content in the question, and Converse stops with `guardrail_intervened`. When the input assessment is BLOCKED, or the reply is the blocked-input message, the Draft is empty and carries the step `guardrail-intervened/input`. Any other intervention gets the step `guardrail-intervened/output` and goes on: a masked answer goes to grounding, and an uncited one to `no-evidence`.
 
 Users get 200 `refused: true` with the guardrail block message instead of the ordinary refusal ([chat messages](chat-messages.md#guardrail-block-outside-what-i-can-answer)), and the audit record carries the input step. A false positive refuses a fair question. There are no denied topics, so an off-topic question is not blocked: only a prompt attack or harmful content blocks the question.
 

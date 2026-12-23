@@ -208,6 +208,6 @@ If the account, the Region, the stack list or the diff is not what you expect, s
 
 ## Once the dev account works
 
-- Install the 2 Backstage plugins by following the plugin README, and give Backstage the API address that the retrieval stack prints. The README is `frontend/packages/backstage-plugin-ask-hiba/README.md`, and the setting is `askHiba.apiBaseUrl`, which takes the `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
+- Install the 2 Backstage plugins by following the plugin README, and give Backstage the API address that the retrieval stack prints. The README is `frontend/packages/backstage-plugin-ask-hiba/README.md`, and the setting is `askHiba.apiBaseUrl`, which takes the retrieval stack output whose key starts with `QueryApiEndpoint`. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
 - The Owner chooses which employee-readable sources to connect. Tokens go into Secrets Manager only, through a file, never as a command argument, as [Sources and tokens](sources-and-tokens.md#put-a-token-into-its-secret) describes, and [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings) has the deploy settings.
 - Opening access is a separate decision. To see the checks that come before access opens, read the [release checks](release-checks.md).

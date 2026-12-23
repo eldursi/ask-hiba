@@ -52,7 +52,7 @@ What a copy shares and what it costs:
 
 In order to deploy new code to an existing dev account, run the 7 steps below in order.
 
-Each deploy replaces the whole configuration because CDK does not remember earlier `--context` values. `./scripts/deploy-dev.sh` supplies only `env`, `modelArn`, `embeddingModelArn` (when `EMBEDDING_MODEL_ARN` is set), `opsAlertEmail` (from `OPS_ALERT_EMAIL`) and `nonAnswerCheckModelArn`. Pass all remaining settings in `$CTX` on every deploy, because omitting source settings deletes `ImportSource` and `IndexSource`.
+Each deploy replaces the whole configuration because CDK does not remember earlier `--context` values. `./scripts/deploy-dev.sh` supplies `env`, `modelArn`, `deploymentName` (when a branch suffix is set), `embeddingModelArn` (when `EMBEDDING_MODEL_ARN` is set), `opsAlertEmail` (from `OPS_ALERT_EMAIL`) and `nonAnswerCheckModelArn` (when `NON_ANSWER_CHECK_MODEL_ARN` is set). Pass all remaining settings in `$CTX` on every deploy, because omitting source settings deletes `ImportSource` and `IndexSource`.
 
 `AskHibaRetrievalStack` requires `modelArn` on every deploy; without it the query Lambda fails at cold start with `missing required env var: MODEL_ARN`.
 
@@ -343,7 +343,7 @@ Each question the wizard sends uses one unit of the daily question cap that the 
 
 | Stage | What it does | PASS means |
 | --- | --- | --- |
-| 1 | Checks who you are signed in as and finds the API address (the `QueryApiEndpoint` output of the retrieval stack of your copy). | You are in account `EXPECTED_ACCOUNT_ID`, and the API address exists. |
+| 1 | Checks who you are signed in as and finds the API address (the output of the retrieval stack of your copy whose key starts with `QueryApiEndpoint`). | You are in account `EXPECTED_ACCOUNT_ID`, and the API address exists. |
 | 2 | Runs `pnpm run quick-check` against the API address, as in the [quick check](#quick-check): a grounded question, a question the docs cannot answer, an empty request and 1 thumbs-up feedback. | The quick check exits 0. The wizard shows its lines, and `refused: true` with 0 citations is the expected result for the question the docs cannot answer. |
 | 3 | Sends one question twice. It reads the daily counter in the system state table after each call. | Both calls got HTTP 200, and the counter moved as the code defines. The API does not remove duplicates: each call spends 1 question, even for the same question. |
 | 4 | Reads the audit log (`/ask-hiba/audit-retrieval`, with your suffix, the record kept of every question) for the 2 questions of stage 3. | Both records exist. It shows each record's `traceId`, `citedUris` and a short summary of `retrievedSources` (the passages the search found). |

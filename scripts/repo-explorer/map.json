@@ -2915,7 +2915,7 @@
     "path": "frontend/packages/backstage-plugin-ask-hiba/src/backstage/useAskHibaClient.ts",
     "type": "file",
     "summary": "Builds the API client from Backstage services.",
-    "details": "The base URL comes from discoveryApi for the rag plugin. Requests use fetchApi, which carries the user's sign-in token.",
+    "details": "The base URL comes from discoveryApi for the ask-hiba plugin. Requests use fetchApi, which carries the user's sign-in token.",
     "key": ["useAskHibaClient", "ASK_HIBA_PLUGIN_ID"]
   },
   {
@@ -3973,8 +3973,8 @@
   {
     "path": "tests/stack-namespace.test.ts",
     "type": "file",
-    "summary": "Requires every synthesized stack name to start with Rag.",
-    "details": "Another project shares the dev account, and a stack with the same name would update that project's live stack without an error. The rule is a prefix, so new Rag stacks pass.",
+    "summary": "Requires every synthesized stack name to start with AskHiba.",
+    "details": "Another project shares the dev account, and a stack with the same name would update that project's live stack without an error. The rule is a prefix, so new AskHiba stacks pass.",
     "key": ["gives every stack the AskHiba prefix"]
   },
   {
@@ -5762,6 +5762,13 @@
     "path": "tests/no-old-rag-names.test.ts",
     "type": "file",
     "summary": "The service is called ask-hiba.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "tests/players-match-synth.test.ts",
+    "type": "file",
+    "summary": "The sync and question players (docs/javascripts/players.js) show state names, key names and conditions as code.",
     "details": "",
     "key": []
   }

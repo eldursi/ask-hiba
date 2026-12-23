@@ -97,13 +97,22 @@ In order to let a large project or space span multiple Lambda calls, the importe
 
         EX->>DDB: read lock#n - LockLost if another owner, expired or draining
         EX->>S3: read ingestion-state/n/project-or-space.json with its ETag - a live owner mark of another call is ScopeOwned
-        opt nothing is left to do
-            EX-->>EX: return complete with 0 writes
+        opt the state file has in-flight keys
+            EX->>S3: take the owner mark first, conditional write, in-flight keys of a dead call move to refetch
         end
-        EX->>S3: with in-flight keys or work - take the owner mark, conditional write, in-flight keys of a dead call move to refetch
-        EX->>SRC: list the changes of this project or space only, or resume the saved listing
-        opt Confluence -
-            EX->>SRC: list the space's content labels, then the pages labelled deprecated
+        alt the saved listing is at the fetching stage
+            EX->>S3: take the owner mark if not held, then resume without listing
+        else
+            EX->>SRC: list the changes of this project or space only, or resume the saved listing
+            opt Confluence -
+                EX->>SRC: list the space's content labels, then the pages labelled deprecated
+            end
+        end
+        EX->>EX: plan the removals and the documents to fetch
+        alt nothing to remove or fetch, the state is unchanged and no owner mark is held
+            EX-->>EX: return complete with 0 writes
+        else removals or documents to fetch
+            EX->>S3: take the owner mark if not held, conditional write
         end
         Note over EX,S3: removals and changed documents are handled in batches, as the next diagram shows
         alt the time margin is reached
@@ -111,9 +120,9 @@ In order to let a large project or space span multiple Lambda calls, the importe
             EX-->>EX: return more
         else the source asks for a wait of 1 hour or less
             EX-->>EX: return retry with retryAfterSeconds
-        else the project or space cannot be listed, or the source asks for a wait over 1 hour
+        else the project or space cannot be listed, or the source asks for a wait over 1 hour while listing
             EX-->>EX: return failed - ListingUnavailable, the project or space is unreadable
-        else a listed document cannot be read, or the source asks for a wait over 1 hour
+        else a listed document cannot be read, or the source asks for a wait over 1 hour while reading
             EX-->>EX: return failed - DocumentReadFailed, the import is incomplete
         else every document is handled
             EX->>S3: move the cursor, drop the listing, clear the owner mark
@@ -133,15 +142,16 @@ In order to let a large project or space span multiple Lambda calls, the importe
 
         loop each batch of documents
             EX->>SRC: read each document
-            alt not UTF-8, or metadata file malformed or over the metadata budget
-                EX->>EX: hold the document back, log ASK_HIBA_INGEST_HELD_BACK
-                opt an older version is stored -
-                    EX->>S3: set deprecated true in its stored metadata file
-                end
-            end
+            EX->>EX: plan each document - one that is not UTF-8, or has a malformed metadata file or one over the metadata budget, is held back
             EX->>DDB: check the owner of lock#n - LockLost stops the call
             EX->>S3: write the state file with the batch's keys as in-flight
             EX->>S3: put body and metadata file with a condition, only if SHA changed
+            opt a held-back document has an older version stored
+                EX->>S3: set deprecated true in its stored metadata file
+            end
+            opt a document was held back
+                EX->>EX: log ASK_HIBA_INGEST_HELD_BACK
+            end
             EX->>S3: write the state file - new versions, SHA and ETag values, in-flight emptied
         end
     ```
@@ -156,7 +166,7 @@ ImportSource does not start the indexing itself. It puts 1 index request on an S
 
 - **Indexing never reads half an import.** The importer writes a document before its metadata file, so a Bedrock job that started during an import would index part of it. The request goes out only after every project or space of the source has finished, and the source lock keeps the source closed until IndexSource has indexed it.
 - **A failure in one source stays in that source.** Each source sends its own request, for its own data source, so a GitLab import that fails or runs late does not hold up Confluence. The request also says whether the import was complete (`importComplete`) and whether any document was held back (`partial`). IndexSource indexes whatever the import wrote, but `FinaliseResult` advances the last complete sync only for a complete import, so a partly failed source still shows its true age in the chat.
-- **The request survives a failed hand-over.** When the consumer cannot start IndexSource, SQS delivers the request again, up to 5 times, and then moves it to the dead-letter queue `IndexSourceDlq`. An alarm fires when a request waits more than 1 hour, and another when a request reaches the dead-letter queue.
+- **The request survives a failed hand-over.** When the consumer cannot start IndexSource, SQS delivers the request again, and after 5 failed receives moves it to the dead-letter queue `IndexSourceDlq`. An alarm fires when a request waits more than 1 hour, and another when a request reaches the dead-letter queue.
 
 The queue does not make the 2 sources take turns on the Knowledge Base. Bedrock runs 1 ingestion job at a time, and IndexSource handles that limit when it starts the job.
 
@@ -193,7 +203,7 @@ In order to index imported documents and advance the last complete sync, a consu
 
 ## How a document becomes a retrievable chunk
 
-The importer writes only changed bodies and metadata files to S3, so unchanged bytes are never embedded again. The Knowledge Base runs semantic chunking and embeds the chunks into S3 Vectors; held-back documents carry `deprecated: true`, so questions skip them ([Answering](answering.md)). See [Stages 1 to 4](sync-reference.md#stages-1-to-4-of-the-rag-pipeline).
+The importer writes only changed bodies and metadata files to S3, so unchanged bytes are never embedded again. The Knowledge Base runs semantic chunking and embeds the chunks into S3 Vectors; an older stored version of a held-back document carries `deprecated: true`, so questions skip it ([Answering](answering.md)). See [Stages 1 to 4](sync-reference.md#stages-1-to-4-of-the-rag-pipeline).
 
 ## What Content owners and the Owner see
 

@@ -36,7 +36,7 @@ Ask again with different phrasing, or use the words the page itself uses, such a
 
 ### Guardrail block: "Outside what I can answer"
 
-The [Guardrail](../glossary.md#answers-and-refusals) blocks harmful questions or answers and masks personal data in answers. When the Guardrail blocks a question, the chat shows the title "Outside what I can answer" and the sentence "I can't help with this request." It has no hint and no sources.
+The [Guardrail](../glossary.md#answers-and-refusals) blocks a harmful question and masks personal data in the answer. When the Guardrail blocks a question, the chat shows the title "Outside what I can answer" and the sentence "I can't help with this request." It has no hint and no sources.
 
 Ask a question about the internal docs instead. Rephrasing the same request does not help: the Guardrail blocks it again.
 
@@ -58,7 +58,7 @@ Under each reply a line says how old the indexed docs are, and up to 2 warnings 
 
 ### The age line
 
-The age line reads "Docs last refreshed N ago", where N is the time since the oldest configured source's last complete sync started ("just now", then minutes, hours or days). The dot beside it is green without a warning and amber with one.
+The age line reads "Docs last refreshed N ago", where N is the time since the oldest configured source's last complete sync was captured ("just now", then minutes, hours or days). The dot beside it is green without a warning and amber with one.
 
 The line reads "Docs not refreshed yet" (always paired with the out-of-date warning below) in 3 cases:
 
@@ -108,7 +108,7 @@ An error box replaces the reply: its title names the problem and the message und
 
 Selecting "New conversation" while a question runs also cancels the request and clears the conversation, so no error box shows. Errors raised after the index status read still show the age line and warnings underneath; errors from the browser, plugin or API request checks show none.
 
-Every question that passes the cost guard (after the index status read) uses 1 unit of the Daily question cap, whether it ends in an answer, a Refusal, a Guardrail block or a later fault. A busy response, daily cap stop or Spend stop uses no unit.
+Every question that passes the cost guard (after the index status read) uses 1 unit of the Daily question cap, whether it ends in an answer, a Refusal, a Guardrail block or a later fault. A busy response from the Backstage or API Gateway limit, a daily cap stop and a Spend stop use no unit. A gateway error or timeout after the API ran counts when the question had passed the cost guard.
 
 ### Screenshots of errors
 

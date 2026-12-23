@@ -18,6 +18,7 @@
       "!.venv-docs",
       "!frontend",
       "!.claude",
+      "!.playwright-mcp",
       "!.scratch",
       "!docs",
       "!bruno",

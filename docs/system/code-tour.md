@@ -82,7 +82,7 @@ Generation has one production implementation. When it stops, the result depends 
 - An unknown citation marker, no citation marker or a blocked question gives an empty Draft, so the Answer policy refuses.
 - A failed or empty Rerank is a retrieval error (502).
 - Empty model text is a backend error (502).
-- A failure of the conversation store lets the answer continue without a saved question and answer, and the audit record shows `sessionSaveFailed`.
+- A failed read of the conversation store starts a new conversation, and the answer is still saved. A failed save skips saving, and the audit record shows `sessionSaveFailed`.
 
 ??? example "Step through generation"
 
@@ -126,17 +126,16 @@ To see both halves of the system on real data, we follow one real document of th
 
 ### How the page reaches the index
 
-The page starts with front matter, which is a block of `key: value` lines between 2 `---` lines. It declares a title, 3 identifiers and a date:
+The page starts with front matter, which is a block of `key: value` lines between 2 `---` lines. It declares a title and 3 identifiers:
 
 ```markdown
 ---
 title: checkout-api Service
 identifiers: service-repo:payments/checkout-api, route:/api/payments, feature-flag:new_checkout_v2
-date: 2024-01-06
 ---
 ```
 
-The body below it says, among other things, that `checkout-api` serves the public route `/api/payments` behind the API gateway. The page then goes through these steps:
+The body below it says, among other things, that `checkout-api` serves the public route `/api/payments` behind the API gateway. The page edit date does not come from the front matter: GitLab gives it as the date of the last commit that changed the file (`modified_at`), here 6 January 2024. The page then goes through these steps:
 
 1. When the page sits in a configured GitLab project, the import workflow first takes the source lock (`lock#gitlab`) in the DynamoDB system state table so only 1 sync writes a source at a time. Inside each project, the scope run reads its S3 state file, lists the project, reads the changed documents and writes them in batches, as [Importing and indexing](importing-and-indexing.md#how-importsource-imports-a-source) describes.
 

@@ -25,7 +25,7 @@ We considered keeping different names for AWS and the host configuration. We do 
 
 ## Consequences
 
-- Metric history remains in its original namespace.
+- The metrics use the namespaces `AskHiba/Query` and `AskHiba/CostControl`.
 - The plugin and the API must deploy together, because the session header and the configuration key carry the service name.
 - Standard parameter storage and default-throughput access have no additional Parameter Store charge. Higher throughput has separate charges.
 - We revisit naming if a shared account introduces another naming requirement.

@@ -45,7 +45,7 @@ for y, src, name, unit, rpm in LANES:
     p.icon("AWSLambda", 730, y + 123, 44)
     p.text(752, y + 182, [name, "importer", "Lambda, 15 min"], size=11, weight="first-bold", anchor="middle", gap=13)
     p.text(477, y + 222, ["each CallImporter call resumes from the state file;",
-                          f"{rpm} calls/min per source, split across the", "concurrent calls; ImportSafe? sends an", "unsafe child to MarkLockDraining"], size=11, color=MUTED, gap=13)
+                          f"{rpm} requests/min to the source, split across the", "concurrent calls; ImportSafe? sends an", "unsafe child to MarkLockDraining"], size=11, color=MUTED, gap=13)
     p.arrow([(452, y + 94), (465, y + 94)], "control")
     p.arrow([(845, y + 85), (858, y + 85)], "control")
     # After the Map.

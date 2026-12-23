@@ -1,6 +1,6 @@
 # Release checks
 
-In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run them at the end of [3. Verify and go live](deploy/hand-over.md) and again after a later deploy. Before Users get access we also check each point of "Before access opens". The checks that must pass are IAM-1, API-2 to API-4, FB-3 and META-1. The pipeline checks are in [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
+In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run them at the end of [3. Verify and go live](deploy/hand-over.md) and again after a later deploy. Before Users get access we also check each point of "Before access opens". The pipeline checks are in [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
 
 If a check fails, stop and report, unless its text names a step to try first.
 
@@ -217,7 +217,7 @@ Expect `"indexMode":"ENHANCED"`. If the index has any other mode, or a changed d
 
 ??? note "Why `--debug` is needed and how index mode changes"
 
-    The AWS CLI omits `indexMode` from normal output, so the command reads the raw reply with `--debug`. The mode changes in place via the S3 Vectors `UpdateIndexMode` API (`s3vectors:UpdateIndexMode`), which can set `ENHANCED` on any index (`CLASSIC` only in buckets created before 30 September 2026).
+    Some AWS CLI versions omit `indexMode` from normal output, so the command reads the raw reply with `--debug`. We checked the CI pin, AWS CLI 2.44.5, which has the `indexMode` field in the Index shape, and the `--debug` read; we did not run either against a live index. If the mode is `CLASSIC`, change it in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`, which needs the right `s3vectors:UpdateIndexMode`. The call can set `ENHANCED` on any index and needs no re-ingestion. It can set `CLASSIC` only in a vector bucket created before 30 September 2026 ([UpdateIndexMode](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateIndexMode.html), [Changing a vector index's mode](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-mode.html)). The pinned AWS CLI 2.44.5 has this command.
 
 ### META-3: the metadata file holds the identifiers
 

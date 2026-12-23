@@ -30,23 +30,36 @@ Import and index make up **Ingestion**, where each source runs independently. An
     flowchart TD
         subgraph P1["Ingestion"]
             SRC[GitLab · Confluence<br/>changed documents only]
+            SFN[Sync state machines<br/>AWS Step Functions]
             BUCKET[(Corpus bucket<br/>Amazon S3<br/>documents and metadata files)]
-            KB[(Knowledge Base<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors)]
+            KB[Knowledge Base<br/>Amazon Bedrock]
         end
 
-        subgraph P2["Answering"]
-            API[Query API<br/>Amazon API Gateway<br/>audit record · error to HTTP status]
-            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · rewrite a follow-up<br/>search · generate · Answer policy<br/>record the question and answer]
+        subgraph P2["Shared stores"]
+            VEC[(Vector index<br/>Amazon S3 Vectors)]
+            FRESH[(FreshnessTable<br/>Amazon DynamoDB<br/>sync records and cost guard)]
+        end
+
+        subgraph P3["Answering"]
+            API[Query API<br/>Amazon API Gateway]
+            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · rewrite a follow-up<br/>search · generate · Answer policy<br/>audit record · error to HTTP status]
+            CONV[(ConversationTable<br/>Amazon DynamoDB)]
+            AUDIT[Audit log<br/>Amazon CloudWatch Logs]
             BEDROCK[Bedrock models<br/>Amazon Bedrock, eu-west-1<br/>embed · rewrite · answer · checks]
             RERANK[Bedrock Rerank<br/>Amazon Bedrock, eu-central-1]
         end
 
-        SRC --> BUCKET --> KB --> QLAMBDA
-        QLAMBDA --> BEDROCK
-        QLAMBDA --> RERANK
-        BUCKET -.freshness.-> QLAMBDA
+        SRC --> SFN --> BUCKET --> KB
+        KB -->|writes vectors| VEC
+        SFN -.->|writes sync records| FRESH
         API -->|question| QLAMBDA
         QLAMBDA -->|one result:<br/>answer or refusal<br/>with index status| API
+        QLAMBDA -->|reads vectors| VEC
+        QLAMBDA -.->|reads sync records| FRESH
+        QLAMBDA --> CONV
+        QLAMBDA --> AUDIT
+        QLAMBDA --> BEDROCK
+        QLAMBDA --> RERANK
     ```
 
 ## The system on AWS
@@ -262,7 +275,7 @@ In order to host the docs site in our own account, Zensical builds `docs/` into 
 
 ### Custom resources and pre-deploy checks
 
-We use custom resources only where CloudFormation lacks a property. Before deployment, `cdk synth` checks query settings and the `eu.` prefix on system model profiles, and the deploy tools verify EU routing and the vector index mode.
+We use custom resources only where CloudFormation lacks a property. Before deployment, `cdk synth` checks the query settings and the `eu.` prefix on system model profiles, a test in `pnpm run check` checks that every query Lambda variable is in the contract, and the deploy tools verify EU routing and the vector index mode at review.
 
 ??? example "The checks before a deploy"
 
@@ -270,11 +283,12 @@ We use custom resources only where CloudFormation lacks a property. Before deplo
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     flowchart TD
         CTX[CDK context: modelArn, nonAnswerCheckModelArn,<br/>indexWarnAfterHours,<br/>rerankerModelArn,<br/>guardrailTier, embeddingModelArn] --> SYN{cdk synth}
-        ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> SYN
-        SYN -->|assertEuModelArn -<br/>eu. only| STACKS[2 stacks: AskHibaIngestionStack,<br/>AskHibaRetrievalStack<br/>docsSite=true adds docs routes]
-        SYN -->|unknown guardrailTier,<br/>env var not in the contract,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
+        ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> TEST[env-contract test<br/>pnpm run check]
+        SYN -->|assertEuModelArn - rejects a system<br/>inference profile whose prefix is not eu.| STACKS[2 stacks: AskHibaIngestionStack,<br/>AskHibaRetrievalStack<br/>docsSite=true adds docs routes]
+        TEST -->|variable not in the contract| TFAIL[test fails]
+        SYN -->|unknown guardrailTier,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
         STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, InputOutputGuardrail - native CDK]
-        PRE[deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}
+        PRE[Live checks at review:<br/>deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}
         RES -->|all in<br/>EU_INFERENCE_REGIONS| DEP[deploy]
         RES -->|any other Region| REF[refuse]
         REV[pnpm run deploy:review -<br/>production] --> IDXM{indexModeVerdict<br/>vector index mode}

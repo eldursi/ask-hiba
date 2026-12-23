@@ -39,7 +39,7 @@ In order to respond to an alarm email, find its id in the table below and do wha
 
 ## Alarm names, periods and alert emails
 
-In the AWS console, search for the id that the alarm email shows. The console name is `<stack>-<logical id>-<suffix>`, where the stack is `AskHibaIngestionStack` or `AskHibaRetrievalStack`; the table gives the logical id without its 8-character suffix. The number of alarms depends on which sources are configured.
+In the AWS console, search for the id that the alarm email shows. The console name starts with the stack name (`AskHibaIngestionStack` or `AskHibaRetrievalStack`) and the id from the table, and then continues with a generated hash and a random suffix. An exact-name lookup therefore fails; search for the start of the name. The number of alarms depends on which sources are configured.
 
 Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. An alarm returns to `OK` after 1 quiet period of its own length. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
 
@@ -174,7 +174,7 @@ No alarm covers this failure. The Backstage backend writes the warning "ask-hiba
 
 | `failure` | Meaning | What to check |
 |---|---|---|
-| `unreachable` | The call failed before the full response arrived. | `code`, when the line has one, names the network error: `ENOTFOUND` means that the host name does not resolve, and `ECONNREFUSED` means that the host refused the connection. Compare `askHiba.apiBaseUrl` with the `QueryApiEndpoint` output, then check the network path from the Backstage backend. |
+| `unreachable` | The call failed before the full response arrived. | `code`, when the line has one, names the network error: `ENOTFOUND` means that the host name does not resolve, and `ECONNREFUSED` means that the host refused the connection. Compare `askHiba.apiBaseUrl` with the retrieval stack output whose key starts with `QueryApiEndpoint`, then check the network path from the Backstage backend. |
 | `timeout` | The API did not answer within `askHiba.timeoutMs` (default 35 seconds). | The chat itself stops waiting after 35 seconds, so this value normally appears only when `askHiba.timeoutMs` is set lower. Check that setting, then follow [Answers are slow](#answers-are-slow). |
 | `invalid-body` | Something answered, but the body is not JSON, for example an HTML page from a proxy. | Check that `askHiba.apiBaseUrl` is the API address, and whether a proxy answers in its place. |
 
@@ -375,17 +375,21 @@ A source has no verified last complete sync in about 22 hours. The 22 hours come
 1. Check the last ImportSource and IndexSource runs in the Step Functions console, and any sync email.
 2. If the runs end in `Skipped` again and again, read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 
-The alarm treats missing data as a breach, so it stays in `ALARM` on a fresh stack until the first completed sync. Answers carry `index.stale: true` after `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md)). Confirm recovery when `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}` and `source#<source>` shows a new `indexedAt`; the alarm then clears after CloudWatch evaluates that 2-hour period.
+The alarm treats missing data as a breach, so it stays in `ALARM` on a fresh stack until the first completed sync. `index.stale` is a separate clock. It is `true` when the oldest import capture time across the sources is older than `indexWarnAfterHours` (48 by default, [configuration reference](deploy/configuration-reference.md)), and on a fresh stack, where no last complete sync exists and the age is unknown. Confirm recovery when `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}` and `source#<source>` shows a new `indexedAt`; the alarm then clears after CloudWatch evaluates that 2-hour period.
 
-??? example "How a source freshness alarm moves to ALARM and clears"
+??? example "The alarm clock and the stale clock of a source"
 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 26}}}%%
     flowchart TD
-      A(["Last good sync recorded the Last complete sync"]) --> B["About 22 h later: the source freshness alarm goes to ALARM"]
-      F(["Fresh stack: no last complete sync yet"]) --> B
-      B --> C["After the hours set in indexWarnAfterHours: every answer carries index.stale true"]
-      C --> D(["First completed sync: the alarm clears and sends an OK email"])
+      subgraph AL["Alarm clock: the heartbeat"]
+        A1(["Last good sync publishes LastCompleteSyncUpdated"]) --> A2["No new heartbeat for about 22 h, or none yet on a fresh stack: the source freshness alarm goes to ALARM"]
+        A2 --> A3(["First completed sync: the alarm clears and sends an OK email"])
+      end
+      subgraph ST["Stale clock: the age of the import capture"]
+        S1(["Import captures the source"]) --> S2["Capture older than indexWarnAfterHours, or none yet on a fresh stack: every answer carries index.stale true"]
+        S2 --> S3(["Every configured source has a valid record and the oldest capture is within the warning age: index.stale is false"])
+      end
     ```
 
 ## Sync failure emails

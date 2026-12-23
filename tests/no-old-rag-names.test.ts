@@ -1,6 +1,7 @@
 // The service is called ask-hiba. No tracked file may still use a name form from before the rename:
 // the x-rag-* headers, Rag* stack, construct, class and hook names, RAG_* environment variables,
-// rag-* resource prefixes, the plugin-rag package names and the /api/rag route. The bare word "RAG"
+// rag-* resource prefixes, the plugin-rag package names, the /api/rag route and the standalone words
+// "rag" and "Rag" in prose ("the rag plugin", "start with Rag"). The upper-case word "RAG"
 // (retrieval-augmented generation) is not banned. tests/no-rag-names.test.ts pins a narrower set of
 // log and subject terms; this test scans every tracked file for the structural name forms.
 import { execFileSync } from 'node:child_process';
@@ -17,6 +18,7 @@ const OLD_NAME_PATTERNS: readonly RegExp[] = [
   /\brag-[a-z0-9][\w-]*/, // rag-query-api, rag-ops-alerts, rag-grounding-guardrail
   /plugin-rag|app-config\.rag|data-rag/, // backstage-plugin-rag, app-config.rag.yaml, data-rag-marker
   /\/api\/rag|[\s"'`(]\/rag\b/, // the old plugin route
+  /\b[Rr]ag\b/, // the old name as a plain word: "the rag plugin", "start with Rag", "Rag stacks"
 ];
 
 /** Text that looks like an old name but is not 1. Removed from a line before the patterns run. */
@@ -30,9 +32,12 @@ const ALLOWED_ANYWHERE: readonly { text: string; reason: string }[] = [
 /** The production account still runs the legacy stacks until the cutover, so these pages must name them. */
 const LEGACY_STACKS = ['RagDocsStack', 'RagRetrievalStack', 'RagIngestionStack'];
 const ALLOWED_IN_FILE: Record<string, readonly string[]> = {
-  'docs/deploy/rename-cutover.md': LEGACY_STACKS, // the procedure that deletes the legacy stacks
+  'docs/deploy/rename-cutover.md': [...LEGACY_STACKS, 'RagSystem/Query', 'RagCostControl'], // the procedure that deletes the legacy stacks
   'docs/deployer-guide.md': LEGACY_STACKS, // tells the Deployer production still runs them
-  'docs/operations.md': LEGACY_STACKS, // same
+  'docs/operations.md': [...LEGACY_STACKS, 'legacy `Rag` stacks'], // same; the sentence names the legacy stack prefix
+  'docs/adr/0028-aws-names-and-endpoint-discovery-use-ask-hiba.md': ['old `rag` route'], // says what the rename removed
+  'tests/no-rag-names.test.ts': ['rag (request|upstream)', 'no old rag names', 'or rag log message'], // the narrower guard names the old log wording it bans
+  'docs/when-you-change-something.md': ['old `rag` name forms'], // says what this test looks for
   'docs/system/status-and-risks.md': [...LEGACY_STACKS, 'rag-s3v-kb'], // open risk; the old dev Knowledge Base
 };
 
@@ -69,6 +74,9 @@ describe('no old rag names in tracked files', () => {
       'import { ragPlugin } from "./plugin";',
       'fetch("/api/rag/query")',
       '"@internal/plugin-rag-backend"',
+      'The base URL comes from discoveryApi for the rag plugin.',
+      'Requires every synthesized stack name to start with Rag.',
+      'so new Rag stacks pass',
     ];
     for (const line of lines) expect(findOldNames('fixture.ts', line), line).not.toEqual([]);
   });

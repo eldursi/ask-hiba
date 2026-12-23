@@ -80,7 +80,7 @@ The AWS API accepts requests without credentials. [API access](../system/answeri
 
 ### Backstage settings
 
-The settings are `askHiba.apiBaseUrl` (required, the `QueryApiEndpoint` output) and `askHiba.timeoutMs` (optional); `frontend/packages/backstage-plugin-ask-hiba/README.md` holds the install steps.
+The settings are `askHiba.apiBaseUrl` (required, the retrieval stack output whose key starts with `QueryApiEndpoint`) and `askHiba.timeoutMs` (optional); `frontend/packages/backstage-plugin-ask-hiba/README.md` holds the install steps.
 
 ### Import rate and concurrency
 
@@ -148,7 +148,7 @@ Synth refuses a list when Step Functions state data passes 200,000 bytes (about 
 
 | Logical id | Stack | Holds |
 |---|---|---|
-| `GitlabToken` | `AskHibaIngestionStack` | The GitLab token, filled after the deploy. A dev deploy with the source mock has no token secrets. |
+| `GitlabToken` | `AskHibaIngestionStack` | The GitLab token, filled after the deploy. A dev deploy with the source mock creates both secrets with fake values, which the mock accepts. |
 | `ConfluenceToken` | `AskHibaIngestionStack` | The Confluence service account email and token, filled after the deploy |
 
 ## Context keys outside the production file
@@ -211,4 +211,4 @@ The retrieval stack publishes standard String parameters. The Backstage owner re
 | `/ask-hiba/query-api-url` | `https://<id>.execute-api.eu-west-1.amazonaws.com/prod/` | Every retrieval deploy |
 | `/ask-hiba/docs-url` | `<api-url>docs/index.html` | With `docsSite=true` |
 
-The stack outputs `QueryApiEndpoint` and, with `docsSite=true`, `DocsUrl` hold the same values.
+The stack output whose key starts with `QueryApiEndpoint` and, with `docsSite=true`, the output `DocsUrl` hold the same values.

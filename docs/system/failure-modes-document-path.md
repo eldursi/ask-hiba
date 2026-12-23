@@ -32,12 +32,15 @@ A run records a last complete sync, which counts as verified, only when its inge
       RunEnds --> Verified: job COMPLETE with 0 document failures, and a complete import
       RunEnds --> VerifiedPartial: a project or space unreadable, or a document excluded
       RunEnds --> NotMovedNoEmail: a listed file could not be read
+      RunEnds --> Superseded: a newer import is already recorded
       RunEnds --> NotMovedEmail: import failed, job failed, documents failed, start rejected, or lock kept
       VerifiedPartial: Verified, partial true
       NotMovedNoEmail: Not moved, no email
+      Superseded: Not moved, no email
       NotMovedEmail: Not moved, 1 email
       NotMovedNoEmail --> Stale: after indexWarnAfterHours
       NotMovedEmail --> Stale: after indexWarnAfterHours
+      Superseded --> [*]
       Verified --> [*]
       VerifiedPartial --> [*]
       Stale --> [*]

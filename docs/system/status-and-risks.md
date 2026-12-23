@@ -66,7 +66,7 @@ In order to close a row below, the Owner decides it and then deletes the row. We
 
 The deployment guide does not cover these changes. The Owner raises a ticket for each one.
 
-- Give HIBA the subdomain `ask-hiba.dunqa.io`. It serves both the query API and the docs site, each at a different endpoint. The ticket settles the endpoints and who creates the DNS record and the certificate.
+- Give HIBA the subdomain `ask-hiba.<your-domain>`. It serves both the query API and the docs site, each at a different endpoint. The ticket settles the endpoints and who creates the DNS record and the certificate.
 - Review how Backstage authenticates to the API. The API accepts requests without authentication ([ADR-0020](../adr/0020-api-authentication-is-deferred.md)).
 - Decide whether the API must identify each user and bind conversations to that identity. Backstage checks its website sign-in, and the AWS API receives no user identity.
 - Add a VPC configuration, so that the API and the calls to Bedrock use a private network path (SEC-13).
@@ -106,13 +106,13 @@ Record the date, the command and its output for each item, and report them with 
 - Check that a real budget notification reaches the Budget watcher.
 - Compare the embedding cost of the first full ingestion (estimated at about 10 USD, [ADR-0021](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md#consequences)) with the bill.
 - Run [Review the Non-answer check](../operations.md#review-the-non-answer-check) before the 30-day audit log expires (row 5.5).
-- Read the p95 of the query Lambda `Duration` against the stage rate that [Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess) assumes (about 6 s per answer). In dev, 11 invocations gave a p95 of 3.07 s, too few to settle it.
+- Read the p95 of the query Lambda `Duration` against the stage rate that [Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess) assumes (about 6 s per answer). In dev, 2 records of the p95 differ: 3.07 s over 11 invocations on this page, and 4.37 s over 81 test invocations in 30 days in the comment of `infra/constructs/query-api-construct.ts`. Neither is real traffic, and which figure the dev log shows is unknown; a read of `Duration` in the dev CloudWatch log group settles it.
 - Check the alarm thresholds against real traffic, starting with `ObservabilityBedrockThrottlesAlarm` (5 throttles in 5 minutes, not calibrated, [Alarms](../RUNBOOK.md#bedrock-throttles-model-calls)) and the [O3](failure-modes.md#o3-alarm-thresholds-do-not-fit-the-traffic) thresholds.
 - Check that the stale-index warning appears when a sync has not completed for longer than the warning age.
 
 ### Not observed live
 
-- No failed Map run, timed-out sync task or importer duration alarm has been observed live. The metadata limit and throughput are not measured against a real corpus ([Question path reference](question-path-reference.md#limits-on-the-question-path) gives the inferred 3 to 4 questions a second).
+- No failed Map run, timed-out sync task or importer duration alarm has been observed live. The metadata limit and throughput are not measured against a real corpus ([Question path reference](question-path-reference.md#limits-on-the-question-path) the 3 requests a second of the stage throttle follow from about 6 s per answer in [Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess), which is not checked).
 - A live DynamoDB throttle could not be forced in the sync acceptance test, so that scenario is untested.
 - A lost response to the call that starts a Bedrock ingestion job cannot be forced in dev, so only the tests, which run the sync step functions in a local simulator, cover it.
 
@@ -198,6 +198,15 @@ Each item names the claim, the page that holds it and what would settle it.
 - How long AWS keeps the input of an on-demand AgentCore `Evaluate` call ([Eval judge data](data-flow-inventory.md#11-eval-judge-data)). The AWS docs do not say, so an answer from AWS settles it.
 - The message in `FeedbackNotifyDlq` holds the stream position of a failed record, not the record or the reason, and the queue keeps it for 14 days ([Dead-letter queues](data-flow-inventory.md#19-dead-letter-queues), [Alarms](../RUNBOOK.md#a-thumbs-down-email-is-lost)). This is read from the code, and no lost email has been seen. One forced pipe failure in dev and a read of the message settle it.
 
+### Figures that the repository does not record
+
+- ADR-0026 describes a check of 7 cases on the dev Knowledge Base, each with 1 ingestion job. No file in the repository records the cases. Running them again records them.
+- ADR-0028 says application inference profiles permit 64 characters. The repository does not cite an AWS page for the figure. The AWS documentation or a `CreateInferenceProfile` call with a longer name settles it.
+- ADR-0029 says the API Gateway response-size limit applies to each file of the docs site. The deployed verification of the [cutover rehearsal](../deploy/rename-cutover.md#recovery-and-dev-rehearsal) settles it.
+- The IndexSource polling figure of 9 events per poll ([Sync reference](sync-reference.md)) comes from an observation on dev that the repository does not record. A read of one IndexSource execution history settles it.
+- The filter on `ImportSourceSchedule` in [Stop the sync](../operations.md#stop-the-sync) assumes that the generated schedule names contain that text. A listing of the schedules on a deployed stack settles it.
+- Only the alt text of an image in a Confluence page reaches the index ([Journey of an employee](journey-employee.md)). An import of a page with an image, and a read of its metadata file, settles it.
+
 ### Failure modes
 
 - Feedback delivery while the DynamoDB stream view type changes to `NEW_IMAGE` ([AWS resources](aws-resources.md#amazon-dynamodb)). A changed [stream view type](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-dynamodb-table-streamspecification.html) creates a new stream, and a changed [Pipe source requires replacement](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pipes-pipe.html#cfn-pipes-pipe-source). AWS does not document what happens to records written meanwhile. A dev update with thumbs-down reports before, during and after the change settles it.
@@ -246,6 +255,8 @@ Each item names the claim, the page that holds it and what would settle it.
 
 - We have no real request numbers per project or space from the `ASK_HIBA_INGEST_SCOPE_DONE` lines ([Configuration reference](../deploy/configuration-reference.md#what-one-run-covers)).
 - The rights listed for the Owner's AWS role are not checked against the IAM reference, and the repository holds no policy for the role ([3. Verify and go live](../deploy/hand-over.md#create-the-owners-aws-role)).
+
+- Whether a vector index created in a new vector bucket defaults to `ENHANCED` is not confirmed. AWS documents the default only for buckets created before 30 September 2026 (`CLASSIC`). The first deploy settles it: read `indexMode` with `get-index --debug` ([META-2](../release-checks.md#meta-2-the-vector-index-has-the-expected-mode)).
 
 ### GitLab CI pipeline
 

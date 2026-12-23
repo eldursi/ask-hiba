@@ -1,6 +1,6 @@
 # Cost
 
-We limit what HIBA spends with a daily question cap, a Spend stop and a monthly budget, and a question costs at most about 5 US cents, or about 18 US cents for a follow-up. To see why we chose this design, read the [ADR on cost control](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md).
+We limit what HIBA spends with a daily question cap, a Spend stop and a monthly budget, and a question costs at most about 5 US cents, or about 19 US cents for a follow-up. To see why we chose this design, read the [ADR on cost control](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md).
 
 ## Daily question cap, Spend stop and monthly budget
 
@@ -14,7 +14,7 @@ In order to stop spending on answers, we set a daily question cap, a Spend stop 
 
 The [Daily question cap](../glossary.md#daily-question-cap) is one limit for all users, counted per UTC day. Every question that passes the Spend stop check and stays under the cap uses 1 unit, whatever number of model, search, guardrail, Rerank or retry calls it makes. Set the cap with the context key `dailyCap` (code default in the [configuration reference](../deploy/configuration-reference.md#required-context-keys)). When a day's questions exceed the cap, the API returns HTTP 429 and the cap alarm emails `opsAlertEmail` via the ops SNS topic.
 
-In order to check the cap before each question reaches the model, the query Lambda, the Lambda that answers requests, reads the index age from DynamoDB first and then runs the cost guard before conversation lookup, retrieval or any model call. The cost guard makes 2 DynamoDB calls in the system state table, with no transaction: a strongly consistent read of the Spend stop item, then one conditional update that adds 1 to the day's counter while it is under the cap. The read client makes up to 3 attempts and the update client makes 1, and the code retries only a throttled update, at most 2 times, with a random wait. A question that either check rejects gets HTTP 429 and does not increase the counter.
+In order to check the cap before each question reaches the model, the query Lambda, the Lambda that answers requests, reads the index age from DynamoDB first and then runs the cost guard before conversation lookup, retrieval or any model call. The cost guard makes 2 DynamoDB calls in the system state table, with no transaction: a strongly consistent read of the Spend stop item, then one conditional update that adds 1 to the day's counter while it is under the cap. The read client makes up to 3 attempts and the update client makes 1, and the code retries only a throttled update, at most 2 times, with a random wait. A question that either check rejects gets HTTP 429 and does not increase the counter. When the cost guard itself fails, because a DynamoDB call fails, the API returns HTTP 502 and the question gets no answer.
 
 ??? example "The daily question cap"
 
@@ -90,11 +90,11 @@ In order to bound the cost, we size each input at its maximum for the default se
 | Answer system prompt | 1,048 tokens | 1,048 characters |
 | Answer output | 800 tokens | `generationMaxTokens` default |
 | Earlier passages (follow-up) | 2,560 tokens | 5 earlier passages × 512 tokens, counted like the passages above, so without their headers |
-| Answer call input | 19,788 tokens | 1,048 + 10,240 + 8,500 |
+| Answer call input | 22,280 tokens | 1,048 + 10,240 + 8,500 + 2,492. The 2,492 characters are the `Passages:` and `Question:` labels and the tag pair with a 36-character boundary around each of the 20 passages. |
 | Earlier questions and answers (follow-up) | 55,800 tokens | 6 questions and answers (`conversationWindowTurns` default) × (8,500 + 800) |
-| Follow-up answer call input | 78,148 tokens | 19,788 + 2,560 + 55,800 |
-| Rewrite call | 64,521 in, 200 out | 221-character prompt + 55,800 + 8,500; the rewrite call asks for at most 200 output tokens |
-| Non-answer check | 9,750 in, 8 out | 408-character prompt + 8,500 + 800 + labels, rounded up; the check asks for at most 8 output tokens |
+| Follow-up answer call input | 81,260 tokens | 1,048 + 10,240 + 8,500 + 3,112 + 2,560 + 55,800. The 3,112 characters are the same labels and tags around 25 passages (20 from this turn, 5 earlier). |
+| Rewrite call | 67,289 in, 200 out | 2,801-character prompt + 55,800 + 8,500 + 188 characters of transcript tags and `User:` and `Assistant:` labels; the rewrite call asks for at most 200 output tokens |
+| Non-answer check | 10,150 in, 8 out | 563-character prompt + 8,500 + 800 + 244 characters of tags (4 occurrences of a 36-character boundary), rounded up to the next 50; the check asks for at most 8 output tokens |
 | Rerank | 2 queries | 100 candidates of up to 512 tokens. One Rerank query holds up to 100 document chunks of up to 500 tokens, including the question, and a longer document is split into several. In the worst case every candidate splits in 2, which makes 200 chunks and 2 queries |
 | Grounding check | 56 text units | Before the call, the query Lambda cuts each input to its limit: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
 | Input-output Guardrail (content and prompt attack) | 4 text units | 4,000 characters; 1 text unit = 1,000 characters |
@@ -107,22 +107,22 @@ We multiply the sizes above by the prices at the end of the page, in USD.
 | Item | Arithmetic | First question | Follow-up |
 |---|---|---:|---:|
 | Embedding | 8,500 / 1,000 × 0.000026004 | 0.000221 | 0.000221 |
-| Rewrite | 64,521 × 1.10 / 1 M + 200 × 5.50 / 1 M | 0 | 0.072073 |
-| Answer | 19,788 (follow-up: 78,148) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.026167 | 0.090363 |
+| Rewrite | 67,289 × 1.10 / 1 M + 200 × 5.50 / 1 M | 0 | 0.075118 |
+| Answer | 22,280 (follow-up: 81,260) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.028908 | 0.093786 |
 | Input-output Guardrail (content and prompt attack) | 4 × 0.15 / 1,000 | 0.000600 | 0.000600 |
 | Personal-data masking | 5 × 0.10 / 1,000 | 0.000500 | 0.000500 |
 | Grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
-| Non-answer check | 9,750 × 1.10 / 1 M + 8 × 5.50 / 1 M | 0.010769 | 0.010769 |
+| Non-answer check | 10,150 × 1.10 / 1 M + 8 × 5.50 / 1 M | 0.011209 | 0.011209 |
 | `QueryVectors` | 1 × 0.0025 / 1,000 | 0.000003 | 0.000003 |
 | Lambda | 0.5 GB × 25 s (timeout) × 0.0000166667 + 1 request | 0.000209 | 0.000209 |
 | API Gateway (question only) | 1 × 3.50 / 1 M | 0.000004 | 0.000004 |
 | DynamoDB, cost guard | 1 read unit + 1 write unit | 0.000001 | 0.000001 |
 | Audit record | 1,764 bytes (the audit record of a refusal) × 0.57 / GB | 0.000001 | 0.000001 |
-| Total the budget sees | | 0.0441 | 0.1803 |
+| Total the budget sees | | 0.0473 | 0.1873 |
 | Rerank (outside the budget) | 2 queries × 2.00 / 1,000 | 0.004000 | 0.004000 |
-| Total with Rerank | | 0.0481 | 0.1843 |
+| Total with Rerank | | 0.0513 | 0.1913 |
 
-The Haiku calls account for 84 % (first question) to 96 % (follow-up) of the total the budget sees. One Rerank query costs 0.002 USD, so the fee is 0.002 USD when the 100 candidates stay within 100 chunks, and 0.004 USD at the worst case above.
+The Haiku calls account for 85 % (first question) to 96 % (follow-up) of the total the budget sees. One Rerank query costs 0.002 USD, so the fee is 0.002 USD when the 100 candidates stay within 100 chunks, and 0.004 USD at the worst case above.
 
 Some items are not in the total:
 
@@ -136,8 +136,8 @@ At the cap of 125 questions a day (`dailyCap`, `deployment/production.json`), a 
 
 | Mix | Arithmetic | USD a month |
 |---|---|---:|
-| Every question a first question, every size at its maximum | 3,750 × 0.044075 | 165.28 |
-| Every question a follow-up with 6 full earlier questions and answers | 3,750 × 0.180344 | 676.29 |
+| Every question a first question, every size at its maximum | 3,750 × 0.047255 | 177.21 |
+| Every question a follow-up with 6 full earlier questions and answers | 3,750 × 0.187251 | 702.19 |
 | Rerank fee alone, at 2 queries a question (1 query a question: 7.50) | 3,750 × 0.004 | 15.00 |
 
 ### Fixed monthly costs

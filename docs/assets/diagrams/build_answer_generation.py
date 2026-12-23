@@ -44,8 +44,8 @@ A = [(245, 62, ["1  API entry checks", "origin, content type, body"]),
      (397, 62, ["3  Cost guard", "FreshnessTable: Spend stop (strong", "read), then 1 conditional day counter"]),
      (473, 47, ["4  Open the Conversation", "ConversationTable: the last 6 turns"])]
 B = [(245, 108, ["5  Generate (ConverseGeneration)", "follow-up: Converse rewrites the question",
-                 "InvokeModel: the question embedding", "S3 Vectors QueryVectors: hybrid, top k 12",
-                 "optional Rerank in eu-central-1", "Converse with the input-output guardrail"]),
+                 "InvokeModel: the question embedding", "S3 Vectors QueryVectors: hybrid, 100 candidates",
+                 "optional Rerank in eu-central-1 keeps 20", "Converse with the input-output guardrail"]),
      (367, 78, ["6  Answer policy: AnswerPolicy.finalise", "the 1 grounding check: ApplyGuardrail on",
                 "source, query and answer; optional", "Non-answer check (Converse)"]),
      (459, 47, ["7  Record the turn", "ConversationTable: put the turn"]),
@@ -66,7 +66,7 @@ p.text(555, 640, ["A refusal (cap reached, Spend stop, no grounded", "answer) en
 # Feedback path.
 p.text(525, 712, "Feedback", size=15, weight="bold")
 p.chip(525, 726, 210, 62, ["POST /feedback", "QueryFn puts 1 verdict in", "FeedbackTable (TTL 30 days)"])
-p.chip(750, 726, 200, 62, ["FeedbackTable stream", "new and old images", "feeds the Pipe"])
+p.chip(750, 726, 200, 62, ["FeedbackTable stream", "new image", "feeds the Pipe"])
 p.chip(965, 726, 255, 62, ["EventBridge Pipe", "1 email per report", "thumbs-down only, no daily cap"])
 p.arrow([(735, 757), (748, 757)], "control")
 p.arrow([(950, 757), (963, 757)], "control")

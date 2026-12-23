@@ -22,7 +22,7 @@ We apply 2 separate checks.
 1. Every dependency of the core or the modules on AWS or a SaaS product sits behind an interface with no AWS types, which we call a boundary port. The port has exactly 1 production adapter and 1 fake. This keeps AWS out of the core and keeps the code testable.
 2. A port is a real seam only if it has 2 or more production adapters. A fake never counts. In the query code, no port is a real seam.
 
-The query code has 8 boundary ports, listed in the table at the end, and each hides DynamoDB (the AWS database), Bedrock or CloudWatch (the AWS monitoring service). Answer generation has 1 production adapter, and a second model service is a new adapter behind it. None of these ports is a real seam today: the interface and the fake stay, and they are not places to substitute another system.
+The boundary ports are listed in the table at the end, and each hides DynamoDB (the AWS database), Bedrock or CloudWatch (the AWS monitoring service). Answer generation has 1 production adapter, and a second model service is a new adapter behind it. None of these ports is a real seam today: the interface and the fake stay, and they are not places to substitute another system. The retrieval step, `Retriever` in `retriever.ts`, is a function type and not an interface with methods, so the table and the architecture test leave it out.
 
 An EventBridge Pipe, the AWS service that connects an event source to a target, sends the feedback email, so the query code needs no SNS port.
 

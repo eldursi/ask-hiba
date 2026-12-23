@@ -24,30 +24,32 @@ In order to reject a bad request before any lookup or model call, the query Lamb
 
         U->>BP: POST /query with text and, for a follow-up, x-ask-hiba-session-id
         BP->>BP: check the Backstage sign-in and build new headers
-        alt 18 questions in flight in total
+        alt 18 questions in flight in this backend process
             BP-->>U: 429 with Retry-After
         else admitted
             BP->>GW: POST /query
         end
         GW->>L: proxy event
-        L->>L: check the origin and the content type, decode the JSON body - handleQuery then checks the text
-        alt browser origin not allowed
+        L->>L: check the content type, decode the JSON body - handleQuery then checks the text
+        alt content type is not application/json
             L->>A: auditRejected - best effort
-            L-->>U: 403 request/disallowed-origin
-        else content type is not application/json
-            L->>A: auditRejected - best effort
-            L-->>U: 415 request/unsupported-media-type
+            L-->>GW: 415 request/unsupported-media-type
+            GW-->>BP: the same response
+            BP-->>U: the same response
         else body is not JSON, or text is missing, not a string or over the length limit
             L->>A: auditRejected - best effort
-            L-->>U: 400 request/malformed
+            L-->>GW: 400 request/malformed
+            GW-->>BP: the same response
+            BP-->>U: the same response
         else valid
             Note over L,A: the request goes to the answer path - next diagram
         end
+        Note over L: a browser origin that is not trusted gets 403 request/disallowed-origin. Only a browser that calls the API directly sends an Origin header, because the Backstage backend does not
     ```
 
 ## The answer path
 
-The answer path runs the fixed 6 steps in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) describes how the guard reads the Spend stop and counts the question.
+The answer path runs the fixed 6 steps in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429, while a cost guard that cannot read or write the system state table gives a 502 with `cost/backend-unavailable`. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) describes how the guard reads the Spend stop and counts the question.
 
 | Failure | Outcome |
 |---|---|
@@ -178,7 +180,7 @@ A refusal is a `200` with `refused: true` and one of 3 texts. The ordinary refus
 
 In order to answer the caller and keep a record of every question, the serving module builds 2 views of the pipeline's one outcome. The first view is the response. It always has the latency and the trace id. An answer adds how much of the retrieved Evidence the answer cited, which is cited passages divided by retrieved passages, and a question in a conversation adds the session id.
 
-The second view is the audit record. It goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed. [Personal data and retention](data-flow-inventory.md) lists the field names. A question in a conversation adds a SHA-256 of the session id, never the id, and whether the conversation restarted or its owner did not match. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer, and the API entry then logs a line that an alarm counts. A rejected request is audited on a best-effort basis.
+The second view is the audit record. It goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed. [Personal data and retention](data-flow-inventory.md) lists the field names. A question in a conversation adds a SHA-256 of the session id, never the id, and whether the conversation restarted or its owner did not match. Every outcome of the answer path needs its audit record: if the audit write fails, the caller gets a 502 `audit/backend-unavailable` and not the answer, the refusal or the error, and the API entry then logs a line that an alarm counts. A rejected request is audited on a best-effort basis.
 
 ??? example "The Answer policy, the audit record and the response"
 
@@ -203,9 +205,9 @@ The second view is the audit record. It goes to CloudWatch with the outcome, the
         L->>A: toAuditRecord - outcome, status, citedUris, retrievedSources, steps, latencyMs, sessionHash, hybridFallback, sessionSaveFailed
         alt audit write fails
             L->>L: log audit-delivery-failed - ObservabilityAuditDeliveryFailedAlarm -
-            L-->>U: 502 - the request is refused
+            L-->>U: 502 audit/backend-unavailable - through API Gateway and the Backstage backend
         else audit written
-            L-->>U: toResponse - answer or Refusal, citations, index, traceId, sessionId
+            L-->>U: toResponse - answer or Refusal, citations, index, traceId, sessionId - through API Gateway and the Backstage backend
         end
     ```
 
@@ -231,7 +233,7 @@ The query Lambda has a 25 s timeout, a request deadline of about 21 s that keeps
 
     ```mermaid
     flowchart TD
-      U["Employee in Backstage"] --> B["Backstage backend<br/>18 in flight in total<br/>35 s deadline"]
+      U["Employee in Backstage"] --> B["Backstage backend<br/>18 in flight per backend process<br/>35 s deadline"]
       B --> G["API Gateway stage<br/>3 requests/s, burst 10<br/>29 s integration timeout"]
       G --> L["Query Lambda<br/>20 reserved slots<br/>25 s timeout<br/>text up to 4,000 characters"]
       L --> F["Index age read (DynamoDB)"]

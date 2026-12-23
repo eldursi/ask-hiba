@@ -168,15 +168,14 @@ export const reportGroundingGuardrail = async (config: DeploymentConfig): Promis
 
 // Hybrid search runs only on an ENHANCED index; on a CLASSIC index every full-text query is
 // rejected. CloudFormation has no index-mode property and AWS CLI 2.36 hides the field, so the
-// mode is read with the SDK. `mode` is undefined when no index could be read. On a first deploy the
-// stack creates the index in a new vector bucket, which defaults to ENHANCED, so that only warns.
+// mode is read with the SDK. `mode` is undefined when no index could be read. On a first deploy no
+// index exists yet, so that only warns; the default mode of a new vector bucket is not confirmed.
 export const indexModeVerdict = (mode: string | undefined, exists: boolean, readError?: string): Verdict => {
   if (mode === 'ENHANCED') return { level: 'pass', message: 'vector index mode is ENHANCED (hybrid search can run)' };
   if (mode === undefined && !exists) {
     return {
       level: 'warn',
-      message:
-        'vector index mode: no index yet (first deploy); a new vector bucket defaults to ENHANCED. Run deploy:review again after the deploy',
+      message: 'vector index mode: no index yet (first deploy). Run deploy:review again after the deploy',
     };
   }
   // No mode was read: the cause is the read (a missing index, a denied call), not the index mode.
@@ -188,7 +187,7 @@ export const indexModeVerdict = (mode: string | undefined, exists: boolean, read
   }
   return {
     level: 'fail',
-    message: `vector index mode is ${mode}, not ENHANCED: hybrid search would fail. Change it in place with the S3 Vectors UpdateIndexMode API (no re-ingestion); see docs/deploy/when-a-step-fails.md, "During a deploy"`,
+    message: `vector index mode is ${mode}, not ENHANCED: hybrid search would fail. Change it in place with aws s3vectors update-index-mode --region eu-west-1 --index-arn <index ARN> --index-mode ENHANCED (no re-ingestion); see docs/deploy/when-a-step-fails.md, "During a deploy"`,
   };
 };
 

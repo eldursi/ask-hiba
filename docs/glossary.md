@@ -307,7 +307,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
     It points to the Passage that supports that part.
 
 <a id="guardrail"></a>
-??? note "Guardrail: blocks a harmful Question or Answer and hides personal data"
+??? note "Guardrail: blocks a harmful Question and hides personal data in the Answer"
 
     It is the input-output Bedrock Guardrail on the model call. It is separate from Grounding, which runs afterwards in the Answer policy.
 

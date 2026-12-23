@@ -184,7 +184,7 @@ for y, src in ((250, "gitlab"), (575, "confluence")):
     chip(1290, y + 58, 250, 38, ["AcceptIndexRequest (Lambda)", "check request, move lock to index#"])
     chip(1290, y + 104, 250, 52, ["StartIngestionJob,", "SaveJobIdOnLock; busy: native retry", "10 x, to 30 min; then WaitJob, GetJob"])
     chip(1290, y + 162, 250, 52, ["FinaliseResult (Lambda)", "commit Last complete sync and", "release lock in 1 transaction"])
-    text(1292, y + 228, ["commits only after a clean job and a", "complete import; else releases the lock"], size=11, color=MUTED, gap=13)
+    text(1292, y + 228, ["commits only after a clean job and a", "complete import; else releases or keeps the lock"], size=11, color=MUTED, gap=13)
     text(1292, y + 254, ["failure: 1 email; an uncertain start", "keeps the lock until the next import"], size=11, color=MONITOR, gap=13)
 arrow([(1213, 614), (1262, 614), (1262, 385), (1278, 385)], "control")
 arrow([(1262, 614), (1262, 710), (1278, 710)], "control")

@@ -4,7 +4,7 @@ In order to turn the 2 created stacks into a verified service, complete the 4 ac
 
 Each question that the API accepts counts against the Daily question cap, including when it ends in a Refusal. Keep the questions you ask few, and note how many you used.
 
-The alarm names below are the middle part of the real name: CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
+The alarm names below are the start of the real name, after the stack name: CloudFormation adds a generated hash and a random suffix after them, so a command that looks for an alarm uses a prefix or a part of the name.
 
 ## Rights of your own identity
 
