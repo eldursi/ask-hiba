@@ -1,4 +1,4 @@
-// The post-deploy read-back of the grounding guardrail (D-291): CloudFormation cannot see the Standard
+// The post-deploy read-back of the grounding guardrail: CloudFormation cannot see the Standard
 // tier, so the deploy script reads the published version and checks it. The verdict tests are pure; the
 // runtime tests mock the AWS CLI (execFileSync) and the Bedrock client, so no AWS call is made.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

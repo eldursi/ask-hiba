@@ -1,4 +1,4 @@
-// Owner decision (D-339): the 2 sync machines have fixed names, so each machine's execution role can trust
+// Owner decision: the 2 sync machines have fixed names, so each machine's execution role can trust
 // Step Functions only for that 1 machine of this account (`aws:SourceArn` and `aws:SourceAccount`).
 import { describe, it, expect } from 'vitest';
 import { synthIngestion } from './support/synth.js';

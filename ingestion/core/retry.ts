@@ -1,4 +1,4 @@
-// Transient-error retries and the request rate limit for every source HTTP call (D-61).
+// Transient-error retries and the request rate limit for every source HTTP call.
 //
 // Transient: HTTP 429 or 5xx, a timeout (`AbortSignal.timeout` raises a `TimeoutError`), or a broken
 // connection (`fetch` raises `TypeError` with a `cause.code` such as `ECONNRESET` or `UND_ERR_SOCKET`).

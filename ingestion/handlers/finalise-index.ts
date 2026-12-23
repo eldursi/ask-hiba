@@ -1,4 +1,4 @@
-// Finalise 1 IndexSource execution (D-265): every final indexing outcome comes here.
+// Finalise 1 IndexSource execution: every final indexing outcome comes here.
 //
 // The event names exactly 1 result: `job` (GetIngestionJob's `IngestionJob` after it reached COMPLETE, FAILED
 // or STOPPED), `startError` (the error name StartIngestionJob ended with), or `statusError` (the error name

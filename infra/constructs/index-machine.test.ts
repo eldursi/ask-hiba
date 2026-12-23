@@ -83,7 +83,7 @@ describe('IndexSource control Lambdas', () => {
   });
 });
 
-describe('IndexSource (D-265)', () => {
+describe('IndexSource', () => {
   // 9 approved states + SaveJobIdOnLock (owner decision). `Done` stays: CheckJobAndOutcome is a Choice, which
   // cannot end an execution, and FinaliseResult cannot end it either, or failure outcomes would send no email.
   it('has the 10 states: the 9 approved and SaveJobIdOnLock', () => {

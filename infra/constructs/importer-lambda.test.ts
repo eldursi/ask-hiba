@@ -11,7 +11,7 @@ import jsonata from 'jsonata';
 import { definitions, simulate, type TaskCall } from '../../tests/support/asl-simulator.js';
 import { coldStart, IMPORT_ENV, projects, spaces, synth } from '../../tests/support/bundled-synth.js';
 
-describe('importer allowlists are bundled files, not env vars (D-121)', () => {
+describe('importer allowlists are bundled files, not env vars', () => {
   const { bySource, bundleDir, bundleFile } = synth({
     gitlabProjects: projects.join(','),
     confluenceSpaces: spaces.join(','),

@@ -15,7 +15,7 @@ In order to keep a laptop from touching anything but the dev stacks, you follow 
 - Production deploys run only in GitLab CI. Do not set `GITLAB_CI`.
 - Deploy only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, each with the suffix of your branch copy (see [One copy per branch](#one-copy-per-branch)). The script names them. Never use `--all`. The optional docs stack, which publishes the docs site to dev (see [Publish the docs site to dev](#publish-the-docs-site-to-dev)), is the one exception, and it also goes through the script.
 - Use a dev or sandbox account. Do not index company data in it.
-- The dev account also holds stacks of another project, and the copies of other branches. Deploy or destroy only the stacks of your own copy, whose names start with `Rag` and end with your suffix, and never touch the others. The other project's stacks are `IngestionStack`, `AgentStack`, `AuthStack`, `WebStack` and `DocsStack`.
+- The dev account also holds stacks of another project, and the copies of other branches. Deploy or destroy only the stacks of your own copy, whose names start with `AskHiba` and end with your suffix, and never touch the others. The other project's stacks are `IngestionStack`, `AgentStack`, `AuthStack`, `WebStack` and `DocsStack`.
 - Everything deploys to eu-west-1. The code refuses any other region.
 
 ## One copy per branch
@@ -153,7 +153,7 @@ When no terminal is attached, for example in an agent session, CDK cannot ask, s
 ### Check the result
 
 ```bash
-aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')].[StackName,StackStatus]" --output text
+aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'AskHiba')].[StackName,StackStatus]" --output text
 aws stepfunctions list-state-machines --query "stateMachines[?starts_with(name,'$INGESTION_STACK-')].name" --output text
 ```
 
@@ -349,7 +349,7 @@ Each question the wizard sends uses one unit of the daily question cap that the 
 | 2 | Runs `pnpm run quick-check` against the API address, as in the [quick check](#quick-check): a grounded question, a question the docs cannot answer, an empty request and 1 thumbs-up feedback. | The quick check exits 0. The wizard shows its lines, and `refused: true` with 0 citations is the expected result for the question the docs cannot answer. |
 | 3 | Sends one question twice. It reads the daily counter in the system state table after each call. | Both calls got HTTP 200, and the counter moved as the code defines. The API does not remove duplicates: each call spends 1 question, even for the same question. |
 | 4 | Reads the audit log (`/ask-hiba/audit-retrieval`, with your suffix, the record kept of every question) for the 2 questions of stage 3. | Both records exist. It shows each record's `traceId`, `citedUris` and a short summary of `retrievedSources` (the passages the search found). |
-| 5 | Lists every alarm whose name starts with `Rag`, with its state; this includes the alarms of other copies. | The alarms exist. The table shows which alarms fire (`ALARM`). The [alarm runbook](RUNBOOK.md) says what each alarm means. |
+| 5 | Lists every alarm whose name starts with `AskHiba`, with its state; this includes the alarms of other copies. | The alarms exist. The table shows which alarms fire (`ALARM`). The [alarm runbook](RUNBOOK.md) says what each alarm means. |
 | 6 | Optional, asks y/N first. Starts 1 ImportSource run for GitLab and checks it every 10 seconds for up to 3 minutes. | ImportSource ended `SUCCEEDED`. The wizard prints the list of states the run went through. On a failure it also prints the error. |
 
 Stages 1 to 5 only read from AWS, apart from the questions they spend and the 1 feedback item that the quick check writes. Stage 6 starts 1 ImportSource run for GitLab, and its index request starts 1 IndexSource run, `gitlab-<run name>`. With the source mock the run ends in time. With a real source the run can still be running when the wizard stops checking, so a FAIL that says the run is still running is expected. Read both runs as in [Run a sync](#run-a-sync) to see how they end. The wizard never prints a secret.

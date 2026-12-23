@@ -68,7 +68,7 @@ describe('cost widget', () => {
     expect((body.match(/GuardrailArn/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
-  // The grounding guardrail is a custom resource (D-291): its widget must follow that resource's ARN and
+  // The grounding guardrail is a custom resource: its widget must follow that resource's ARN and
   // the published grounding version, not a native guardrail.
   it('binds the grounding text units to the custom resource ARN and the grounding version', () => {
     const { template, body } = build({ modelArn: PRICED });

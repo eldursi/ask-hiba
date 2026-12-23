@@ -1,7 +1,9 @@
 // Drift checks for the repo explorer and the code tour. The pre-commit hook and tests/repo-explorer-drift.test.ts call this.
 // 1. Every file tracked by git (or staged for addition) has an entry in map.json, and every map.json entry names a tracked file or folder.
-// 2. Every symbol that docs/system/code-tour.md pairs with a file path occurs in that file.
-// Run: node scripts/repo-explorer/check.mjs
+// 2. Every symbol in the "key" list of a map.json entry occurs in that file.
+// 3. Every symbol that docs/system/code-tour.md pairs with a file path occurs in that file.
+// A summary that is still the placeholder is a warning (todoSummaries), not a failure.
+// Run: node scripts/repo-explorer/check.mjs. To fix problems 1 and 2's missing entries, run: pnpm run explorer
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,14 +27,25 @@ export const trackedFiles = () =>
     .split('\0')
     .filter((f) => f && existsSync(join(ROOT, f)));
 
-export const mapProblems = (files = trackedFiles()) => {
-  const map = JSON.parse(readFileSync(join(import.meta.dirname, 'map.json'), 'utf8'));
+export const TODO_SUMMARY = 'TODO: describe this file.';
+
+export const readMap = () => JSON.parse(readFileSync(join(import.meta.dirname, 'map.json'), 'utf8'));
+
+/** The text of a repo file, or null when the file is missing or binary. */
+export const readText = (path) => {
+  const file = join(ROOT, path);
+  if (!existsSync(file)) return null;
+  const buf = readFileSync(file);
+  return buf.includes(0) ? null : buf.toString('utf8');
+};
+
+export const mapProblems = (files = trackedFiles(), map = readMap()) => {
   const listed = new Set(map.map((e) => e.path));
   const problems = [];
   for (const f of files) {
     if (!listed.has(f) && !NO_ENTRY.some((re) => re.test(f))) {
       problems.push(
-        `${f}: tracked file has no entry in scripts/repo-explorer/map.json (add an entry with "type": "file" and a short summary)`,
+        `${f}: tracked file has no entry in scripts/repo-explorer/map.json (run pnpm run explorer to add it)`,
       );
     }
   }
@@ -40,11 +53,32 @@ export const mapProblems = (files = trackedFiles()) => {
     const ok = e.type === 'folder' ? files.some((f) => f.startsWith(e.path)) : files.includes(e.path);
     if (!ok)
       problems.push(
-        `${e.path}: map.json entry names ${e.type === 'folder' ? 'a folder' : 'a file'} that git does not track (remove or fix the entry)`,
+        `${e.path}: map.json entry names ${e.type === 'folder' ? 'a folder' : 'a file'} that git does not track (run pnpm run explorer to remove it)`,
       );
   }
   return problems;
 };
+
+/** Entries whose key symbols do not occur in their file. A sync cannot fix these, so they fail the check. */
+export const keyProblems = (map = readMap(), read = readText) => {
+  const problems = [];
+  for (const e of map) {
+    if (e.type === 'folder' || !e.key?.length) continue;
+    const src = read(e.path);
+    if (src == null) continue;
+    for (const symbol of e.key) {
+      const word = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (!new RegExp(`(^|[^\\w$])${word}([^\\w$]|$)`).test(src))
+        problems.push(
+          `${e.path}: key symbol \`${symbol}\` not found in the file (rename it in the "key" list of scripts/repo-explorer/map.json or drop it)`,
+        );
+    }
+  }
+  return problems;
+};
+
+/** Paths of entries that still have the placeholder summary. These are warnings, not failures. */
+export const todoSummaries = (map = readMap()) => map.filter((e) => e.summary === TODO_SUMMARY).map((e) => e.path);
 
 /** Every (path, symbol) pair in the code tour: a backticked path followed by backticked symbols, up to the next path or separator. */
 export const tourPairs = (text = readFileSync(join(ROOT, 'docs/system/code-tour.md'), 'utf8')) => {
@@ -86,9 +120,14 @@ export const tourProblems = (pairs = tourPairs()) => {
   return problems;
 };
 
-export const allProblems = () => [...mapProblems(), ...tourProblems()];
+export const allProblems = () => [...mapProblems(), ...keyProblems(), ...tourProblems()];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const todo = todoSummaries();
+  if (todo.length)
+    console.warn(
+      `Warning: ${todo.length} map.json entries still have the placeholder summary:\n${todo.map((p) => `  - ${p}`).join('\n')}`,
+    );
   const problems = allProblems();
   if (problems.length) {
     console.error(`Repo explorer and code tour checks failed:\n${problems.map((p) => `  - ${p}`).join('\n')}`);

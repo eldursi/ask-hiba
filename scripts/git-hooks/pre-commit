@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # Pre-commit hook (installed by `pnpm install` through the "prepare" script, which sets core.hooksPath).
-# 1. Rebuilds docs/system/repo-explorer.html and stages it when it changed.
-# 2. Blocks the commit when the explorer file map or the code tour has drifted from the code.
+# 1. Runs `pnpm run explorer` logic: adds map.json entries for new files, removes entries for deleted files,
+#    rebuilds docs/system/repo-explorer.html, and stages map.json and the page when they changed.
+# 2. Blocks the commit when a key symbol in map.json or a code tour symbol no longer occurs in its file.
+#    Entries that still say "TODO: describe this file." only print a warning.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-node scripts/repo-explorer/build.mjs >/dev/null
-if ! git diff --quiet -- docs/system/repo-explorer.html; then
-  git add docs/system/repo-explorer.html
-  echo "pre-commit: rebuilt and staged docs/system/repo-explorer.html"
-fi
+node scripts/repo-explorer/sync.mjs
+git add scripts/repo-explorer/map.json docs/system/repo-explorer.html
 
 node scripts/repo-explorer/check.mjs

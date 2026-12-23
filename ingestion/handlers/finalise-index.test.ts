@@ -1,4 +1,4 @@
-// D-265 finalisation: every final indexing outcome goes through `finalise`,
+// Finalisation: every final indexing outcome goes through `finalise`,
 // the commit stays atomic and idempotent, and a metric failure never invalidates a committed
 // result. Ownership records are written by the real writers: `acquireImport` then `takeOver`.
 // The handler body and the start-error list.
@@ -391,7 +391,7 @@ describe('handler', () => {
     await expect(handleFinalise(event({ job: CLEAN }), ENV, clients)).rejects.toMatchObject({ name: 'LockLost' });
   });
 
-  // A throttled Bedrock inspection keeps ownership (D-265); it is not a failure of the run.
+  // A throttled Bedrock inspection keeps ownership; it is not a failure of the run.
   it('a throttled bedrock inspection keeps ownership', async () => {
     const bedrock = new FakeBedrock([new ThrottlingException({ message: 'slow', $metadata: {} })]);
     metrics = new FakeMetrics();

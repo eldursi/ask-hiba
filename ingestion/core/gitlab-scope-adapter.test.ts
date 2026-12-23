@@ -2,7 +2,7 @@
 // behind `fetch` (support/gitlab-api.ts), fake S3 stores and the real scope run (support/adapter-run.ts).
 // Covers: only .md, citation on the default branch, an unchanged project costs 2 calls, a diff is judged on its
 // paths, when to walk the tree, a failed listing keeps everything, a held-back blob is not read again, an
-// inventory drops records of missing keys, a paused listing resumes, `modified_at` from the last commit (D-282),
+// inventory drops records of missing keys, a paused listing resumes, `modified_at` from the last commit,
 // and no body cap.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ListingUnavailable } from './errors.js';
@@ -460,7 +460,7 @@ describe('read', () => {
   });
 });
 
-describe('modified_at is the last commit date of the file (D-282)', () => {
+describe('modified_at is the last commit date of the file', () => {
   const metadataOf = (bucket: Bucket, key: string) =>
     JSON.parse(bucket.text(`gitlab/${PROJECT}/${key}.metadata.json`)!).metadataAttributes;
 

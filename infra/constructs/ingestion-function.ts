@@ -22,7 +22,7 @@ export interface IngestionFunctionProps
   // The entry file in `ingestion/handlers/` (it exports `handler`), e.g. `gitlab-import.ts`.
   readonly entryFile: string;
   // Files written into the bundle root at synth time, as { file name: text }. Lambda env vars hold 4 KB in
-  // total, so a long allowlist ships here, not in `environment` (D-121). The asset hash is the hash of the
+  // total, so a long allowlist ships here, not in `environment`. The asset hash is the hash of the
   // bundle (`AssetHashType.OUTPUT`): a changed list changes the code and redeploys.
   readonly bundledFiles?: Readonly<Record<string, string>>;
 }

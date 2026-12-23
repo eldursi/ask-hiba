@@ -1,5 +1,5 @@
 // The metadata module owns the metadata file: its budget, its bytes,
-// its `deprecated` mark and the trimming of a list attribute until the file fits (D-163).
+// its `deprecated` mark and the trimming of a list attribute until the file fits.
 import { describe, expect, it } from 'vitest';
 import { stableJson } from './formats.js';
 import {

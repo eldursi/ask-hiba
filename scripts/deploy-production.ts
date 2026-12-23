@@ -308,7 +308,7 @@ export const main = (args: string[]): void | Promise<void> => {
   return deployAndReadBack(config);
 };
 
-// CloudFormation cannot see the grounding tier (D-291): check after the deploy that Bedrock kept it.
+// CloudFormation cannot see the grounding tier: check after the deploy that Bedrock kept it.
 export const deployAndReadBack = async (config: DeploymentConfig): Promise<void> => {
   runCdk('deploy', config);
   await assertGroundingGuardrail(config.region, config.context.groundingThreshold);

@@ -1,4 +1,4 @@
-// ImportSource (ADR-0022 as amended by D-265): 1 JSONata definition with 15 top-level states; 1 EventBridge
+// ImportSource (ADR-0022): 1 JSONata definition with 15 top-level states; 1 EventBridge
 // Scheduler schedule per source starts 1 execution with input `{"source": "<name>"}`. No execution waits for
 // another source. An eligible import sends 1 indexing request to IndexSource's SQS queue.
 // Tests: tests/architecture/sync-machines.architecture.test.ts (paths, in the ASL simulator),

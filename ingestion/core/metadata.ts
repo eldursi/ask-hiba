@@ -4,7 +4,7 @@
 import { stableJson } from './formats.js';
 
 // A Bedrock KB on S3 Vectors skips a metadata file over 1 KB silently, with no alarm; more than 35 keys fail
-// that 1 document (D-163). The budget keeps a margin for what Bedrock adds per vector. The 35-key cap never
+// that 1 document. The budget keeps a margin for what Bedrock adds per vector. The 35-key cap never
 // decides: at most 18 keys fit in these bytes.
 const KB_METADATA_CAP_BYTES = 1024;
 export const METADATA_MAX_BYTES = Math.floor((KB_METADATA_CAP_BYTES * 9) / 10); // 921: 10% margin

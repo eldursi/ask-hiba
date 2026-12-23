@@ -14,7 +14,7 @@
 // (`shouldStop`) and on a long `Retry-After` (`wait`); every call makes at least 1 request, so it moves forward.
 //
 // `read` returns the 1 result of the `ScopeAdapter` port. `v` is the blob id; `commit:<head sha>` for a compare path that fails
-// before its blob id is known. The file's `modified_at` is the committed date of its last commit (D-282):
+// before its blob id is known. The file's `modified_at` is the committed date of its last commit:
 // 1 commit read per distinct commit and call.
 import { ListingUnavailable, PermanentDocumentError } from './errors.js';
 import { buildMetadata, cleanMarkdown, inScope, type SourceDoc } from './gitlab-content.js';

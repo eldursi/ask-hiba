@@ -238,7 +238,7 @@ describe('AnswerPolicy', () => {
   // Non-answer check: every answer comes from answer generation, so the check runs on every
   // grounded answer when it is wired.
 
-  // D-294: the User reads the model's own reply, the turn still counts as refused, and no citation ships.
+  // The User reads the model's own reply, the turn still counts as refused, and no citation ships.
   it('counts a grounded non-answer as refused but shows the model reply with no citations', async () => {
     const steps = [{ step: 0, type: 'non-answer-check', detail: 'NO_ANSWER' }];
     const policy = new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(false, steps));

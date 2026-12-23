@@ -30,7 +30,7 @@ The API returns 429 for both causes, a Spend stop block and a cap block. Every a
 
 Each request gets a trace id, which is the API Gateway request id or a generated UUID. The audit record, the entry the system writes for each request, carries the trace id.
 
-The cap is a deployment setting. The value is configurable; the [configuration reference](../deploy/configuration-reference.md#optional-context-keys) gives its default and where it is set. When we synthesise the stack (build the CloudFormation template), the stack reads the cap from the CDK context, or uses that default when the context is absent, and writes it to the environment of the query Lambda. When the Lambda starts a new instance, it requires that value and fails when it is absent. Only dev uses the default: production must set the cap in its deployment config, and the config parser refuses a production config without it.
+The cap is a deployment setting. The value is configurable; the [configuration reference](../deploy/configuration-reference.md#optional-context-keys) gives its default and where it is set. When we synthesise the stack (build the CloudFormation template), the stack reads the cap from the CDK context, or uses that default when the context is absent, and writes it to the environment of the query Lambda. When the Lambda starts a new instance, it requires that value and fails when it is absent. Only a dev deploy without a deployment config uses the default: the config parser refuses every deployment config without the cap, production included.
 
 We accept one gap. The state can change between the read and the update, which are one round trip and a few milliseconds apart. In that gap, at most 1 question per running Lambda passes.
 
@@ -87,7 +87,7 @@ The [shared areas table](../system/aws-resources.md#sharing-the-aws-account) lis
 - The system cannot break down cost by team, and one team can use the whole daily cap. The cost guard stays small: it makes 2 DynamoDB requests and keeps 1 shared counter.
 - AWS Budgets notifies late, so the budgets are not the real-time limit. After the monthly budget reaches 100 %, the Owner must reset the Spend stop by hand, and until the month ends only the cap and the alerts protect spend.
 - The accepted gap lets at most 1 question per running Lambda pass between the read and the update.
-- Production fails to deploy without the cap value.
+- A deployment config without the cap value fails to parse, so production fails to deploy without it.
 - Because the budgets see only tagged spend, the other project cannot set the Spend stop. A missing tag activation is a silent failure, but Cost Explorer shows it: if the project's tagged spend is absent, the tag is not active.
 - The 2 projects still share quotas, concurrency and IAM, and the default anomaly monitor also sees the other project's spend.
 - We revisit this decision if the cost of one answer starts to vary widely, if a late budget notification causes real overspend, if we need cost reported or limited per team, or if the 2 projects move to separate AWS accounts.

@@ -19,7 +19,7 @@ The status read never blocks an answer. If DynamoDB returns an error, or does no
 
 Every answer and refusal carries 3 facts about the index:
 
-- The update time is the oldest capture time among the Last complete syncs of the sources, that is, the time at which each sync captured its content. We read it when the answer is built. It is unknown when any source has no readable record or the status read fails.
+- The update time is the oldest capture time among the Last complete syncs of the sources, that is, the time at which each sync captured its content. We read it when the answer is built. It is unknown when any source has no readable record, when its capture time is more than 30 seconds in the future, when its indexed time is more than 30 seconds in the future or earlier than its capture time by more than 30 seconds, or when the status read fails.
 - The index counts as stale when the update time is unknown or older than the warning age, the number of hours after which we call the index stale.
 - The index counts as partial when a source recorded in the DynamoDB sync state that it could not update some items. A failed status read reports it as not partial.
 

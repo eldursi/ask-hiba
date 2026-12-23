@@ -1,6 +1,6 @@
 // Confluence content: the stored HTML document, its object key and its metadata file. The body is
 // Confluence's `export_view` HTML: macros are rendered on the server and links are absolute. It is
-// stored as is and parsed by the Bedrock default parser; nothing is converted (D-126). Identical input
+// stored as is and parsed by the Bedrock default parser; nothing is converted. Identical input
 // gives identical text, because the content SHA gates rewrites.
 import { trimTextStart } from './formats.js';
 import { fitsBudget, parseEpoch, serializeMetadata, type Attributes } from './metadata.js';

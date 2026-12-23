@@ -155,7 +155,7 @@ describe('shared importer code: one deployment per source', () => {
     ).toHaveLength(2);
   });
 
-  it('no importer writes a DynamoDB item: no exact index exists (D-268)', () => {
+  it('no importer writes a DynamoDB item: no exact index exists', () => {
     for (const { fn } of IMPORTERS) {
       const policy = JSON.stringify(policyOf(fn)!.Properties);
       expect(policy).not.toMatch(/dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem)/);

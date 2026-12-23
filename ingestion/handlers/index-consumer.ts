@@ -1,4 +1,4 @@
-// SQS consumer of indexing requests (ADR-0022, D-265).
+// SQS consumer of indexing requests (ADR-0022).
 //
 // 1 message is 1 indexing request (`indexRequest` in contracts/sync-protocol.contract.json), sent by
 // ImportSource after a usable import. The consumer reads only `source` and `importId` and starts 1 IndexSource

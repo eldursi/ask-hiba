@@ -16,7 +16,7 @@ describe('architecture: corpus → KB data source → ingestion wiring', () => {
   // AGENTS.md rule 12: the KB and its data sources are native CloudFormation resources.
   // No stack holds a Lambda-backed custom resource for a KB. Bedrock custom resources exist only where
   // CloudFormation has no property: the invocation-logging setting (only with `invocationLogging=on`)
-  // and the grounding guardrail, whose Standard tier CloudFormation cannot set (ADR-0008 amendment, D-291).
+  // and the grounding guardrail, whose Standard tier CloudFormation cannot set (ADR-0008).
   it('provisions the KB and one data source per indexed prefix natively, with no custom resource', () => {
     dev.ingestion.resourceCountIs('AWS::Bedrock::KnowledgeBase', 1);
     dev.ingestion.resourceCountIs('AWS::Bedrock::DataSource', 2); // gitlab/ + confluence/

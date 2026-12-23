@@ -1,4 +1,4 @@
-// The inspections of ownership recovery and safe release (D-265): Step Functions DescribeExecution and
+// The inspections of ownership recovery and safe release: Step Functions DescribeExecution and
 // Bedrock GetIngestionJob or ListIngestionJobs. Only service and connection errors become `InspectionFailed`;
 // any other error is a coding error and propagates.
 import {

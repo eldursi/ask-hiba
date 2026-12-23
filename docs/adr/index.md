@@ -25,9 +25,9 @@ The numbers have gaps because a number is never reused: when we merge or retire 
 
 - [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md): the system is 2 CloudFormation stacks, ingestion and retrieval, around a classic Bedrock Knowledge Base on an S3 vector bucket that we own, declared as native CloudFormation resources.
 - [ADR-0020](0020-api-authentication-is-deferred.md): API authentication is deferred.
+- [ADR-0024](0024-the-application-keeps-its-data-in-3-dynamodb-tables.md): the application keeps its data in 3 DynamoDB tables.
 - [ADR-0028](0028-aws-names-and-endpoint-discovery-use-ask-hiba.md): AWS names and endpoint discovery use ask-hiba.
 - [ADR-0029](0029-documentation-is-served-from-s3-through-the-query-api.md): documentation is served from S3 through the query API.
-- [ADR-0024](0024-the-application-keeps-its-data-in-3-dynamodb-tables.md): the application keeps its data in 3 DynamoDB tables.
 
 ## Code rules
 

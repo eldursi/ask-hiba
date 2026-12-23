@@ -1,4 +1,4 @@
-// Architecture test (ADR-0022, D-265): `source#<source>` has 1 writer,
+// Architecture test (ADR-0022): `source#<source>` has 1 writer,
 // ingestion/aws/source-lock.ts, called only by FinaliseResult. `lock#<source>` has 2: source-lock.ts acquires and takes
 // over ownership (the acceptance Lambda) and commits or releases it (FinaliseResult); ImportSource only marks
 // it draining and releases it natively, with the conditions of contracts/source-record.contract.json.

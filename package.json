@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:coverage:ingestion": "vitest run ingestion --coverage",
     "synth": "cdk synth --quiet",
+    "explorer": "node scripts/repo-explorer/sync.mjs",
     "quick-check": "node scripts/quick-check.mjs",
     "eval:live": "node eval/run_live_eval.mjs",
     "eval:score": "tsx eval/score-cli.ts",

@@ -242,7 +242,7 @@ export const QUERY_SETTINGS = {
     readBy: 'src/implementations/serving/entry.ts (browser origin check) and the API CORS route',
   }),
   guardrailId: row(text, { env: 'GUARDRAIL_ID', presence: 'required', readBy: 'GuardrailsGrounding' }),
-  // A new version is cut per grounding policy change: threshold, messages or profile (D-291).
+  // A new version is cut per grounding policy change: threshold, messages or profile.
   guardrailVersion: row(text, { env: 'GUARDRAIL_VERSION', presence: 'required', readBy: 'GuardrailsGrounding' }),
   ioGuardrailId: row(text, { env: 'IO_GUARDRAIL_ID', presence: 'required', readBy: 'ConverseGeneration' }),
   ioGuardrailVersion: row(text, { env: 'IO_GUARDRAIL_VERSION', presence: 'required', readBy: 'ConverseGeneration' }),
@@ -343,7 +343,7 @@ export const QUERY_SETTINGS = {
     readBy: 'createQueryGuardrails (the grounding guardrail)',
   }),
   // The input-output guardrail's tier; `standard` routes it through the EU guardrail profile. The grounding
-  // guardrail is always Standard (D-291).
+  // guardrail is always Standard.
   guardrailTier: row(oneOf(GUARDRAIL_TIERS), {
     context: 'guardrailTier',
     presence: 'optional',

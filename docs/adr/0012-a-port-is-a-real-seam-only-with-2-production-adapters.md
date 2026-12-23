@@ -35,7 +35,7 @@ We considered a rule that counts a fake as a second adapter. We did not choose i
 - A fake never makes a port a real seam, so the test does not report false seams.
 - Every boundary port needs 1 production adapter and 1 fake, and the architecture test fails when a fake is missing.
 - In the query code, no port is a real seam, so no port offers a way to substitute another system in production. A second production adapter turns a boundary port into a real seam.
-- Ingestion has a real seam for sources: the GitLab and Confluence adapters are 2 production adapters behind the one scope engine ([ADR-0025](0025-ingestion-runs-on-nodejs.md)).
+- Ingestion has a real seam for sources: the GitLab and Confluence adapters are 2 production adapters behind the one scope engine (`ingestion/core/scope-run.ts`, described in the [code reference](../system/code.md)).
 - We revisit this decision if the test cannot tell a fake from a production adapter, or if a port gains 2 production adapters and needs its own check.
 
 ## Where it lives

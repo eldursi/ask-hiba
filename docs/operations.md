@@ -647,7 +647,7 @@ Retained resources keep costing money and keep their data, which includes person
    6. `aws logs delete-log-group --log-group-name /ask-hiba/audit-retrieval`, and the same for `/ask-hiba/bedrock-invocations` if it exists. Then `aws kms schedule-key-deletion --key-id <id> --pending-window-in-days 7` for the invocation log key.
    7. Delete the Knowledge Base role in IAM and the docs bucket if they exist.
 
-Leave the `CDKToolkit` stack, because every later deploy to the account needs it. Never delete a stack whose name does not start with `Rag`.
+Leave the `CDKToolkit` stack, because every later deploy to the account needs it. Never delete a stack whose name does not start with `AskHiba`.
 
 ## Review the Non-answer check
 

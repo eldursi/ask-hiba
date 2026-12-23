@@ -1,4 +1,4 @@
-// D-265: scheduled ownership checks recover or skip without stopping
+// Scheduled ownership checks recover or skip without stopping
 // operations. Every held record is written by the real writers: acquireImport and takeOver.
 // `markDraining` stands in for ImportSource's native MarkLockDraining update, `recordJob` for IndexSource's
 // native SaveJobIdOnLock.

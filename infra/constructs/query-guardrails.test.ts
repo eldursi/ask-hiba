@@ -1,6 +1,6 @@
 // createQueryGuardrails (infra/constructs/query-guardrails.ts): the query role may ApplyGuardrail on both
 // guardrails it builds, so neither the grounding check nor the in-call guardrail is denied at runtime.
-// The grounding guardrail always runs on the Standard tier through the EU guardrail profile (D-291), so
+// The grounding guardrail always runs on the Standard tier through the EU guardrail profile, so
 // the query role also needs ApplyGuardrail on that profile in each of its destination Regions.
 import { describe, it, expect } from 'vitest';
 import { guardrailProfileDestinations } from '../model-region-check.js';

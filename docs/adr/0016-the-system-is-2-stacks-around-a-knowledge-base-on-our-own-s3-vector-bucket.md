@@ -43,7 +43,7 @@ The [answer path](../system/answering.md) and the [question path reference](../s
 
 Hybrid search alone finds identifiers and exact strings such as error codes. The chat, the Backstage widget where people ask questions, shows no "Related pages" links.
 
-We can add a reranker, a model that reorders retrieved passages by relevance. When a deploy sets a reranker model, the query Lambda sends the best matching passages from S3 Vectors to Rerank, the Bedrock API that reorders passages, and passes the most relevant ones to Converse. The [configuration reference](../deploy/configuration-reference.md) lists the settings and defaults for the counts. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
+We can add a reranker, a model that reorders retrieved passages by relevance. When a deploy sets a reranker model, the query Lambda sends the best matching passages from S3 Vectors to Rerank, the Bedrock API that reorders passages, and passes the most relevant ones to Converse. The [configuration reference](../deploy/configuration-reference.md) lists the settings and defaults for the counts. The reranker is Cohere Rerank 3.5 (`cohere.rerank-v3-5:0`) in eu-central-1, set by the `rerankerModelArn` context key. No reranker model exists in eu-west-1.
 
 The counts follow Anthropic's contextual retrieval write-up; we use its reranking step and do not use its contextual embeddings. We use these counts without our own measurement.
 

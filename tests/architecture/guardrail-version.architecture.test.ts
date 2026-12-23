@@ -92,8 +92,8 @@ describe('architecture: grounding threshold cuts a new guardrail version', () =>
   });
 });
 
-// The grounding guardrail runs on the Standard tier through the EU guardrail profile (ADR-0008 amendment,
-// D-291). CloudFormation's AWS::Bedrock::Guardrail cannot set the grounding tier, so an AwsCustomResource
+// The grounding guardrail runs on the Standard tier through the EU guardrail profile (ADR-0008).
+// CloudFormation's AWS::Bedrock::Guardrail cannot set the grounding tier, so an AwsCustomResource
 // creates, updates and deletes it, and sends the full policy, tier included, on every update (an update
 // without tierConfig resets the tier to CLASSIC). A second, native guardrail screens the question (prompt
 // attack, content filters) and masks PII in the answer, in-call on Converse; context guardrailTier sets its

@@ -77,7 +77,7 @@ export const FRESHNESS_ALARM_EVALUATION_PERIODS = Math.ceil(
 export const FRESHNESS_ALARM_WINDOW_HOURS = FRESHNESS_ALARM_EVALUATION_PERIODS * FRESHNESS_ALARM_PERIOD.toHours();
 
 /**
- * The importer `Duration` alarm (D-266), the only early warning before a timeout. A busy call stops at a
+ * The importer `Duration` alarm, the only early warning before a timeout. A busy call stops at a
  * checkpoint once `TIME_MARGIN_MS` (120 s, contracts/runtime-constants.ts) is left, so every busy call runs
  * to about 900 - 120 = 780 s. The alarm must sit above that point (or every busy call trips it) and below the
  * timeout: 840 s, 60 s before the timeout. tests/architecture/sync-alarms imports the TypeScript constant.

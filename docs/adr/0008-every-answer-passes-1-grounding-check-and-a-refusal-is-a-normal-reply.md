@@ -34,7 +34,7 @@ After grounding passes, the non-answer check asks a model for 1 word, `ANSWERED`
 
 The [Answer policy stage](../system/question-path-reference.md#stage-8-answer-policy) and [Chat messages](../system/chat-messages.md) give the text that a refused turn shows. A refused turn is stored in the conversation with an empty answer and no sources.
 
-A second guardrail, the input-output guardrail, runs in the generation call. It has no grounding filter, so the answer policy stays the only grounding check. It blocks prompt attacks and harmful content in the question and masks personal data in the answer; [AWS resources](../system/aws-resources.md#2-amazon-bedrock-guardrails) lists its filters. A deployment setting chooses its tier (see the Where it lives table), and the grounding guardrail is always Standard. A change to either guardrail's settings creates a new version, and an architecture test pins both versions.
+A second guardrail, the input-output guardrail, runs in the generation call. It has no grounding filter, so the answer policy stays the only grounding check. It blocks prompt attacks and harmful content in the question and masks personal data in the answer; [AWS resources](../system/aws-resources.md#amazon-bedrock-guardrails) lists its filters. A deployment setting chooses its tier (see the Where it lives table), and the grounding guardrail is always Standard. A change to either guardrail's settings creates a new version, and an architecture test pins both versions.
 
 This decision does not cover the index status read, which never stops an answer.
 

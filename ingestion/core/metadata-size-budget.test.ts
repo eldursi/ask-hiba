@@ -85,7 +85,7 @@ describe('MetadataFitsTheBudget', () => {
   });
 
   it('gitlab charges the path once inside the url', () => {
-    // repo and path are not their own attributes (D-44): url already holds both, so a deeper path
+    // repo and path are not their own attributes: url already holds both, so a deeper path
     // costs its length once, not twice.
     const extra = 'docs/runbooks/oncall/';
     const [short] = sizeAndKeys(gitlab('g/r', 'a.md', 'T'));

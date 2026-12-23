@@ -84,7 +84,7 @@ export class AnswerPolicy {
     }
 
     // Grounding confirmed the answer is faithful, but a faithful "I couldn't find this in the docs"
-    // is a non-answer that counts as refused and ships with no citation (D-294). The User reads the model's
+    // is a non-answer that counts as refused and ships with no citation. The User reads the model's
     // own reply, not REFUSAL_TEXT. Refuse only on an explicit non-answer verdict; a non-answer check outage lets the request continue unchecked, because grounding already ran.
     if (this.nonAnswerCheck) {
       const judged = await this.nonAnswerCheck.assess(question, answerText);

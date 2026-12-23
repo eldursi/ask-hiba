@@ -2,10 +2,10 @@
 // implementation on the shared importer code). It writes employee-readable pages to the corpus
 // bucket with SHA-gated writes and marks removals. The ImportSource machine invokes it with 1 call
 // `{source, projectOrSpace, owner}` per Map item; it has no schedule of its own and starts no KB job.
-// The allowlist ships as a bundled file (D-121); `loadAllowlist` (ingestion/aws/allowlist.ts) refuses a missing or
+// The allowlist ships as a bundled file; `loadAllowlist` (ingestion/aws/allowlist.ts) refuses a missing or
 // empty list at cold start, so an importer with no configured project or space refuses the request.
-// `importerFunction` builds the Lambda (on `ingestionFunction`): its `concurrency` setting (default 1, limited by
-// D-267), a bounded-retention log group, and ops alarms on its `Errors`, its `Duration` (IMPORT_DURATION_ALARM,
+// `importerFunction` builds the Lambda (on `ingestionFunction`): its `concurrency` setting (default 1),
+// a bounded-retention log group, and ops alarms on its `Errors`, its `Duration` (IMPORT_DURATION_ALARM,
 // 840 s), and 2 logged events (held-back document, unreadable project or space). The sync machines invoke it
 // synchronously; it starts no KB job and has no DLQ.
 import { Duration } from 'aws-cdk-lib';

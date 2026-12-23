@@ -29,7 +29,7 @@ Each source runs its own import on a schedule, and a finished import hands over 
 
 The design follows these rules:
 
-1. Each source has one lock. A single record per source names the run that holds the lock, which is either an import or an index execution. When an import starts, it locks the source, so that only one sync of that source runs at a time. If another run holds the lock, the scheduled run ends as skipped and sends no email. When the index workflow accepts an index request, it moves the same record from the import to the index run. A rejected request never takes a free or expired record from another run. The lock expires after a fixed time, and nothing renews it.
+1. Each source has one lock. A single record per source names the run that holds the lock, which is either an import or an index execution. When an import starts, it locks the source, so that only one sync of that source runs at a time. If another run holds the lock, the scheduled run ends as skipped and sends no email. When the index workflow accepts an index request, it moves the same record from the import to the index run. A rejected request never takes a free or expired record from another run. The lock expires after a fixed time, which is fixed when the execution starts: 12 hours plus a 30-minute handoff allowance for an import and 24 hours for an index run. Nothing renews it.
 2. Recovery inspects Bedrock before it takes over. An expired lock does not show that a Bedrock job stopped. When a previous index run has ended, the next schedule reads the recorded job, or lists the active jobs of that source, and takes over only when no job runs. No step stops a job or an execution, and an uncertain job start is not repeated.
 3. Conditional writes protect the data. The owner mark is a marker in the state file of a project or space that names the one call allowed to write it, and every write to that file is conditional on the file not having changed. An unsafe import waits for a fixed time, which we call the drain, so that late writes finish, then releases the lock and sends 1 email. When the release fails too, the email keeps the import error and adds the release error.
 
@@ -78,3 +78,8 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 | What | Where |
 | --- | --- |
 | Import workflow and index workflow | Step Functions `ImportSource` and `IndexSource` |
+| Import workflow definition | `infra/constructs/import-machine.ts` |
+| Index workflow definition and queue | `infra/constructs/index-machine.ts` |
+| Execution limits and lock expiry times | `infra/constructs/sync-timing.ts` |
+| Source lock record | `ingestion/aws/source-lock.ts` |
+| Queue consumer that starts the index workflow | `ingestion/handlers/index-consumer.ts` |

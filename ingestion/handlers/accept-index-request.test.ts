@@ -1,5 +1,5 @@
 // The acceptance Lambda: the indexing request's validation and ownership
-// boundary, and ImportSource's scheduled acquisition (D-265 reuses this Lambda for both), the handler
+// boundary, and ImportSource's scheduled acquisition (the same Lambda serves both), the handler
 // body over fakes (env, wiring, a throttled AWS call is a named error) and the SDK error mapping.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-bedrock-agent';
@@ -478,7 +478,7 @@ describe('handler', () => {
     expect(table.get('lock#gitlab')?.lockOwner).toBe('import#run-1');
   });
 
-  // A throttled Bedrock or Step Functions inspection is a failed inspection: the schedule skips (D-265). It is not a failure of the run, so there is nothing to retry.
+  // A throttled Bedrock or Step Functions inspection is a failed inspection: the schedule skips. It is not a failure of the run, so there is nothing to retry.
   it('a throttled inspection skips the schedule', async () => {
     const table = new FakeControlTable();
     await imported(table);

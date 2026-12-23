@@ -82,7 +82,7 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
       expect(a.AlarmActions && a.AlarmActions.length > 0, `${a.MetricName} alarm has no SNS action`).toBe(true);
   });
 
-  // 3a. D-265 (plan section 4): the last complete sync metric is published inside FinaliseResult (FinaliseFn),
+  // 3a. The last complete sync metric is published inside FinaliseResult (FinaliseFn),
   // after the commit only, best effort (the order is tested in ingestion/handlers/finalise-index.test.ts).
   // No machine publishes it.
   it('publishes the freshness metric from the finalisation Lambda only, in its own namespace', () => {
@@ -183,7 +183,7 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     }
   });
 
-  // 8. D-266: a busy importer call runs until TIME_MARGIN_MS is left (contracts/runtime-constants.ts), so
+  // 8. A busy importer call runs until TIME_MARGIN_MS is left (contracts/runtime-constants.ts), so
   // every busy call reaches timeout - margin. The alarm must sit above that point and below the timeout.
   // The test imports the TypeScript constant: the worker and this test read the same value.
   it('alarms each importer Duration above the worker stop point (timeout - TIME_MARGIN_MS) and below the timeout', () => {

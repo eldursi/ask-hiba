@@ -103,7 +103,7 @@ export const grantCovers = (resource: unknown, arn: string): boolean =>
       .join('.*')}$`,
   ).test(arn);
 
-// The grounding guardrail's AwsCustomResource calls (ADR-0008 amendment, D-291), parsed back from the
+// The grounding guardrail's AwsCustomResource calls (ADR-0008), parsed back from the
 // template. CDK serialises each call as a JSON string; a CloudFormation token inside it (the account,
 // a Region) becomes a Fn::Join part, rendered here as the placeholder TOKEN so the JSON parses.
 export type SdkCall = {

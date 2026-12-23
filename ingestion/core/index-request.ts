@@ -1,4 +1,4 @@
-// The indexing request (ADR-0022, D-265): the SQS message ImportSource sends after a usable import. The
+// The indexing request (ADR-0022): the SQS message ImportSource sends after a usable import. The
 // contract is `indexRequest` in contracts/sync-protocol.contract.json: exactly 5 keys. The import owner is
 // `import#<importId>` (`importId` is the ImportSource execution name). The consumer, the acceptance and the
 // finalisation all check a request with `parseIndexRequest`.

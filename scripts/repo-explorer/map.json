@@ -1077,8 +1077,8 @@
     "details": "It checks that only the explicit production stack pair is allowed and that generation settings, source import, index age warning, refusal alarm settings, conversation window, budgets and model ARNs are validated and emitted as CDK context. A config without embeddingModelArn is refused.",
     "key": [
       "permits only the explicit production stack pair",
-      "validates generation settings",
-      "validates sourceImport as JSON"
+      "validates and emits generationTemperature and generationMaxTokens when present",
+      "validates and emits sourceImport as JSON when present"
     ]
   },
   {
@@ -1107,10 +1107,10 @@
     "summary": "Unit tests for the deploy-time model Region check.",
     "details": "Every Region a model call can reach must be an allowed European Region. The default set is the 6 EU Regions the eu. profiles use, and London and Zurich are refused. Application profiles are resolved to their destinations.",
     "key": [
-      "defaults to the 6 EU Regions",
-      "refuses eu-west-2 and eu-central-2",
-      "refuses a profile with a destination outside the set",
-      "passes an application profile with allowed destinations"
+      "defaults the allowed set to the 6 EU Regions the eu. profiles route to",
+      "refuses a profile with any destination outside the allowed regions",
+      "refuses %s by default: London and Zurich are not EU",
+      "passes an application profile whose destinations are all allowed"
     ]
   },
   {
@@ -1201,9 +1201,9 @@
     "details": "The schedule exists only when the deploy sets evalSchedule, because each run uses daily-cap units. The test also checks the runner's log read permission, that a bad schedule fails at synth and that the bundle copies the company evaluation files when eval/company holds them, and the sample files otherwise.",
     "key": [
       "is absent unless the deploy asks for it",
-      "runs on the configured schedule without retries",
+      "runs the runner Lambda on the configured schedule without retries",
       "may read the audit log",
-      "rejects an invalid schedule"
+      "rejects a schedule that is not a rate or cron expression at synth time"
     ]
   },
   {
@@ -1219,10 +1219,10 @@
     "summary": "Checks the feedback email: a Pipe from the feedback table stream to the ops topic, 1 email per thumbs-down.",
     "details": "The test checks 1 Pipe, 1 filter on verdict down, retries and a dead-letter queue, a message template with 4 fields and a role that can only read the stream and publish.",
     "key": [
-      "exactly 1 Pipe reads the stream",
-      "exactly 1 filter: verdict = down",
-      "stream settings and DLQ",
-      "role trusts only pipes.amazonaws.com"
+      "exactly 1 Pipe reads the table stream and publishes to the ops topic",
+      "exactly 1 filter: NewImage.verdict = down",
+      "stream settings: LATEST, batch 1, 2 retries, record age 1 h, the DLQ",
+      "the role trusts pipes.amazonaws.com from this account and only reads the stream, publishes and sends to the DLQ"
     ]
   },
   {
@@ -1239,7 +1239,7 @@
     "details": "It checks the 5 states, that the import continues past 8 batches, that a Retry-After delay is waited in full and that a document read failure does not abort the Map. A write failure is never repeated, and only a refused call is retried.",
     "key": [
       "has the 5 approved states",
-      "continues beyond eight batches",
+      "keeps starting batches while the importer reports more, then returns the completed import",
       "waits for the full requested delay",
       "retries only a refused call"
     ]
@@ -1259,8 +1259,8 @@
     "key": [
       "runs the 3 control Lambdas at 256 MB",
       "has the 10 states",
-      "clean path: accept, start, poll, finalise",
-      "SaveJobIdOnLock writes only while owned"
+      "the clean path: accept, start natively, poll until the job ends, finalise; no renewal, no search",
+      "SaveJobIdOnLock writes the job id to the ownership record, only while this execution owns it"
     ]
   },
   {
@@ -1285,14 +1285,14 @@
     "type": "file",
     "summary": "The import workflow (AWS Step Functions) that imports one source and requests indexing.",
     "details": "A 15-state machine started by one EventBridge Scheduler schedule per source (off until context syncSchedulesEnabled is true). It takes ownership of the source, imports each project or space in parallel, runs cleanup and sends one indexing request to the index workflow SQS queue. It emails the ops topic on failure.",
-    "key": ["The import workflow"]
+    "key": ["ImportSource"]
   },
   {
     "path": "infra/constructs/index-machine.ts",
     "type": "file",
     "summary": "The index workflow (AWS Step Functions) and SQS queue that start and watch knowledge base ingestion jobs.",
     "details": "A 10-state machine takes each indexing request from an SQS queue, starts one Bedrock ingestion job, polls it and finalises the result. It creates the queue, a dead-letter queue, the consumer, acceptance and finalisation Lambdas and the freshness alarms.",
-    "key": ["The index workflow"]
+    "key": ["IndexSource"]
   },
   {
     "path": "infra/constructs/invocation-logging-construct.test.ts",
@@ -1303,7 +1303,7 @@
       "is off unless the context turns it on",
       "rejects a value that is not on or off",
       "writes to a KMS-encrypted log group kept 30 days",
-      "trusts only this account's Bedrock"
+      "lets only this account's Bedrock assume the delivery role"
     ]
   },
   {
@@ -1364,8 +1364,8 @@
     "summary": "Checks that the query role may ApplyGuardrail on both guardrails it builds.",
     "details": "Without this grant the guardrail grounding check or the in-call guardrail would be denied at runtime. The test also checks the EU guardrail profile in each destination Region.",
     "key": [
-      "grants ApplyGuardrail on both guardrails",
-      "grants it on the EU guardrail profile in every destination Region"
+      "query guardrails: ApplyGuardrail grant",
+      "grants bedrock:ApplyGuardrail on the EU guardrail profile in every destination Region, on the default context"
     ]
   },
   {
@@ -1393,8 +1393,8 @@
     "summary": "Checks that importer allowlists go into the bundle as JSON files, not as environment variables, and the 960-project import map.",
     "details": "Lambda environment variables are capped at 4 KB, so a 960-project list would not fit. The test checks that large lists synthesize, stay out of the environment and sit next to index.js, each in its own importer. It runs a real bundle. It also runs the ImportSource machine with 960 projects at concurrency 5 and checks that each project gets 1 child execution.",
     "key": [
-      "synthesises a 960-project list and a 127-space list",
-      "keeps lists out of the Lambda environment",
+      "ImportSource with 960 projects at concurrency 5 (Distributed Map)",
+      "keeps the lists out of the Lambda environment, which stays far below 4 KB",
       "gives each importer only its own list"
     ]
   },
@@ -1432,13 +1432,13 @@
     "summary": "Pins the sync timing numbers and the relations between them.",
     "details": "It covers the machine timeouts of 12 and 24 hours, the ownership expiries, the queue handoff and the bounded retry windows. Deployed values are checked in the sync-cadence test. It also checks that one importer step finishes before the stop point, so healthy runs do not trip the duration alarm: a step is documents times requests times 60 times concurrency over requests per minute, with 60 seconds of headroom, and a concurrency too high for the default rate is refused.",
     "key": [
-      "The import workflow 12 h, the index workflow 24 h",
-      "ownership expiry values",
+      "ImportSource times out after 12 h, IndexSource after 24 h; the importer Task timeout is above the Lambda timeout",
+      "import ownership: start + 12 h + 30 min (45,000 s); index ownership: start + 24 h",
       "queue handoff covers every SQS receive",
       "bounded retriers",
-      "headroom is 840 - 780 = 60 s",
-      "a GitLab document costs 2 requests, Confluence 1",
-      "too-high concurrency is refused"
+      "the headroom is the alarm threshold minus the planned stop point: 840 - 780 = 60 s",
+      "a GitLab document costs 2 source requests (file and commit), a Confluence page 1",
+      "a concurrency that is too high for the default rate is refused, naming the setting"
     ]
   },
   {
@@ -1468,9 +1468,9 @@
     "summary": "Unit tests for the Budget watcher Lambda with a fake DynamoDB client.",
     "details": "It checks that only an AWS Budgets notification for this account, on the budget topic, engages the Spend stop; that an engage writes the item the cost guard reads; and that a declined message is logged once with its reason. No AWS call is made.",
     "key": [
-      "writes the Spend stop item",
-      "does NOT engage on a different account",
-      "logs one UNRECOGNISED line with the reason"
+      "engages on a genuine Budgets notification for this account",
+      "does NOT engage on a Budgets notification for a DIFFERENT account",
+      "logs 1 unrecognised line with the reason when it declines to engage"
     ]
   },
   {
@@ -1501,8 +1501,7 @@
     "details": "It runs the bundled cases against a fake query API, checks the logged result and the exit code, and checks that a missing setting is named before any request.",
     "key": [
       "runs the bundled cases against /query and logs the result with exit code 0",
-      "returns exit code 1 when a category falls below its pass mark",
-      "names a missing setting before any request"
+      "returns exit code 1 when a category falls below its pass mark"
     ]
   },
   {
@@ -1518,8 +1517,8 @@
     "summary": "Tests the SourceMock scenarios that change fake content between dev sync runs.",
     "details": "The MOCK_SCENARIO variable edits, deletes or renames files and pages. The test checks each switch on the raw answer and through the real ingestion source clients over a fake fetch.",
     "key": [
-      "without MOCK_SCENARIO keeps static data",
-      "fails loudly on a non-JSON scenario",
+      "without MOCK_SCENARIO keeps the static data",
+      "fails loudly on a scenario that is not JSON",
       "changes a file text and its blob id",
       "renames a file"
     ]
@@ -1530,9 +1529,9 @@
     "summary": "Tests SourceMock, the fake GitLab and Confluence APIs used for a dev sync test.",
     "details": "It checks the paths the ingestion clients call, 404 answers for unknown projects, the optional delay and the 429 windows that test rate limiting. It also checks the wiring: the importers point at the mock only with the flag, and a production build refuses it.",
     "key": [
-      "delays GitLab only when enabled",
+      "delays GitLab only when the dev mock delay is enabled",
       "answers head, tree and file reads",
-      "answers the space and page reads for ENG"
+      "answers the space, page listing, labels and page reads for ENG"
     ]
   },
   {
@@ -1652,6 +1651,13 @@
     "type": "file",
     "summary": "The explorer page without its data: layout, styles, the 7 views and the scripts.",
     "details": "Holds the 2-row header with the site logo, the light and dark toggle that follows the docs site and the view tabs, the Overview, the Ask a question view (a mockup of the Backstage chat that plays the question player), the Sync and Ops and alarms views, which draw their players from players.js, People and journeys, the code that draws the Files tree, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
+    "key": []
+  },
+  {
+    "path": "scripts/repo-explorer/sync.mjs",
+    "type": "file",
+    "summary": "Brings scripts/repo-explorer/map.json in line with the files git tracks, then rebuilds the explorer page.",
+    "details": "",
     "key": []
   },
   {
@@ -2187,7 +2193,7 @@
     "type": "file",
     "summary": "Keeps 1 DynamoDB lock record per source so only 1 import or index run writes at a time.",
     "details": "The import workflow acquires the lock before its first write, the index workflow takes it over, and the finalisation commits the last complete sync and releases it. A held lock is recovered only when its execution has ended and recovery is safe. It talks to the control table in DynamoDB.",
-    "key": ["DynamoSourceLock", "LockTimes", "NO_ACQUIRE_TIMES"]
+    "key": ["DynamoSourceLock", "LockTimes"]
   },
   {
     "path": "ingestion/aws/state-store.ts",
@@ -3191,7 +3197,7 @@
     "summary": "Tests the judge span builder and scoring with a fake client and no AWS call.",
     "details": "It checks the reference answer, the 3 spans in 1 trace and session, the passages as a tool result and the handling of judge results. It runs with pnpm run check.",
     "key": [
-      "referenceAnswer uses the expected fragment",
+      "uses the expected fragment",
       "3 spans in 1 trace and 1 session",
       "the agent span holds question and answer",
       "passages reach the judge as a tool result"
@@ -3292,7 +3298,7 @@
     "type": "file",
     "summary": "Command line for a live Evaluation run against a running /query endpoint.",
     "details": "It reports citation recall and refusal correctness per category and exits 0, 1 or 2. It can write an observations file for the offline scorer. Run it by hand with pnpm run eval:live.",
-    "key": ["CLI main"]
+    "key": []
   },
   {
     "path": "eval/score-cli.test.ts",
@@ -3301,9 +3307,9 @@
     "details": "It checks a run at its bars, a run below a bar, an unanswered case, that no AWS client is created without the judge option, the errors for bad flags and that the company set and pass marks are used when they exist. It runs with pnpm run check.",
     "key": [
       "a run at its bars passes",
-      "a below-bar run fails and names the category",
+      "a run below a pass mark fails and names the category",
       "unanswered case is inconclusive",
-      "no AWS call without the opt-in"
+      "without the opt-in the scorer makes no AWS call: the judge factory is never called"
     ]
   },
   {
@@ -3318,7 +3324,7 @@
     "type": "file",
     "summary": "Unit tests for the scoring rules.",
     "details": "It covers the citation rule, case scoring, the faithfulness check, per-category totals with unrounded judge comparisons and whole-run scoring including inconclusive runs. It runs with pnpm run check.",
-    "key": ["citation rule", "scoreCase", "faithfulness check", "aggregate", "scoreRun"]
+    "key": ["expected source cited passes", "scoreCase", "faithfulness check", "aggregate", "scoreRun"]
   },
   {
     "path": "eval/scoring.ts",
@@ -3354,9 +3360,9 @@
     "summary": "Pins the full set of 32 alarms by name and requires a runbook row for each one.",
     "details": "Renaming an alarm deletes and recreates it, so this test fails on any change to the set. It also checks that every alarm named in docs/RUNBOOK.md exists in the synthesized stacks.",
     "key": [
-      "synthesizes exactly the 32 pinned alarms",
-      "every alarm named in the runbook exists",
-      "every pinned alarm has a runbook row"
+      "synthesizes exactly the pinned alarms",
+      "every alarm named in docs/RUNBOOK.md exists in the synth",
+      "every pinned alarm id has a row in the docs/RUNBOOK.md alarm table"
     ]
   },
   {
@@ -3365,10 +3371,9 @@
     "summary": "Pins the cost limits: Budgets topic policy, the Budget watcher checks and the Spend stop alert.",
     "details": "It checks that only this account's budget messages reach the watcher, that the watcher engages the Spend stop (the switch that stops answers) only on a genuine message and that engaging alerts the ops topic. It also pins the daily cap and budget values.",
     "key": [
-      "restricts SNS:Publish to this account",
-      "engages on a genuine Budgets notification",
-      "does NOT engage on a different account",
-      "logs a reason when it declines"
+      "restricts SNS:Publish to budget notifications originating in THIS account",
+      "an engage raises an ops alarm wired to SNS",
+      "an unrecognised Budgets message raises an ops alarm wired to SNS"
     ]
   },
   {
@@ -3377,10 +3382,10 @@
     "summary": "Checks that the environment variables infra gives the query Lambda are exactly the ones the wiring file reads.",
     "details": "It synthesizes the real stack and starts the real wiring file with that environment. It also checks that no variable whose absence would silently change behaviour is dropped, and that only the one answer path exists.",
     "key": [
-      "composes the production app from exactly the variables infra sets",
-      "sets every variable whose absence would change behaviour",
-      "deploys only the Converse answer path",
-      "turns the Rerank step on with its grants"
+      "composes the production app from exactly the variables infra deploys",
+      "deploys every variable whose ABSENCE would silently change behaviour",
+      "defaults to Converse + hybrid retrieval: no reranker variable and no Rerank grant",
+      "turns the Rerank step on with its reranker, grants, and composes"
     ]
   },
   {
@@ -3389,10 +3394,10 @@
     "summary": "Requires a new guardrail version whenever a grounding or filter setting changes.",
     "details": "A guardrail version holds a copy of the settings, so a change must cut a new version. The test checks that the version description names the threshold and a message fingerprint, and that the grounding guardrail stays on the Standard tier.",
     "key": [
-      "different threshold gives a different GuardrailVersion",
-      "names the literal threshold in the description",
-      "keeps grounding guardrail on Standard",
-      "screens the question, never the answer, with prompt-attack filters"
+      "synthesizes a different GuardrailVersion resource for a different threshold",
+      "names the literal threshold in the version description",
+      "keeps the grounding guardrail on Standard whatever guardrailTier says",
+      "screens the question with prompt-attack and content filters, and never filters the answer with them"
     ]
   },
   {
@@ -3400,7 +3405,7 @@
     "type": "file",
     "summary": "Allows only the importer handlers to read process.env.",
     "details": "Core code, AWS adapters and source clients get every setting as an argument, so tests can pass their own environment. The test scans the source text of the ingestion folder.",
-    "key": ["handlers read process.env", "no other production file reads it"]
+    "key": ["process.env is read only under ingestion/handlers", "no other production file under ingestion/ reads it"]
   },
   {
     "path": "tests/architecture/interface-fake-coverage.architecture.test.ts",
@@ -3417,8 +3422,7 @@
     "key": [
       "imports no AWS SDK/CDK",
       "imports nothing from src/implementations",
-      "forbidden patterns match every AWS import form",
-      "infra and scripts have no value import from src"
+      "architecture: infra and scripts take only types from src/"
     ]
   },
   {
@@ -3427,9 +3431,9 @@
     "summary": "Pins log retention and the alarms, dashboard and metrics that report failures to the ops topic.",
     "details": "Every log group must keep logs for a bounded time. API errors, query Lambda health, importer errors, audit failures, refused questions (3 or more within 15 minutes by default, set by context refusalAlarmCount and refusalAlarmMinutes) and the first over-cap, permanent or grounding failure must alarm to the 1 shared ops topic.",
     "key": [
-      "alarms API 5xx and query Lambda health to SNS",
+      "RetrievalStack alarms API 5xx + Query Lambda health, every alarm wired to SNS",
       "owns the single ops topic",
-      "every explicit log group has bounded retention",
+      "every Lambda in RetrievalStack routes to an explicit (bounded-retention) log group",
       "builds one dashboard"
     ]
   },
@@ -3440,9 +3444,8 @@
     "details": "It checks that the role can read and update DynamoDB items but not run transactions, that model access stays inside EU Regions and that state tables allow no Query or Scan.",
     "key": [
       "no dynamodb:TransactWriteItems",
-      "grounding filter Action BLOCK",
-      "foundation-model ARNs only in EU regions",
-      "state table actions limited to key family"
+      "grants foundation-model ARNs only in the EU_INFERENCE_REGIONS, with no wildcard Region",
+      "limits every system state table action to its key family, with no Query and no Scan"
     ]
   },
   {
@@ -3458,10 +3461,10 @@
     "summary": "Checks the backend half of the /query and /feedback wire contract against the shared contract file.",
     "details": "The backend and the frontend share no types, so each side compares its lists to contracts/query-response.contract.json. This file covers error kinds, index status fields, feedback categories and the guardrail block text.",
     "key": [
-      "error kinds equal the contract set",
-      "index status carries the contract fields",
-      "FEEDBACK_CATEGORIES equals the contract",
-      "GUARDRAIL_BLOCK_TEXT equals the contract"
+      "every kind the wire can carry is exactly the contract error-kind set",
+      "the index status carries exactly the contract fields",
+      "FEEDBACK_CATEGORIES is exactly the contract category set",
+      "GUARDRAIL_BLOCK_TEXT is exactly the contract text"
     ]
   },
   {
@@ -3484,9 +3487,9 @@
     "summary": "Pins who may write the source record and the lock record in the sync machines.",
     "details": "Only the finalisation step may commit a source record, and only conditioned writes may touch the lock. The test checks the sync machine definitions against the shared contract file.",
     "key": [
-      "The index workflow only records its job id",
+      "IndexSource only records its job id; ImportSource only marks draining and releases; all on the contract condition",
       "only FinaliseResult can commit",
-      "The import workflow releases only after an error"
+      "ImportSource releases only after an error; a request that was sent keeps ownership for IndexSource"
     ]
   },
   {
@@ -3508,9 +3511,9 @@
     "details": "It checks importer error alarms, timed-out and aborted machine executions, the freshness metric with missing data counted as a breach, dead-letter queues on schedules and duration alarms before the Lambda timeout. It reads the synthesized template.",
     "key": [
       "alarms ExecutionsTimedOut and ExecutionsAborted",
-      "freshness SUM < 1 with BREACHING",
-      "each Scheduler target has a DLQ and alarm",
-      "importer Duration alarm at 840 s"
+      "alarms SUM < 1 over the derived freshness window with TreatMissingData BREACHING, per source",
+      "gives each Scheduler target a DLQ, a retry policy, and an alarm on the DLQ",
+      "alarms each importer Duration 60 s before its timeout"
     ]
   },
   {
@@ -3520,9 +3523,9 @@
     "details": "It relates the schedule, a healthy run, the ownership expiries and the 48 hour stale threshold, using values read from the synthesized stacks. It also checks that schedules are off by default.",
     "key": [
       "one missed run does not mark the index stale",
-      "ownership expiries cover machine timeouts",
-      "1 schedule per source, off by default",
-      "pages inside the 48 h threshold"
+      "the ownership expiries cover their machine timeouts",
+      "deploys exactly 1 declared schedule per source, on ImportSource only, off by default",
+      "pages inside the stale-index threshold, with real warning left"
     ]
   },
   {
@@ -3533,8 +3536,8 @@
     "key": [
       "has the 15 approved top-level states",
       "each source calls only its own importer",
-      "ownership held by another run: skip with no release",
-      "near-timeout handoff keeps ownership for the index workflow"
+      "ownership held by a running execution or an active job: the acceptance Lambda answers false; skip with 1 call, no release, no email",
+      "near-timeout queue handoff: a request sent at 11 h 59 min keeps ownership for IndexSource; nothing releases it"
     ]
   },
   {
@@ -3543,10 +3546,10 @@
     "summary": "Checks that the corpus bucket, knowledge base data sources and importers are wired together as native resources.",
     "details": "It checks that no custom resource creates the knowledge base, that the sample corpus seeds only in dev with no GitLab project, that no sync is scheduled without a source and that credential secrets exist.",
     "key": [
-      "provisions the KB and data sources natively",
+      "provisions the KB and one data source per indexed prefix natively, with no custom resource",
       "custom resource only for the grounding guardrail",
       "runs no scheduled sync with no source",
-      "creates credential secrets"
+      "creates the GitLab and Confluence credential secrets for ingestion"
     ]
   },
   {
@@ -3573,7 +3576,7 @@
     "type": "file",
     "summary": "Tests the hook script that stops an agent from running a non-dev release command.",
     "details": "The test feeds the hook the same JSON that Claude Code sends and checks exit code 2 for blocked commands and 0 for allowed ones. The hook sees only the typed command, so production protection stays in CI.",
-    "key": ["blocks non-dev commands", "allows dev commands", "allows a call with no command and ignores bad input"]
+    "key": ["block-non-dev-deploy hook", "allows a call with no command and ignores bad input"]
   },
   {
     "path": "tests/bruno-collection.test.ts",
@@ -3593,9 +3596,9 @@
     "summary": "Checks the dashboard cost widgets for model cost per day and per answered question.",
     "details": "Prices come from deployment/unit-prices.json. The widgets are left out, with a warning, when the model has no price or no model is set. It also checks the guardrail text unit widgets.",
     "key": [
-      "shows cost per day and per answered question",
-      "leaves widgets out with a warning when no price",
-      "shows text units of both guardrails"
+      "shows model cost per day and per answered question for a priced model",
+      "leaves the cost widgets out, with a warning, when the model has no price",
+      "shows the text units of both guardrails, as counts"
     ]
   },
   {
@@ -3616,10 +3619,10 @@
     "summary": "Runs the deploy-dev.sh --checks mode against a fake aws command and reads its output.",
     "details": "Each failure must print 1 fix line. The test checks that a healthy run makes only read calls plus 1 model probe, that the probe can be skipped and that a legacy base model or a refused probe fails. Nothing reaches AWS.",
     "key": [
-      "passes with only read calls plus 1 probe",
+      "passes when every input is right, checks the model lifecycle, and makes only read calls plus 1 1-token model probe",
       "skips the probe with CHECKS_SKIP_MODEL_PROBE",
       "fails on a LEGACY base model",
-      "fails when the probe is refused"
+      "fails with the service message when the probe call is refused"
     ]
   },
   {
@@ -3643,7 +3646,7 @@
       "refuses before touching config or AWS",
       "accepts an artifact for this revision",
       "refuses an artifact from a different revision",
-      "refuses a different account"
+      "refuses an artifact for a different account"
     ]
   },
   {
@@ -3652,7 +3655,7 @@
     "summary": "Spawns the production deploy script and checks that each refusal prints a fix line, not a stack trace.",
     "details": "The output exists only at the process boundary, so the real script runs. The test also checks that the happy path still succeeds quietly.",
     "key": [
-      "prints the usage line when the config flag is missing",
+      "prints the usage line alone when the config flag is missing",
       "prints the CI-only refusal alone",
       "succeeds quietly on the happy path"
     ]
@@ -3664,8 +3667,8 @@
     "details": "A failure names the documents to update. The test also guards against checking nothing by requiring that documents are found.",
     "key": [
       "finds documents to check",
-      "every hour attributed to the sync is scheduled",
-      "names every validate job in the runbook"
+      "every hour these documents attribute to the sync is one the code schedules",
+      "names every validate job in the CI pipeline page, so none can be quietly dropped from the list"
     ]
   },
   {
@@ -3674,9 +3677,9 @@
     "summary": "Checks that no live doc gives a reader a harmful command.",
     "details": "It looks for approval skips, inline secrets, a forged GITLAB_CI prefix, a registry install of an unpublished plugin and destroy commands. Prose that quotes a pattern to warn about it is exempt.",
     "key": [
-      "no human skips the approval prompt",
-      "--secret-string takes a file reference",
-      "never prefixes a command with GITLAB_CI=true"
+      "no document tells a HUMAN to skip the deploy approval prompt",
+      "passes --secret-string a file:// reference, never an inline value",
+      "never prefixes a deploy command with GITLAB_CI=true"
     ]
   },
   {
@@ -3687,7 +3690,7 @@
     "key": [
       "lists only keys the readers know",
       "toPassage reads url, title and modified_at",
-      "hybrid filter uses the contract key",
+      "the hybrid QueryVectors filter uses the contract filter key",
       "index keeps url and title non-filterable"
     ]
   },
@@ -3716,7 +3719,7 @@
     "summary": "Tests the post-deploy read-back of the grounding guardrail.",
     "details": "CloudFormation cannot see the Standard tier, so the deploy script reads the published version and checks it. The verdict logic is tested directly and the runtime path uses mocked AWS calls.",
     "key": [
-      "passes a valid published Standard guardrail",
+      "passes a valid published Standard grounding guardrail",
       "fails on a missing response",
       "reports an unreadable guardrail as a problem"
     ]
@@ -3727,10 +3730,10 @@
     "summary": "Checks the hybrid search wiring of the query Lambda and the conversation table.",
     "details": "The Lambda gets the index ARN and the knowledge base's own embedding model, and the role may read only that index. The conversation table has a session key, a TTL and on-demand billing.",
     "key": [
-      "writes VECTOR_INDEX_ARN and EMBEDDING_MODEL_ARN",
-      "passes the KB embedding model ARN",
-      "grants QueryVectors and GetVectors on the index only",
-      "conversation table has pk sessionId and TTL"
+      "the default deploy can run hybrid search",
+      "covers the KB embedding model with the existing bedrock:InvokeModel grant",
+      "grants s3vectors:QueryVectors and s3vectors:GetVectors on the index ARN only",
+      "has pk sessionId only, TTL on ttl, pay per request"
     ]
   },
   {
@@ -3739,9 +3742,9 @@
     "summary": "Checks that the S3 Vectors index has full-text search turned on and exposes its ARNs.",
     "details": "The template leaves text search off the index resource, and a custom resource turns it on with a limited permission. The index and embedding model ARNs are stack outputs.",
     "key": [
-      "leaves TextSearchConfigurations off the template",
+      "leaves TextSearchConfigurations off the index template",
       "turns on full-text search",
-      "custom resource calls only UpdateMetadataConfiguration",
+      "lets the custom resource call only UpdateMetadataConfiguration, only on this index",
       "exposes the index ARN"
     ]
   },
@@ -3750,7 +3753,10 @@
     "type": "file",
     "summary": "Checks that no IAM statement allows redriving a sync machine execution.",
     "details": "CDK adds a redrive action to the import workflow policy, and we deny it. The test checks that only Start, Describe and Stop remain for the child executions.",
-    "key": ["no statement allows states:RedriveExecution", "Map policy keeps Start, Describe and Stop"]
+    "key": [
+      "no IAM policy statement allows states:RedriveExecution",
+      "the Distributed Map policy still allows Start, Describe and Stop on the child executions"
+    ]
   },
   {
     "path": "tests/import-error-routes.test.ts",
@@ -3765,8 +3771,8 @@
     "summary": "Checks the shared ingestion engine as deployed once per source.",
     "details": "Function logical ids are pinned because a change replaces the function and its log group. Each importer has its own role limited to its own prefixes, secret and lock key, its own alarm and a versioned encrypted corpus bucket.",
     "key": [
-      "keeps its function logical ID, runtime and timeout",
-      "has its own role limited to its prefixes",
+      "has its runtime, handler, timeout and environment source name",
+      "has its own role, granted only its own prefixes, secret and lock key",
       "keeps its own errors alarm",
       "corpus bucket is SSE-S3 and versioned"
     ]
@@ -3785,8 +3791,8 @@
     "details": "Handler names are plain strings with no compiler link, so a rename would pass unit tests. The test also checks that it finds handlers to check, so it cannot pass by matching nothing.",
     "key": [
       "finds handlers and roots to check",
-      "entry files export handler",
-      "each resolves against a declared asset root"
+      "resolves each ingestion entry file to a file that exports `handler`",
+      "resolves each one against a declared asset root"
     ]
   },
   {
@@ -3796,7 +3802,7 @@
     "details": "A 403, 429 or 503 must read as an access, budget or service result, never as a bad answer. A missing RAG_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It also checks that the runner uses the company set and pass marks when they exist, and the sample files otherwise.",
     "key": [
       "prints usage and exits 2 when RAG_BASE_URL is unset",
-      "rejects a malformed URL by name",
+      "stops with a message naming each fault, before any request is sent",
       "reports a 429 as a budget result",
       "names a 403 as an access refusal"
     ]
@@ -3808,9 +3814,9 @@
     "details": "Models change by context alone. The test checks the non-answer check model, tagged application profiles and the embedding model, and that a global or non-EU profile is refused, because prompts carry document text.",
     "key": [
       "passes a separate non-answer check model",
-      "leaves it unset when not configured",
+      "leaves NON_ANSWER_CHECK_MODEL_ARN unset when not configured",
       "accepts a tagged application inference profile",
-      "refuses a non-EU profile"
+      "refuses a global or non-EU inference profile for either model"
     ]
   },
   {
@@ -3821,8 +3827,8 @@
     "key": [
       "prints each model with its destination regions",
       "exits non-zero and names the region",
-      "deploy-dev.sh calls it before cdk diff",
-      "deploy:review refuses before any CDK command"
+      "is called by deploy-dev.sh through a function, before cdk diff or deploy",
+      "deploy:review runs the model Region check before cdk diff"
     ]
   },
   {
@@ -3830,14 +3836,17 @@
     "type": "file",
     "summary": "Scans every tracked file for credential patterns.",
     "details": "The patterns need enough entropy that documented placeholders do not match. It is an in-repo check, weaker than a dedicated secrets scanner.",
-    "key": ["finds tracked files to scan", "contains no credential of each pattern"]
+    "key": ["finds tracked files to scan", "no tracked file carries a credential"]
   },
   {
     "path": "tests/no-env-reads-in-src.test.ts",
     "type": "file",
     "summary": "Allows only the wiring file to read process.env in src.",
     "details": "The query Lambda reads its environment once, in createProductionApp, through the settings reader. Any other read would skip the settings checks. The test reads source text.",
-    "key": ["only the wiring file reads process.env", "compose.ts reads it once as a default argument"]
+    "key": [
+      "only the wiring file reads process.env",
+      "compose.ts reads process.env once, as the default argument of createProductionApp"
+    ]
   },
   {
     "path": "tests/no-python-eval.test.ts",
@@ -3858,7 +3867,7 @@
     "type": "file",
     "summary": "Fails when a constant that must have 1 definition is copied into another file.",
     "details": "It reads the files that could repeat a value and checks that they import it. It covers the Spend stop key, the shared Bedrock client, retrieval settings, the Corpus bucket prefixes, the allowlist file names and the ingestion Lambda setting names.",
-    "key": ["does not repeat a listed literal", "builds 1 Bedrock runtime client", "Budget watcher imports the key"]
+    "key": ["1 home per constant", "builds 1 Bedrock runtime client"]
   },
   {
     "path": "tests/ops-alerts-delivery.test.ts",
@@ -3874,7 +3883,7 @@
     "details": "Every stateful resource is Retain on delete and replacement in production, both stacks have termination protection, the corpus bucket keeps prior versions and key tables have point-in-time recovery.",
     "key": [
       "retains every stateful resource in production",
-      "enables termination protection on both stacks",
+      "enables termination protection on both production stacks",
       "leaves dev disposable",
       "versions the corpus bucket"
     ]
@@ -3887,7 +3896,7 @@
     "key": [
       "prints usage and exits 2 when RAG_BASE_URL is unset",
       "rejects a value that is not a URL",
-      "passes every check and states the budget spent"
+      "passes every check and states the budget it spent"
     ]
   },
   {
@@ -3945,8 +3954,7 @@
     "summary": "Checks that the Lambda dispatches on a path the API actually serves and that CORS allows the client's headers.",
     "details": "The /feedback literal is read from entry.ts and must exist on the API, and it must differ from /query. The /query OPTIONS route must allow the x-ask-hiba-session-id header.",
     "key": [
-      "the feedback path exists on the API",
-      "feedback and query are different paths",
+      "the path entry.ts routes to the feedback handler exists on the API",
       "allows the conversation header x-ask-hiba-session-id"
     ]
   },
@@ -3958,8 +3966,8 @@
     "key": [
       "denies plaintext access to the corpus bucket",
       "caps query Lambda concurrency",
-      "throttles the stage at 3 rps with burst 10",
-      "refuses a grounding threshold of zero"
+      "throttles the API stage at 3 rps with burst 10, below the 20 Lambda slots",
+      "a grounding threshold of zero is refused, not merely discouraged"
     ]
   },
   {
@@ -3967,7 +3975,7 @@
     "type": "file",
     "summary": "Requires every synthesized stack name to start with Rag.",
     "details": "Another project shares the dev account, and a stack with the same name would update that project's live stack without an error. The rule is a prefix, so new Rag stacks pass.",
-    "key": ["gives every stack the Rag prefix"]
+    "key": ["gives every stack the AskHiba prefix"]
   },
   {
     "path": "tests/deployment-name.test.ts",
@@ -4079,14 +4087,20 @@
     "type": "file",
     "summary": "Checks that each sync machine has its fixed name and that its execution role trusts Step Functions only for that machine.",
     "details": "The fixed names let each role's trust policy name 1 machine ARN in aws:SourceArn, with aws:SourceAccount, which guards against the confused deputy problem.",
-    "key": ["fixed name per machine", "trust policy has aws:SourceArn and aws:SourceAccount"]
+    "key": [
+      "has the fixed name ${name}",
+      "its execution role trusts Step Functions only for this machine of this account"
+    ]
   },
   {
     "path": "tests/test-app-outdir.test.ts",
     "type": "file",
     "summary": "Fails when a test creates a CDK App without an outdir.",
     "details": "An App without an outdir leaves a large temporary folder that nothing removes. Tests must use testApp from tests/support. The test reads source text.",
-    "key": ["flags a planted App without an outdir", "no test file calls new App( without an outdir"]
+    "key": [
+      "no test file calls new App( without an outdir; use testApp (tests/support/test-app.ts)",
+      "no test file calls new App( without an outdir"
+    ]
   },
   {
     "path": "tests/three-table-architecture.test.ts",
@@ -4094,8 +4108,8 @@
     "summary": "Checks that shared storage keeps 3 tables with action-specific permissions.",
     "details": "It checks the system-state table identity and that every action is limited by key, with the feedback table granted only PutItem.",
     "key": [
-      "keeps the system-state identity and only 3 tables",
-      "restricts every action by key; feedback gets only PutItem"
+      "has 1 system-state table in ingestion and 2 tables in retrieval",
+      "restricts every system-state action by key and grants feedback only PutItem"
     ]
   },
   {
@@ -4104,8 +4118,7 @@
     "summary": "Spawns scripts/toolchain-check.sh and checks its output.",
     "details": "The script prints 1 PASS or FAIL line per tool with the fix on each failure and exits 1 on any failure. The test fakes a missing pnpm and a missing AWS CLI.",
     "key": [
-      "exits 0 on this machine with 1 PASS per tool",
-      "prints the installer command when pnpm is missing",
+      "prints the installer command as the fix when pnpm is missing, and exits 1",
       "prints a fix line when the AWS CLI is missing"
     ]
   },
@@ -4114,7 +4127,7 @@
     "type": "file",
     "summary": "Checks that the repo uses pnpm with a pinned version and that pins agree with CI.",
     "details": "npm lock files must not exist, pnpm lock files must, the root and frontend must pin the same pnpm version and workspaces are declared in pnpm-workspace.yaml.",
-    "key": ["no package-lock.json files", "pnpm-lock.yaml files exist", "root and frontend pin the same pnpm version"]
+    "key": ["CI installs with a frozen lock file and never calls npm", "root and frontend pin the same pnpm version"]
   },
   {
     "path": "tests/toolchain-version.test.ts",
@@ -4123,7 +4136,7 @@
     "details": "package.json engines, .nvmrc and every node CI image must use the Lambda runtime major. The runtime in infra is the source of truth.",
     "key": [
       "engines.node admits the Lambda runtime major",
-      "nvmrc selects the runtime major",
+      ".nvmrc selects the Lambda runtime major, so tooling picks it by default",
       "every node CI image pins the same major"
     ]
   },
@@ -4134,8 +4147,8 @@
     "details": "The query reads the audit log group by reference, keeps refusals with a no-evidence or non-answer check step and groups by question. It has no widget, export or schedule because it shows question text.",
     "key": [
       "creates exactly 1 query definition",
-      "reads the audit log group by reference",
-      "keeps refusals grouped by question",
+      "reads the audit log group (by reference, not by string)",
+      "keeps refusals with a no-evidence or non-answer check step and no guardrail step, grouped by question",
       "skips a guardrail intervention"
     ]
   },
@@ -4144,7 +4157,7 @@
     "type": "file",
     "summary": "Checks that every response field the browser client reads exists on the server's /query response.",
     "details": "The frontend and backend share no types, so the test reads both sources as text. A missing field would fall back silently, for example refused would become false.",
-    "key": ["server still sends each field the client reads"]
+    "key": ["the browser client and the serving response agree on field names"]
   },
   {
     "path": "docs/developer-getting-started.md",
@@ -4613,7 +4626,7 @@
     "type": "file",
     "summary": "Reference for the GitLab CI pipeline: each job, the checks on production jobs and the CI variables.",
     "details": "CI (continuous integration) means checks that run automatically on every change. The Owner reads it to set variables and the developer to run the same checks locally.",
-    "key": ["Job graph", "Rules for the production jobs", "The project and its variables"]
+    "key": ["Jobs and stages", "Rules for the production jobs", "The project and its variables"]
   },
   {
     "path": "docs/deploy-dev-from-a-laptop.md",
@@ -4907,14 +4920,14 @@
     "type": "file",
     "summary": "The overview of where the system can fail and what each failure returns, with the security and operations failures and the top 10.",
     "details": "It explains the failure ids, gap types and severity levels that the 2 path pages use.",
-    "key": ["Error overview", "How to read this page", "Security", "Top 10 real-world failures"]
+    "key": ["Error overview", "Security"]
   },
   {
     "path": "docs/system/failure-modes-document-path.md",
     "type": "file",
     "summary": "Lists where the sync can fail (D1 to D7), what it does then, what the Owner sees and how to probe each failure in dev.",
     "details": "1 section per sync stage, from the schedule to the last complete sync, each ending with a table of reports, probes and gaps.",
-    "key": ["How 1 source run ends", "D2. Source lock", "D6. Index request and ingestion job"]
+    "key": ["How a source run ends", "D2. Source lock", "D6. Index request and ingestion job"]
   },
   {
     "path": "docs/system/failure-modes-question-path.md",
@@ -4928,7 +4941,7 @@
     "type": "file",
     "summary": "How a content owner publishes, changes or removes a page and when it reaches answers.",
     "details": "Also covers deprecated pages, failed syncs and content that must disappear now.",
-    "key": ["How a change reaches answers", "Content that must disappear now"]
+    "key": ["How a change reaches answers", "Remove a page from the answers at once"]
   },
   {
     "path": "docs/system/journey-employee.md",
@@ -5509,7 +5522,10 @@
     "type": "file",
     "summary": "Checks that the 2 Backstage plugins use the same header names and error kinds as the API contract.",
     "details": "The plugins must install on their own, so they cannot import contracts/. This test reads their source as text and compares the header names with contracts/http-headers.ts and the error kinds with contracts/query-response.contract.json. It runs with pnpm run check.",
-    "key": ["header names match the contract", "error kinds are in the contract"]
+    "key": [
+      "the Backstage plugins use the header names of contracts/http-headers.ts",
+      "the error kinds the backend plugin emits are in contracts/query-response.contract.json"
+    ]
   },
   {
     "path": "tests/ci-dependency-audit.test.ts",

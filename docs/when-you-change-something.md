@@ -54,6 +54,18 @@ We store 2 third-party assets in the repository, because the docs must render of
 | `docs/javascripts/mermaid.min.js` (3,565,102 bytes) | Mermaid 11.16.0, the version string in the bundle | It loads before the theme's own loader, which stops the theme from fetching Mermaid from unpkg at view time |
 | `docs/stylesheets/fonts/*.woff2` and `fonts.css` | Inter and IBM Plex Mono, latin and latin-ext subsets | Downloaded from Google Fonts by `node scripts/vendor-fonts.mjs`, which needs network access and which you run by hand to refresh |
 
+## Update the repo explorer
+
+The [repo explorer](system/repo-explorer.html) is generated from 3 files in `scripts/repo-explorer/`. In order to keep it in step with the code, edit the file that owns the part you changed and run one command.
+
+- `map.json` holds the Files tab. Each entry has a `path`, a `type` (`file` or `folder`), a `summary`, `details` and a `key` list of symbols (or test titles, or headings for a Markdown file) that occur in that file.
+- `code-path-map.json` holds the Code path map tab. Each citation names a file and an anchor string that must occur on exactly 1 line of that file.
+- `template.html` holds the views and their text.
+
+Run `pnpm run explorer` after you add, rename or delete a file. The command adds an entry for each tracked file that has none, removes each entry for a path that git no longer tracks, rebuilds the page, and lists the entries that still say `TODO: describe this file.`. A new entry takes its summary from the first sentence of the file's leading comment (or the first heading of a Markdown file), so replace it when it does not describe the file. Then fill in `details` and `key` by hand.
+
+The pre-commit hook runs the same sync, stages `map.json` and the page, and prints a warning for each placeholder summary. It blocks the commit when a `key` symbol or a code tour symbol no longer occurs in its file, because a sync cannot fix that: correct the symbol in `map.json` or in `docs/system/code-tour.md`.
+
 ## Docs to update with a change
 
 In order to keep the docs in line with the code, update the pages named below for the kind of change you made. We write the docs by hand, and only a few tests compare them with the code, so most wrong facts in the docs come from a change that updated the code and one page while another page kept the old value.
@@ -64,7 +76,7 @@ Where a test checks the update, it fails when you forget a page. Where no test e
 
 | The change | Pages to update | The check that fails if you forget |
 |---|---|---|
-| Add a source file | The `AGENTS.md` of its folder when the file is a new kind of thing there; add an entry in `scripts/repo-explorer/map.json`; the pre-commit hook rebuilds the repo explorer. | `tests/repo-explorer-drift.test.ts` and the pre-commit hook fail on a tracked file with no entry. |
+| Add a source file | The `AGENTS.md` of its folder when the file is a new kind of thing there; run `pnpm run explorer` (see [Update the repo explorer](#update-the-repo-explorer)); the pre-commit hook runs it too. | `tests/repo-explorer-drift.test.ts` fails on a tracked file with no entry or a `key` symbol missing from its file. |
 | Rename or move a source file | Every citation of it in `scripts/repo-explorer/code-path-map.json` (then rebuild) and every page that cites the old path. | `tests/repo-explorer.test.ts` (code path citations and `docs/javascripts/players.js`); `tests/doc-cited-paths.test.ts` checks all live docs, READMEs and `AGENTS.md` files. |
 | Delete a source file | As for a rename, and remove the sentences that describe it. | As for a rename |
 | Add a folder | The folder list in the [Code page](system/code.md#what-each-folder-owns) for a top-level folder; root `AGENTS.md`, "Where to look", for a new area with its own `AGENTS.md`. | No check: you must remember. |

@@ -1,4 +1,4 @@
-// Exclusive source ownership for the ingestion sync (ADR-0022, D-265).
+// Exclusive source ownership for the ingestion sync (ADR-0022).
 //
 // Two overlapping executions must never both write, or an older snapshot can overwrite newer documents in the
 // Corpus bucket. There is 1 ownership record per source (`lock#<source>`):

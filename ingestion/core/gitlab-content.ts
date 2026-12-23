@@ -89,7 +89,7 @@ export const parseIdentifiers = (value: string): readonly Identifier[] => {
  */
 export const cleanMarkdown = (markdown: string): string => normalize(parseFrontMatter(markdown).body);
 
-/** A `.md` file: the only files the importer reads (D-11). */
+/** A `.md` file: the only files the importer reads. */
 export const inScope = (path: string): boolean => path.toLowerCase().endsWith('.md');
 
 /** The title: front matter `title`, else the first level-1 heading outside a fenced code block, else the file name. */
@@ -134,9 +134,9 @@ const frontMatterDeprecated = (meta: ReadonlyMap<string, string>): boolean => {
  * `MAX_METADATA_IDENTIFIERS`. The budget wins: identifiers are dropped from the end until the file fits
  * (`fit`), so identifiers never hold back a document.
  *
- * `repo` and `path` are absent on purpose: `url` already holds both, and the metadata cap is small (D-44).
+ * `repo` and `path` are absent on purpose: `url` already holds both, and the metadata cap is small.
  *
- * `modifiedAt` (epoch seconds) is the last commit date of the file (D-282), supplied by the scope adapter.
+ * `modifiedAt` (epoch seconds) is the last commit date of the file, supplied by the scope adapter.
  */
 export const buildMetadata = (doc: SourceDoc, modifiedAt: number): string => {
   const { meta } = parseFrontMatter(doc.content);

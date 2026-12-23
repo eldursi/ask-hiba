@@ -1,4 +1,4 @@
-// Architecture test (D-313): the query role reads source status with BatchGetItem and the
+// Architecture test: the query role reads source status with BatchGetItem and the
 // Spend stop with GetItem, and updates the counter with UpdateItem, without transactions.
 // The grounding filter settings are pinned in architecture/guardrail-version.
 import { describe, it, expect } from 'vitest';

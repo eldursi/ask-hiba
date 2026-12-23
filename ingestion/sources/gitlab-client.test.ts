@@ -383,7 +383,7 @@ describe('GitLab client edges', () => {
     });
   });
 
-  it('commitDate reads committed_date of 1 commit, null when it fails, and passes a wait through (D-282)', async () => {
+  it('commitDate reads committed_date of 1 commit, null when it fails, and passes a wait through', async () => {
     const api = new GitLabApi({ [PROJECT]: {} });
     api.commits.set('c1', '2026-03-04T05:06:07.000+02:00');
     api.commits.set('c2', 500);

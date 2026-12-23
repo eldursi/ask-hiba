@@ -296,7 +296,7 @@ The system talks to 2 source systems, and to Backstage as the host of the chat.
 
 ## Sharing the AWS account
 
-In order to keep this project apart from `project-agent`, which deploys into the same AWS account and the same Region, every stack name here carries the `Rag` prefix. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack of the same name.
+In order to keep this project apart from `project-agent`, which deploys into the same AWS account and the same Region, every stack name here carries the `AskHiba` prefix: `AskHibaIngestionStack` and `AskHibaRetrievalStack`. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack named `IngestionStack`.
 
 A budget with no cost filter covers the whole account in AWS Budgets. Project-agent's spend would then count against this project's monthly budget, and at 100 % the Budget watcher would set the Spend stop and block every answer. The project tag filter and the project tag on every resource scope the budgets to this project's own resources and prevent this, once the tag is active in the Billing console.
 

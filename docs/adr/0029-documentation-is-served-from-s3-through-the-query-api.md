@@ -15,7 +15,7 @@ API Gateway charges for requests and data transfer, and S3 charges for object re
 
 ## Decision
 
-The retrieval stack optionally uploads the built documentation to a private S3 bucket. API Gateway reads objects through a role with only GetObject permission on that bucket. The entry path redirects to the canonical index document so relative links resolve under the documentation prefix. A greedy path maps the remaining requests to object keys. Missing objects and S3 access-denied responses return 404; upstream server errors return 500.
+The retrieval stack optionally uploads the built documentation to a private S3 bucket. API Gateway reads objects through a role with only GetObject permission on that bucket. The entry path redirects to the canonical index document so relative links resolve under the documentation prefix. A greedy path maps the remaining requests to object keys. Missing objects and S3 access-denied responses return 404; other client errors from S3 return 400, and upstream server errors return 500.
 
 Documentation GET methods use separate throttling settings. Question and feedback methods retain their existing settings. These are best-effort targets, and all methods share the regional account quota.
 

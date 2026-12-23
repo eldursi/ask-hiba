@@ -728,9 +728,9 @@ describe('non-answer check continuing unchecked is audited', () => {
   });
 });
 
-// D-294: a judged non-answer shows the model's own reply, with no citation, and still counts as refused
+// A judged non-answer shows the model's own reply, with no citation, and still counts as refused
 // in the response and in the audit record.
-describe('a judged non-answer (D-294)', () => {
+describe('a judged non-answer', () => {
   it('returns the model reply with refused=true and no citations, and audits it as refused', async () => {
     const answerPath = new AnswerPath({
       conversation: new Conversation(new FakeConversationStore(), 6),

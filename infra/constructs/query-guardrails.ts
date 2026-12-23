@@ -1,7 +1,7 @@
 // The 2 Bedrock guardrails of the query path and their published versions: the contextual grounding
 // guardrail (BLOCK-only) and the input-output guardrail (question filters, answer PII masks).
 // A guardrail-policy change touches only this file. Not a Construct: the resources are created in the
-// caller's scope. The grounding guardrail is a custom resource (D-291).
+// caller's scope. The grounding guardrail is a custom resource.
 import { createHash } from 'node:crypto';
 import { Stack } from 'aws-cdk-lib';
 import { CfnGuardrail, CfnGuardrailVersion } from 'aws-cdk-lib/aws-bedrock';
@@ -109,7 +109,7 @@ export const createQueryGuardrails = (
   const crossRegionConfig =
     guardrailTier === 'standard' ? { crossRegionConfig: { guardrailProfileArn: profileArn } } : {};
 
-  // The grounding guardrail always runs on the Standard tier (ADR-0008 amendment, D-291): it passes
+  // The grounding guardrail always runs on the Standard tier (ADR-0008): it passes
   // answers with a small reasoning step that Classic refuses, and still blocks wrong facts (dev
   // experiment, 11 cases). CloudFormation's
   // AWS::Bedrock::Guardrail cannot set the grounding tier, so an AwsCustomResource owns this guardrail:

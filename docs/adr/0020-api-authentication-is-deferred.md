@@ -15,7 +15,7 @@ Authentication requirements remain undecided. Implementing a shared credential o
 
 ## Decision
 
-The query API accepts unauthenticated requests while a separate ticket decides API authentication. API Gateway applies no authorizer or resource policy, and the query function performs no credential check. Conversation follow-ups use session IDs without a user binding.
+The query API accepts unauthenticated requests while a separate ticket decides API authentication. API Gateway applies no authorizer or resource policy, and the query function performs no credential check. The documentation routes, `GET /docs` and `GET /docs/{proxy+}`, also have no authorizer; they exist only when the documentation site is enabled. Conversation follow-ups use session IDs without a user binding.
 
 Backstage retains its host sign-in, the plugin's user-credential check and its standard browser transport. The backend plugin applies a shared in-flight limit per process. It applies no per-user concurrency or rate limit, and sends no user identity to the AWS API. A hash of the signed-in user remains in local request logs for correlation.
 

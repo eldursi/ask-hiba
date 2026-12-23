@@ -134,7 +134,7 @@ export class ConfluenceApi {
       parentId: page.parentId ?? '',
       version: { number: page.version, createdAt: '2026-01-02T03:04:05.000Z' },
       body: { export_view: { value: page.html ?? `<p>${page.title} v${page.version}</p>` } },
-      // Confluence include fields return at most 50 items; see D-316.
+      // Confluence include fields return at most 50 items.
       ...(url.searchParams.get('include-labels') === 'true'
         ? {
             labels: {

@@ -97,7 +97,7 @@ const both =
   (c: TaskCall) =>
     fs.reduce<unknown>((a, f) => a ?? f(c), undefined);
 
-describe('ImportSource: 1 execution per source (D-265)', () => {
+describe('ImportSource: 1 execution per source', () => {
   it('has the 15 approved top-level states and the 5-state child, whatever the number of sources', () => {
     expect(Object.keys(DEF.States).sort()).toEqual(
       [

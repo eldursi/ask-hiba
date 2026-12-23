@@ -1,4 +1,4 @@
-// The acceptance Lambda (D-265): ImportSource's scheduled acquisition and IndexSource's acceptance.
+// The acceptance Lambda: ImportSource's scheduled acquisition and IndexSource's acceptance.
 //
 // `{"action": "acquireImport", "source", "execution"}` acquires a source for 1 ImportSource execution or
 // answers `{"acquired": false}` (skip). `{"action": "acceptIndexRequest", "request", "execution"}` checks the
