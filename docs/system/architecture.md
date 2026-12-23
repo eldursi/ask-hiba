@@ -40,10 +40,14 @@ Import and index make up **Ingestion**, where each source (GitLab and Confluence
 
         subgraph P2["Answering"]
             API[Query API<br/>Amazon API Gateway<br/>audit record · error to HTTP status]
-            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · generate · Answer policy<br/>record the question and answer]
+            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · rewrite a follow-up<br/>search · generate · Answer policy<br/>record the question and answer]
+            BEDROCK[Bedrock models<br/>Amazon Bedrock, eu-west-1<br/>embed · rewrite · answer · checks]
+            RERANK[Bedrock Rerank<br/>Amazon Bedrock, eu-central-1]
         end
 
         SRC --> BUCKET --> KB --> QLAMBDA
+        QLAMBDA --> BEDROCK
+        QLAMBDA --> RERANK
         BUCKET -.freshness.-> QLAMBDA
         API -->|question| QLAMBDA
         QLAMBDA -->|one result:<br/>answer or refusal<br/>with index status| API
