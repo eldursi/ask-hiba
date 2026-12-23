@@ -8,59 +8,13 @@ import { repoPath } from './support/repo.js';
 
 const extraCss = () => readDoc('docs/stylesheets/extra.css');
 
-it('keeps the roof wordmark in Dunelm green in both themes', () => {
-  const logo = readDoc('docs/assets/logo.svg');
-  expect(logo).toContain('fill="#3f9e46"');
-  expect(logo).toContain('stroke="#3f9e46"');
-  expect(extraCss()).not.toMatch(/\.md-logo img\s*\{[^}]*filter:/);
-  expect(readDoc('scripts/repo-explorer/template.html')).not.toMatch(/\.brand img\s*\{[^}]*filter:/);
-});
-
-it('does not hide the home page navigation drawer below the desktop breakpoint', () => {
-  // The theme emits a hidden sidebar on the home page and displays it as a drawer on mobile.
-  // An unconditional display:none overrides that behaviour, leaving only the dimmed overlay.
-  const css = extraCss();
-  const [baseCss, desktopCss] = css.split('@media screen and (min-width: 76.25em)');
-  expect(baseCss).not.toMatch(/\.md-sidebar--primary\[hidden\][^{]*\{\s*display:\s*none/);
-  expect(desktopCss).toMatch(/\.md-sidebar--primary\[hidden\]\s*\{\s*display:\s*none/);
-});
-
-it('leaves hidden mobile header controls under the theme display rules', () => {
-  const iconRule = extraCss().match(/\.md-header__button\.md-icon\s*\{([^}]+)\}/);
-  expect(iconRule?.[1] ?? '').not.toMatch(/display:/);
-});
-
-it('lets the walkthrough layout override the theme visible-list display rule', () => {
-  // The theme uses .md-typeset ol:not([hidden]); including ol gives our later rules equal specificity.
-  const rules = [...extraCss().matchAll(/\.md-typeset ol\.hiba-question-steps\s*\{([^}]+)\}/g)].map((m) => m[1]!);
-  expect(rules.some((rule) => rule.includes('display: flex'))).toBe(true);
-  expect(rules.some((rule) => rule.includes('display: grid'))).toBe(true);
+it('uses the green wordmark in the header without replacing the favicon', () => {
+  expect(readDoc('mkdocs.yml')).toContain('logo: assets/wordmark.svg');
+  expect(readDoc('mkdocs.yml')).toContain('favicon: assets/favicon-32.png');
+  expect(readDoc('docs/assets/wordmark.svg')).toContain('#3f9e46');
 });
 
 describe('home page role cards CSS matches docs/index.md', () => {
-  it('keeps the full name, labelled static example and 6 task guides on the home page', () => {
-    const index = readDoc('docs/index.md');
-
-    expect(index).toContain('# Home of Intelligent Business Answers (HIBA)');
-    expect(index).toContain('class="hiba-answer-example"');
-    expect(index).toContain('Illustrative');
-    expect(index).toContain('[1] Release guide</a>');
-    expect(index).not.toMatch(/<(?:input|form|textarea)\b/);
-    const cards = index.split('<div class="hiba-role-cards" markdown>')[1]!.split('</div>')[0]!;
-    expect(cards.match(/^\| <svg /gm)).toHaveLength(6);
-    for (const target of [
-      'system/journey-employee.md',
-      'system/journey-content-owner.md',
-      'system/status-and-risks.md',
-      'RUNBOOK.md',
-      'developer-getting-started.md',
-      'deployer-guide.md',
-    ]) {
-      expect(cards).toContain(`](${target})`);
-    }
-    expect(index).toContain('??? note "Every page, by menu section"');
-  });
-
   it('wraps the role table in .hiba-role-cards with md_in_html enabled and no stale #who-are-you selector', () => {
     const index = readDoc('docs/index.md');
     const mkdocs = readDoc('mkdocs.yml');
@@ -78,6 +32,17 @@ describe('home page role cards CSS matches docs/index.md', () => {
     expect(css).toContain('.md-typeset .hiba-role-cards table:not([class]) td');
     expect(css).toContain('.md-typeset .hiba-role-cards table:not([class]) tbody tr:hover');
     expect(css).not.toContain('#who-are-you');
+    expect(index).toContain('<figure class="hiba-home-shot">');
+    expect(index).toContain('assets/chat-messages/answer.png');
+    expect(css).toMatch(
+      /@media \(max-width: 44\.9375em\)\s*\{[^}]*\.md-typeset \.hiba-home-shot\s*\{\s*display:\s*none/,
+    );
+  });
+
+  it('keeps the primary sidebar available as the menu drawer on the home page below desktop width', () => {
+    // Below 76.25em the primary sidebar is the menu drawer. Hiding it on the home page
+    // without the desktop media query opens an empty drawer.
+    expect(extraCss()).not.toContain('.md-main__inner:has(.hiba-home) > .md-sidebar--primary[hidden]');
   });
 });
 

@@ -41,9 +41,9 @@ The AWS API accepts direct requests without credentials, as [API access](answeri
 
 ## Layout
 
-The chat appears as a global widget on every Backstage page: a floating button that opens a right-anchored modal drawer.
+The chat appears as a global widget on every Backstage page: a floating button, drawn as the HIBA roof mark followed by the word "HIBA", that opens a right-anchored modal drawer.
 
-- The drawer header holds the title "HIBA", a "New conversation" button once the conversation has a turn, and a close button; the conversation body scrolls while the question box stays at the bottom.
+- The drawer header holds the HIBA roof wordmark in the brand green (screen readers read the heading as "HIBA"), a "New conversation" button once the conversation has a turn, and a close button; the conversation body scrolls while the question box stays at the bottom.
 - The drawer stays mounted when closed so the conversation and any running request stay intact. No global keyboard shortcut opens the panel.
 
 On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; below 600 px (`sm`), it fills the screen. Backstage alerts and snackbars stack above the drawer (a bottom-right snackbar can briefly cover the button; this is an accepted risk).

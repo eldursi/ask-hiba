@@ -2,11 +2,17 @@
 // Everything below the Backstage API fakes is real: the widget, `useRagClient`, `RagClient`,
 // `Thread` and `Composer`. Chat behaviour (answers, refusals, errors, the thread) is pinned
 // once, in `test/chat-ui/`; this file pins what the panel adds.
-import { screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createTheme } from '@material-ui/core';
+import { getContrastRatio } from '@material-ui/core/styles';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from './fixtures/query-response.json' with { type: 'json' };
 import { json, renderInTheme, setUpBackstage, type FetchCall } from './backstage-fakes.js';
+import { HibaWordmark, wordmarkColors } from '../src/components/HibaLogo.js';
 import { RagChatWidget } from '../src/components/RagChatWidget.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
@@ -35,6 +41,40 @@ const ask = async (respond: (call: FetchCall) => Response | Promise<Response>) =
   await waitFor(() => expect(within(panel).queryByText(/Thinking/)).toBeNull());
   return { ...backstage, user, panel };
 };
+
+describe('RagChatWidget: logo', () => {
+  it('shows the visible text HIBA on the open button, which keeps its accessible name', () => {
+    mountWidget(() => json(404, {}));
+    const fab = screen.getByRole('button', { name: 'HIBA' });
+    expect(fab.textContent).toBe('HIBA');
+    expect(fab.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  });
+
+  it('draws the wordmark in the panel header, hidden from assistive technology, and still names the dialog HIBA', async () => {
+    mountWidget(() => json(404, {}));
+    const { panel } = await openPanel();
+    const heading = within(panel).getByRole('heading', { name: 'HIBA' });
+    expect(heading.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    expect(panel.getAttribute('aria-labelledby')).toBe(heading.id);
+  });
+
+  it('keeps the wordmark paths equal to docs/assets/wordmark.svg', () => {
+    const file = join(dirname(fileURLToPath(import.meta.url)), '../../../../docs/assets/wordmark.svg');
+    const fromFile = [...readFileSync(file, 'utf8').matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
+    const { container } = render(<HibaWordmark />);
+    const fromComponent = [...container.querySelectorAll('path')].map((p) => p.getAttribute('d'));
+    expect(fromFile).toHaveLength(4);
+    expect(fromComponent).toEqual(fromFile);
+  });
+});
+
+describe('RagChatWidget: wordmark colours', () => {
+  it.each(['light', 'dark'] as const)('the %s wordmark green has at least 3:1 contrast on the panel', (type) => {
+    const paper = createTheme({ palette: { type } }).palette.background.paper;
+    const ratio = getContrastRatio(wordmarkColors[type], paper);
+    expect(ratio).toBeGreaterThanOrEqual(3);
+  });
+});
 
 describe('RagChatWidget: open and close', () => {
   it('shows a closed Fab that names its panel and opens it on click', async () => {

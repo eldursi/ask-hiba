@@ -3,10 +3,11 @@
 // every page. The widget owns the client and the conversation; `Thread` and `Composer` draw them.
 import { useId, useRef, useState } from 'react';
 import { Drawer, Fab, IconButton, Tooltip, Typography, makeStyles } from '@material-ui/core';
-import { AddBox as NewConversationIcon, Close as CloseIcon, QuestionAnswer as AskIcon } from '@material-ui/icons';
+import { AddBox as NewConversationIcon, Close as CloseIcon } from '@material-ui/icons';
 import { WIDGET } from '../chat/answer-view-model.js';
 import { useRagConversation } from '../chat/hooks.js';
 import { useRagClient } from '../backstage/useRagClient.js';
+import { HibaMark, HibaWordmark, wordmarkColors } from './HibaLogo.js';
 import { Composer } from './Composer.js';
 import { Thread } from './Thread.js';
 
@@ -17,6 +18,26 @@ const useStyles = makeStyles(
       right: 24,
       bottom: 24,
       zIndex: theme.zIndex.speedDial,
+    },
+    fabMark: {
+      width: 26,
+      height: 26,
+      marginRight: theme.spacing(1),
+    },
+    wordmark: {
+      display: 'block',
+      height: 36,
+      width: 'auto',
+      color: wordmarkColors[theme.palette.type],
+    },
+    // The name stays for screen readers while the wordmark is drawn.
+    visuallyHidden: {
+      position: 'absolute',
+      width: 1,
+      height: 1,
+      overflow: 'hidden',
+      clip: 'rect(0 0 0 0)',
+      whiteSpace: 'nowrap',
     },
     // The thread scrolls and the question box stays at the bottom of the panel.
     paper: {
@@ -64,12 +85,14 @@ export const RagChatWidget = (): React.JSX.Element => {
       <Fab
         className={classes.fab}
         color="primary"
+        variant="extended"
         aria-label={WIDGET.open}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
-        <AskIcon />
+        <HibaMark className={classes.fabMark} />
+        {WIDGET.title}
       </Fab>
       <Drawer
         anchor="right"
@@ -88,7 +111,8 @@ export const RagChatWidget = (): React.JSX.Element => {
       >
         <div className={classes.header}>
           <Typography id={titleId} component="h2" variant="h6">
-            {WIDGET.title}
+            <HibaWordmark className={classes.wordmark} />
+            <span className={classes.visuallyHidden}>{WIDGET.title}</span>
           </Typography>
           <div>
             {hasTurns && (

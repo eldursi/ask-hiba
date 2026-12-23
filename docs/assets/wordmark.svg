@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 88" role="img" aria-label="Home of Intelligent Business Answers (HIBA)">
+  <g fill="#3f9e46">
+    <path d="M6 32h12v15h17V32h12v42H35V58H18v16H6zM54 32h12v42H54z"/>
+    <path fill-rule="evenodd" d="M74 32h22c12 0 18 4 18 11 0 5-3 8-7 10 6 1 9 4 9 9 0 8-6 12-19 12H74zm12 9v8h9c5 0 7-1 7-4s-2-4-7-4zm0 17v7h10c5 0 7-1 7-4 0-2-2-3-7-3z"/>
+    <path fill-rule="evenodd" d="m137 32-20 42h13l3-8h19l3 8h13l-20-42zm5.5 12 6 13h-12z"/>
+  </g>
+  <path d="m77 26 47-21 50 23v54H5" fill="none" stroke="#3f9e46" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
