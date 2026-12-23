@@ -2,8 +2,6 @@
 
 We record each rule of the system, with the reasoning behind it, as an architecture decision record (ADR), and this page lists them by theme. To write a new ADR, we start from the [template](template.md) and follow the rules in the [writing style](../writing-style.md).
 
-The numbers have gaps because a number is never reused: when we merge or retire an ADR, its number stays unused.
-
 ## Cost
 
 - [ADR-0007](0007-3-independent-layers-control-the-cost-of-the-whole-project.md): 3 independent layers, a daily question cap, a Spend stop and budgets, control the cost of the whole project, with no per-team cost logic.

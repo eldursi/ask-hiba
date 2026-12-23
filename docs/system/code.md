@@ -2,11 +2,9 @@
 
 To follow one question through the code, read the [code tour](code-tour.md), and to go from a glossary term to the code that builds it, read [Where each glossary term is built](#where-each-glossary-term-is-built). The [repo explorer](repo-explorer.html) shows the code in 2 more views: [Files](repo-explorer.html#repo) explains every file, and the [Code path map](repo-explorer.html#code-path-map) draws the question, sync and operations paths through the code.
 
-We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it, and each section ends with the exact names in the repository. Where the prose and the code disagree, the code is right. To understand more about the terms we use, such as the Owner, the Non-answer check and the Eval judge, see the [glossary](../glossary.md). The system is drawn on the [AWS architecture](architecture.md), [Importing and indexing](importing-and-indexing.md) and [Answering](answering.md) pages, and the [repo explorer](repo-explorer.html) describes every file.
+We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it. Where the prose and the code disagree, the code is right. The [glossary](../glossary.md) defines the terms used here. The system is drawn on the [AWS architecture](architecture.md), [Importing and indexing](importing-and-indexing.md) and [Answering](answering.md) pages.
 
 ## Languages and dependency constraints
-
-TypeScript lets the compiler check shared contracts, infrastructure and application code together. CDK and Backstage use the same language, and the architecture tests check module boundaries in the same test run as the Lambda code.
 
 The manifests and lock files record the packages and resolved versions. We hold these backend development dependencies to a major version for a specific reason:
 
@@ -83,7 +81,7 @@ Every interface that can fail returns a `Promise` of a `Result`, and the errors 
 
 The system deploys as 2 application stacks: the ingestion stack owns the corpus, and the retrieval stack owns the answers. The retrieval stack imports 5 values from the ingestion stack and nothing else:
 
-1. SystemStateTable, which holds the source records, the source locks, the Spend stop and the counters;
+1. The system state table (`FreshnessTable`), which holds the source records, the source locks, the Spend stop and the counters;
 2. the configured-source list;
 3. the shared ops topic, the SNS topic that emails the address in `opsAlertEmail`;
 4. the vector index ARN, for hybrid search;
@@ -105,7 +103,7 @@ Each top-level folder owns one part of the system, and the source, ingestion, in
 |---|---|
 | `src/core/` | The domain words and rules with no AWS: `Result`, the entities, the error union, `assertNever`, the passage header line (`passage-header.ts`) and the helper that puts steps in front of a Draft's steps (`prepend-draft-steps.ts`) |
 | `src/modules/` | The application: the answer path, the Answer policy, the conversation, the request handlers and the interfaces |
-| `src/implementations/` | The AWS code, 1 folder per service (`bedrock`, `s3vectors`, `dynamo`, `cloudwatch`, `serving`, `secrets`), plus `fake` and `test-support` |
+| `src/implementations/` | The AWS code, 1 folder per service (`bedrock`, `s3vectors`, `dynamo`, `cloudwatch`, `serving`), plus `fake` and `test-support` |
 | `src/compose.ts` | The wiring file |
 | `ingestion/` | The importers: `core/` (sync rules, no AWS), `sources/` (HTTP clients), `aws/` (S3, DynamoDB, Step Functions), `handlers/` (Lambda entry points) |
 | `infra/` | The CDK app, the stacks, `constructs/`, and `lambdas/`, which holds the Budget watcher, the opt-in eval runner and the dev source mock |
@@ -327,7 +325,7 @@ In order to find the code behind a glossary term, look up the term in the table 
 | Step | Code type `Step`, field `steps`; the Steps go to the audit log, never into the response |
 | Citation | `parseCitationMarkers` in `ConverseGeneration` |
 | ResponseCitation, Answer | The Answer policy (`AnswerPolicy.finalise`) |
-| Identifier | The GitLab importer, which can read identifiers from front matter ([ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
+| Identifier | The GitLab importer, which can read identifiers from front matter (`ingestion/core/metadata.ts`) |
 | Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` ([configuration reference](../deploy/configuration-reference.md#optional-context-keys)) |
 | Metadata file | `<file>.metadata.json`; `ingestion/core/metadata.ts` |
 | Page edit date | `modified_at` in the metadata file (`ingestion/core/metadata.ts`); shown to the model as "last updated" by `passageHeader` (`src/core/passage-header.ts`) |
@@ -351,7 +349,7 @@ In order to find the code behind a glossary term, look up the term in the table 
 | Backstage backend | `frontend/packages/backstage-plugin-ask-hiba-backend` ([Chat widget](chat-widget.md)) |
 | Chat UI | The answer view-model, `frontend/packages/backstage-plugin-ask-hiba/src/chat/answer-view-model.ts` |
 | Budget watcher | `infra/lambdas/budget-watcher/` |
-| Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/`; scorer `eval/score-cli.ts`; [CI pipeline](../ci-pipeline.md) |
+| Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/`, which the deployer creates ([company evaluation set](../deploy/company-evaluation-set.md)); scorer `eval/score-cli.ts`; [CI pipeline](../ci-pipeline.md) |
 
 ## Extension points
 
@@ -359,7 +357,7 @@ The system can change without a redesign at the interfaces (a new implementation
 
 ### Query Lambda settings
 
-The query Lambda reads every setting through one reader, which lists each variable with its context key, parser and default, and the stack writes them to the Lambda environment from the same list. There are 26 variables: 14 have their own context key, 5 follow from other context, and 7 are fixed by the stack. Missing configuration fails at cold start and the code does not fall back to a guessed value, which is why the model ARN has no default. Every context parser rejects an invalid value and accepts only the documented conversions, such as a number or a boolean given as a string, and an architecture test checks that the Lambda reads no variable that the infrastructure cannot set.
+The query Lambda reads every setting through one reader, which lists each variable with its context key, parser and default, and the stack writes them to the Lambda environment from the same list. There are 26 variables, and 14 have their own context key; the stack sets the other 12. Missing configuration fails at cold start and the code does not fall back to a guessed value, which is why the model ARN has no default. Every context parser rejects an invalid value and accepts only the documented conversions, such as a number or a boolean given as a string, and an architecture test checks that the Lambda reads no variable that the infrastructure cannot set.
 
 At cold start, 15 variables are required. Synth runs without `MODEL_ARN`, but a cold start fails. The other 11 are optional: an empty `FRESHNESS_REQUIRED_SOURCES` means no source.
 
@@ -376,4 +374,4 @@ The `groundingThreshold` and `guardrailTier` context keys have no variable of th
 
 Each sync machine takes one entry per source: the index machine takes the source name and its data source id, and the import machine takes the source's import and cleanup Lambdas, its projects or spaces and its settings. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation, the Knowledge Base role grants and the seed path.
 
-In ingestion, the core code depends only on interfaces, and no source imports another. Therefore a new source is one scope adapter with the 2 operations `list` and `read`, plus a Lambda entry file that calls the import runner, and the new source joins the sync by sending the same index request as the other sources. A third source still needs more than one array entry, and the "Adding a source" checklist in the ingestion `AGENTS.md` lists every step.
+In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the 2 operations `list` and `read`, plus a Lambda entry file that calls the import runner; it joins the sync by sending the same index request as the other sources. It still needs more than one array entry, and the "Adding a source" checklist in `ingestion/README.md` lists every step.

@@ -1,7 +1,5 @@
 # Chat messages and when they show
 
-In order to help readers and the Owner understand the chat inside [Backstage](https://backstage.dunqa.io), we list every message HIBA shows, its exact wording and what causes it.
-
 A Refusal, a warning and the errors that are not faults show in the amber warning colours: the Daily limit reached, Paused: spending limit, HIBA is busy and Request stopped errors. Every other error shows in red.
 
 ## Replies

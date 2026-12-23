@@ -40,8 +40,8 @@ p.arrow([(227, 594), (227, 650), (500, 650), (500, 276), (523, 276)], "control",
 # The answer path steps.
 p.panel(510, 158, 720, 744, "QueryFn: the steps of 1 question", "Every question takes the same steps")
 A = [(245, 62, ["1  API entry checks", "origin, content type, body"]),
-     (321, 62, ["2  Freshness check", "SystemStateTable: index age from", "Last complete syncs; stale over 48 h"]),
-     (397, 62, ["3  Cost guard", "SystemStateTable: Spend stop (strong", "read), then 1 conditional day counter"]),
+     (321, 62, ["2  Freshness check", "FreshnessTable: index age from", "Last complete syncs; stale over 48 h"]),
+     (397, 62, ["3  Cost guard", "FreshnessTable: Spend stop (strong", "read), then 1 conditional day counter"]),
      (473, 47, ["4  Open the Conversation", "ConversationTable: the last 6 turns"])]
 B = [(245, 108, ["5  Generate (ConverseGeneration)", "follow-up: Converse rewrites the question",
                  "InvokeModel: the question embedding", "S3 Vectors QueryVectors: hybrid, top k 12",
@@ -96,7 +96,7 @@ p.pill(1580, 540, 280, "1 answer check: finalise")
 
 p.icon("AmazonDynamoDB", 1264, 622, 40)
 p.text(1314, 648, "Amazon DynamoDB tables", size=15, weight="bold")
-TABLES = ((1264, 676, ["SystemStateTable", "Spend stop, day counter,", "last syncs, sync locks"]),
+TABLES = ((1264, 676, ["FreshnessTable", "Spend stop, day counter,", "last syncs, sync locks"]),
           (1567, 676, ["ConversationTable", "the last 6 turns of a session,", "TTL 24 h after the last turn"]),
           (1264, 750, ["FeedbackTable", "verdicts, TTL 30 days, stream"]))
 for x, y, lines in TABLES:
@@ -111,7 +111,7 @@ p.text(210, 1074, ["Alarms, budgets and", "the feedback email"], size=14, color=
 p.service("AmazonCloudWatch", 470, 1036, ["Amazon CloudWatch", "14 alarms: 4 QueryApi, 6 Observability,",
                                           "FeedbackNotifyDlq, 3 cost"])
 p.text(930, 1040, ["AWS Budgets: monthly 100 % actual sends to", "BudgetAlarmTopic; the Budget watcher Lambda",
-                   "sets the Spend stop in SystemStateTable;", "other budget notices go to OpsAlerts"], size=13, gap=17)
+                   "sets the Spend stop in FreshnessTable;", "other budget notices go to OpsAlerts"], size=13, gap=17)
 p.service("AmazonSimpleNotificationService", 1450, 1036, ["Amazon SNS OpsAlerts", "email to the Owner"])
 p.arrow([(1260, 1060), (1448, 1060)], "monitor", "alarm actions", at=(1355, 1065))
 p.arrow([(1100, 804), (1100, 1000), (1478, 1000), (1478, 1034)], "monitor", "thumbs-down email",

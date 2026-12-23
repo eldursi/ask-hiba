@@ -1,10 +1,10 @@
 # When a deploy step fails
 
-In order to recover from a deploy step that does not give its expected result, find the symptom in the tables below, apply the fix it names, and go back to the step you came from.
+Find the symptom in the tables below, apply the fix it names, and go back to the step you came from.
 
 ## A first deploy fails
 
-When a stack creation fails, CloudFormation rolls back the stack that failed. A production stack keeps some resources after a rollback, and some of them have fixed names, so a second deploy fails while they exist. In order to get a second deploy to work, read the cause, list the resources the rollback kept, and ask the person with AWS admin rights to clear the failed stack.
+When a stack creation fails, CloudFormation rolls back the stack that failed. A production stack keeps some resources after a rollback, and some of them have fixed names, so a second deploy fails while they exist. Read the cause, list the resources the rollback kept, and ask the person with AWS admin rights to clear the failed stack.
 
 If both stacks show `CREATE_COMPLETE` and the job still failed, the deploy job failed its post-deploy grounding guardrail verification. Do not delete anything. Stop and report with the job log.
 
@@ -38,7 +38,7 @@ Otherwise:
 
 ### Clear a failed stack
 
-In order to let the next deploy create the stack again, the person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them.
+The person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them.
 
 The resources that each stack keeps are listed in [Delete the production stacks](../operations.md#delete-the-production-stacks).
 
@@ -66,8 +66,6 @@ Before deletion, identify each retained resource and verify its contents. If it 
 
 ## During a deploy
 
-In order to find the fix for a failure during the deploy, look up the symptom you see in the review job, the deploy job or CloudFormation.
-
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Limit exceeded` on the anomaly monitor | A Cost Anomaly monitor for AWS services exists already | Set `anomalyMonitorArn` as the Cost Anomaly monitor check in [1. Prepare](prepare.md#check-the-aws-account) says, then clear the failed stack as "A first deploy fails" above describes |
@@ -79,11 +77,9 @@ In order to find the fix for a failure during the deploy, look up the symptom yo
 | `the synthesized templates differ from the reviewed templates` | The templates changed after the review | Run the review job again and approve the new diff |
 | The TLS policy update is refused, or `apiStatus` stays `UPDATING` after 30 minutes (`aws apigateway get-rest-api`) | API Gateway is still applying the change, or it refused the policy | Wait 30 minutes and read again. If it stays, stop and report the full output and the CloudFormation event. Do not delete the API. |
 | `deployment:review` fails with `vector index mode is ... not ENHANCED` | The vector index is not in mode `ENHANCED`, so every hybrid search would fail | Stop and report. The Owner changes the index mode; the S3 Vectors `UpdateIndexMode` API changes it in place, and no new Ingestion job is needed. Then run `deployment:review` again. |
-| A deploy to existing stacks fails with `Cannot update export AskHibaIngestionStack:ExportsOutputRef... as it is in use by AskHibaRetrievalStack`, and `AskHibaIngestionStack` shows `UPDATE_ROLLBACK_COMPLETE` | The change replaces a `AskHibaIngestionStack` resource that `AskHibaRetrievalStack` reads, for example SystemStateTable (logical id `FreshnessTable`) after a key change. CloudFormation refuses to change a used export and rolls back. A first deploy cannot show this. | Stop and report. Do not delete a stack, because that loses the API URL, and a replaced SystemStateTable loses the Spend stop. The fix is a code change: a 2-step deploy that keeps the old export for 1 deploy. |
+| A deploy to existing stacks fails with `Cannot update export AskHibaIngestionStack:ExportsOutputRef... as it is in use by AskHibaRetrievalStack`, and `AskHibaIngestionStack` shows `UPDATE_ROLLBACK_COMPLETE` | The change replaces a `AskHibaIngestionStack` resource that `AskHibaRetrievalStack` reads, for example the system state table (logical id `FreshnessTable`) after a key change. CloudFormation refuses to change a used export and rolls back. A first deploy cannot show this. | Stop and report. Do not delete a stack, because that loses the API URL, and a replaced system state table loses the Spend stop. The fix is a code change: a 2-step deploy that keeps the old export for 1 deploy. |
 
 ## After the deploy
-
-In order to find the fix for a failure after the deploy, look up the symptom you see in the verification checks, in the first sync or in an alarm.
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -107,7 +103,7 @@ A single timeout needs no action: progress stays saved after each batch in the s
 
 ### No feedback email arrives
 
-In order to find where the thumbs-down email stops, check each step of its path in order: the feedback table stream starts the Pipe, the Pipe publishes to the `OpsAlerts` topic, and the topic emails the alert address.
+The feedback table stream starts the Pipe, the Pipe publishes to the `OpsAlerts` topic, and the topic emails the alert address. Check each step in order.
 
 1. Check that the feedback Pipe is `RUNNING`. CloudFormation generates its name, so read the name first:
 
@@ -123,15 +119,6 @@ In order to find where the thumbs-down email stops, check each step of its path 
 
 ## Stop, roll back or delete production
 
-In order to keep production in the state we reviewed, stop and investigate, and do not continue, when any of these differ from the reviewed values:
+Stop and investigate, and do not continue, when the account, the Region, the stacks, the model ARN, the allowed origins, the configured sources or the diff differ from the reviewed values.
 
-- the account and the Region
-- the stacks
-- the model ARN
-- the allowed origins
-- the configured sources
-- the diff
-
-To stop answering, use the [Spend stop](../operations.md#spend-stop), which refuses every question until a person clears it. When you doubt the integrity of the corpus, pause ingestion. Before you delete anything, roll back as [Roll back](../operations.md#roll-back) describes.
-
-Do not destroy production resources to recreate them. The `RETAIN` removal policy is not a backup, so test a re-index or a manual restore before you rely on a kept resource to recover. To delete production on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks).
+To stop answering, use the [Spend stop](../operations.md#spend-stop). To roll back, follow [Roll back](../operations.md#roll-back). To delete production on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks); the `RETAIN` removal policy is not a backup. To pause ingestion first, follow [Stop the sync](../operations.md#stop-the-sync). Do not destroy production resources to recreate them.

@@ -71,14 +71,13 @@ The [shared areas table](../system/aws-resources.md#sharing-the-aws-account) lis
 
 ### Options we did not choose
 
-- We considered a per-team limit, in which each team gets a quota and every question is attributed to a team. It needs a mapping from each user to a team, a counter for each team, a way to split the bill, reserve-and-reconcile logic and per-team inference profiles, which are Bedrock model endpoints with their own cost tracking. We did not choose it because it adds code, state and configuration for a risk we do not have.
+- We considered a per-team limit, in which each team gets a quota and every question is attributed to a team. It needs a user-to-team mapping, a counter and a bill split for each team, and per-team inference profiles. We did not choose it because it adds code, state and configuration for a risk we do not have.
 - We considered a per-call reserve-and-reconcile of cost: a cap that reserves the cost of each call and then corrects it when the real cost is known. We did not choose it because it needs much more code for little extra accuracy, and a count cap gives a hard stop in real time with the simplest code.
 - We considered a Budget action that attaches a deny policy. We did not choose it because it can act a day late and has no clean reset.
 - We considered a 5 to 10 s cache of the Spend stop. We did not choose it because setting the Spend stop by hand would not stop answers at once.
 - We considered a Spend stop flag on the counter item. We did not choose it because the counter key changes each UTC day.
 - We considered a single transaction that writes the counter and reads the Spend stop together. We did not choose it because concurrent requests that share a transaction cancel each other with a transaction conflict. Concurrent conditional updates on one item apply in order, so the cap stays exact.
-- We considered budgets with no filter. We did not choose them because the other project's spend then sets the Spend stop.
-- We considered a daily limit large enough for both projects. We did not choose it because the limit then does not protect this project.
+- We considered budgets with no filter, and a daily limit large enough for both projects. We did not choose them because the other project's spend would then set the Spend stop, or the limit would not protect this project.
 - We considered separate AWS accounts, the only complete fix, including for the shared quotas above. We did not choose them because they take several days of work to set up.
 
 ## Consequences
@@ -97,7 +96,7 @@ The [shared areas table](../system/aws-resources.md#sharing-the-aws-account) lis
 | What | Where |
 | --- | --- |
 | Cost guard and the method that checks each question | `CostGuard`, `DynamoCostGuard.authorizeAnswer()` in `src/implementations/dynamo/dynamo-cost-guard.ts` |
-| Spend stop item and read | `GetItem` with `pk = 'spend-stop'` in SystemStateTable |
+| Spend stop item and read | `GetItem` with `pk = 'spend-stop'` in the system state table (CDK id `FreshnessTable`) |
 | Block reasons | `cost/spend-stop`, `cost/over-cap` (both map to 429 in `ERROR_PRESENTATION`, `src/modules/serving/query-handler.ts`) |
 | Counter update condition | `UpdateItem` with `ADD count 1`, `attribute_not_exists(count) OR count < cap` |
 | Budgets and anomaly detection | `infra/constructs/cost-control-construct.ts` |

@@ -1,6 +1,6 @@
 # Bruno collection: HIBA query API
 
-This folder holds a Bruno collection of 8 requests that call the HIBA API and check each reply. Bruno is a desktop app and command line tool that sends HTTP requests. The guide for people, with what each request proves and how to read a refusal, is [Call the API by hand](../docs/call-the-api-by-hand.md).
+This folder holds a Bruno collection of 7 requests that call the HIBA API and check each reply. The guide for people, with what each request proves and how to read a refusal, is [Call the API by hand](../docs/call-the-api-by-hand.md).
 
 ## What is in this folder
 
@@ -14,7 +14,7 @@ This folder holds a Bruno collection of 8 requests that call the HIBA API and ch
 
 ## Rules for this folder
 
-- Set `baseUrl` on your own machine to the `QueryApiEndpoint` stack output, with the trailing slash. Do not commit it.
+- Set `baseUrl` on your own machine to the query API URL, with the trailing slash. Do not commit it.
 - Do not commit a copied environment such as `prod.bru`.
 - Run `Query - grounded question` before the 2 feedback requests: it captures the `traceId` they send.
 - A run spends 4 questions of the daily question cap, and `Feedback - thumbs down` sends 1 email to the alarm inbox.

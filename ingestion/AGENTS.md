@@ -12,7 +12,7 @@ Front-matter contract, allowlists, adding a source and live tests → `README.md
 
 ## Tests
 
-- Co-locate unit tests as `<file>.test.ts` (or `<file>.<topic>.test.ts`), keep shared doubles in `tests/support/`, and put opt-in dev live suites in `tests/live/`. Keep test modules independent (never import another test module). Target 90 % line/branch coverage (`pnpm run test:coverage:ingestion`).
+- Co-locate unit tests as `<file>.test.ts` (or `<file>.<topic>.test.ts`), keep shared doubles in `tests/support/`, and put opt-in dev live suites in `tests/live/`. Keep test modules independent (never import another test module). Run `pnpm run test:coverage:ingestion` for the coverage report (90 % line/branch is a target, with no enforced threshold).
 
 ## Gotchas
 

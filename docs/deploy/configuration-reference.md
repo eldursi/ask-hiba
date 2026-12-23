@@ -4,7 +4,7 @@ Look up the range and default of every key of `deployment/production.json`, ever
 
 ## The production file
 
-`deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks, `AskHibaIngestionStack` and `AskHibaRetrievalStack`. The checked-in file holds placeholders for the destination account and the sources. The structure check accepts them. The review and the deploy refuse the required placeholders and half-configured sources before they call CDK. A source that is not used keeps its empty list and its placeholder URL while the other source is configured.
+`deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks. It holds placeholders for the destination account and the sources. The structure check accepts them. The review and the deploy refuse the required placeholders and half-configured sources before they call CDK.
 
 Never put a credential in the file. The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. It also refuses an unknown key, a missing required key and a value outside its range, with an error that names the key.
 
@@ -97,8 +97,6 @@ The concurrency is also the importer's reserved Lambda concurrency. Therefore th
 
 ## Sizing and long lists
 
-A Sync and the project and space lists have size limits, and the rule is simple: if synth refuses a list, stop and report.
-
 ### What one run covers
 
 `ImportSource` starts one child execution per project or space (`concurrency` at a time), looping 15-minute importer calls with no call cap until the 12-hour machine timeout or the 25,000-event history limit. To see those limits in detail, read [Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs). Only changed documents are read, and saved progress in each scope's state file survives a timeout, as [When the next import can run](../system/failure-modes-document-path.md#when-the-next-import-can-run) and [How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends) describe. When `ImportSource` times out, the source stays locked for about 12 h 46 min and the schedules run at 03:00 and 12:00 UTC, so a first import loses about 1 day per timeout. To resume sooner than the next scheduled run, start `ImportSource` by hand once per source, as [Run the first sync](hand-over.md#run-the-first-sync) shows.
@@ -148,7 +146,7 @@ Synth refuses a list when Step Functions state data passes 200,000 bytes (about 
 
 ## Secrets
 
-We keep every token in Secrets Manager and none in the configuration. No value, token, ARN or account id belongs in this repository, so the table lists names only.
+Every token lives in Secrets Manager, and the table lists names only.
 
 | Logical id | Stack | Holds |
 |---|---|---|
@@ -157,7 +155,7 @@ We keep every token in Secrets Manager and none in the configuration. No value, 
 
 ## Context keys outside the production file
 
-A deploy re-supplies each context key with `--context key=value`, because CDK does not remember them. The production deploy builds them from `deployment/production.json`, and a dev deploy passes them by hand. The tables above list the keys of the production file. The keys below are not in that file: the production deploy job sets `env` itself, and the others apply to code defaults, dev deploys or optional stacks.
+The tables above list the keys of the production file. The keys below are not in that file: the production deploy job sets `env` itself, and the others apply to code defaults, dev deploys or optional stacks.
 
 | Key | What it does |
 |---|---|
@@ -174,18 +172,17 @@ To find where the code reads the query keys and the other keys, read the [Code p
 
 ## What is fixed in the code
 
-These values have no configuration key. Changing one takes a code change, and the table says what must follow it.
+These values have no configuration key, and changing one takes a code change and a deploy. Chunking also needs the index rebuilt; see "Cannot change in place" in `AGENTS.md`. The refusal texts are in [Chat messages](../system/chat-messages.md).
 
-| Value | Where it lives | What a change takes |
-|---|---|---|
-| Sync times 03:00 and 12:00 UTC (`SYNC_SCHEDULE_HOURS_UTC`) | `infra/constructs/sync-timing.ts` | A code change and a deploy |
-| Audit log retention, 1 month | `infra/retrieval-stack.ts` (`RetentionDays.ONE_MONTH`) | A code change and a deploy |
-| Guardrail content filters (sexual, hate, violence, insults, misconduct) and the prompt-attack filter | `infra/constructs/query-guardrails.ts` | A code change and a deploy |
-| Personal data masked in answers: address, password, AWS access key, AWS secret key, card number, UK National Insurance number | `infra/constructs/query-guardrails.ts` | A code change and a deploy |
-| Refusal texts "I couldn't find an answer to this in the docs." and "I can't help with this request." | `src/modules/answering/answer-policy.ts` | A code change and a deploy |
-| Region `eu-west-1` for the stacks, and `eu-central-1` for Rerank | `infra/config.ts`, `contracts/runtime-constants.ts` | A code change and a deploy |
-| Chunking: semantic, 512 tokens, buffer 1, breakpoint 95 | `infra/constructs/s3-vectors-kb-construct.ts` | A code change and rebuilding the index. It cannot change in place; see "Cannot change in place" in `AGENTS.md`. |
-| The citation check: an answer without a citation that resolves to a retrieved passage is a Refusal | `src/modules/answering/answer-policy.ts` | A code change and a deploy |
+| Value | Where it lives |
+|---|---|
+| Sync times 03:00 and 12:00 UTC (`SYNC_SCHEDULE_HOURS_UTC`) | `infra/constructs/sync-timing.ts` |
+| Audit log retention, 1 month | `infra/retrieval-stack.ts` (`RetentionDays.ONE_MONTH`) |
+| Guardrail content filters (sexual, hate, violence, insults, misconduct) and the prompt-attack filter | `infra/constructs/query-guardrails.ts` |
+| Personal data masked in answers: address, password, AWS access key, AWS secret key, card number, UK National Insurance number | `infra/constructs/query-guardrails.ts` |
+| Region `eu-west-1` for the stacks, and `eu-central-1` for Rerank | `infra/config.ts`, `contracts/runtime-constants.ts` |
+| Chunking: semantic, 512 tokens, buffer 1, breakpoint 95 | `infra/constructs/s3-vectors-kb-construct.ts` |
+| The citation check: an answer without a citation that resolves to a retrieved passage is a Refusal | `src/modules/answering/answer-policy.ts` |
 
 ## Environment variables
 
@@ -200,13 +197,13 @@ The query function reads 26 environment variables. The retrieval stack takes the
 | Reader | Variables |
 |---|---|
 | Budget watcher | `SYSTEM_STATE_TABLE_NAME`, `BUDGET_TOPIC_ARN`, `EXPECTED_ACCOUNT_ID` |
-| GitLab importer | `S3_BUCKET`, `GITLAB_BASE_URL`, `GITLAB_TOKEN_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY`, `AWS_REGION` |
-| Confluence importer | `S3_BUCKET`, `CONFLUENCE_BASE_URL`, `CONFLUENCE_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY`, `AWS_REGION` |
+| GitLab importer | `S3_BUCKET`, `GITLAB_BASE_URL`, `GITLAB_TOKEN_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY` |
+| Confluence importer | `S3_BUCKET`, `CONFLUENCE_BASE_URL`, `CONFLUENCE_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY` |
 | Cleanup function | `SOURCE_NAME`, `S3_BUCKET`, `SYSTEM_STATE_TABLE_NAME` |
 | Index acceptance and finalisation functions | `DATA_SOURCES`, `SYSTEM_STATE_TABLE_NAME`, `KNOWLEDGE_BASE_ID`, `IMPORT_OWNERSHIP_SECONDS`, `INDEX_OWNERSHIP_SECONDS`, `DRAIN_SECONDS`, `METRIC_NAMESPACE`, `METRIC_NAME` |
 | Queue consumer | `STATE_MACHINE_ARN` |
 | Scheduled evaluation runner | `ASK_HIBA_BASE_URL`, `AUDIT_LOG_GROUP` |
-| `scripts/deploy-dev.sh` | `AWS_PROFILE`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `REGION`, `MODEL_ARN`, `MODEL_PROFILE_ID`, `EMBEDDING_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `EXPECTED_ACCOUNT_ID`, `OPS_ALERT_EMAIL`, `ANOMALY_MONITOR_ARN`, `ORGANIZATION_MANAGEMENT_ACCOUNT`, `CHECKS_SKIP_MODEL_PROBE`, `DEPLOY_STACKS`, `DEPLOYMENT_NAME` |
+| `scripts/deploy-dev.sh` | `AWS_PROFILE`, `REGION`, `MODEL_ARN`, `MODEL_PROFILE_ID`, `EMBEDDING_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `EXPECTED_ACCOUNT_ID`, `OPS_ALERT_EMAIL`, `ANOMALY_MONITOR_ARN`, `ORGANIZATION_MANAGEMENT_ACCOUNT`, `CHECKS_SKIP_MODEL_PROBE`, `DEPLOY_STACKS`, `DEPLOYMENT_NAME` |
 | `scripts/quick-check.mjs` | `ASK_HIBA_BASE_URL`, `ASK_HIBA_QUICK_CHECK_GROUNDED_Q`, `ASK_HIBA_QUICK_CHECK_OUT_OF_CORPUS_Q` |
 | `pnpm run eval:draft` | `DRAFT_MODEL_ARN` |
 | `pnpm run eval:live` | `ASK_HIBA_BASE_URL`, `ASK_HIBA_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |
@@ -222,4 +219,4 @@ The retrieval stack publishes standard String parameters. The Backstage owner re
 | `/ask-hiba/query-api-url` | `https://<id>.execute-api.eu-west-1.amazonaws.com/prod/` | Every retrieval deploy |
 | `/ask-hiba/docs-url` | `<api-url>docs/index.html` | With `docsSite=true` |
 
-The generated `QueryApiEndpoint` stack output remains available, and `DocsUrl` contains the documentation URL when enabled. Standard parameter storage and default-throughput access have no additional charge; higher-throughput access has separate charges.
+The generated `QueryApiEndpoint` stack output remains available, and `DocsUrl` contains the documentation URL when enabled.

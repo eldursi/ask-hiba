@@ -71,10 +71,8 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
     - Classic Bedrock Agents is in maintenance mode and closed to new customers.
     - Frameworks (Strands, LangChain, LangGraph, LlamaIndex) wrap a single model call, leave the cost controls, grounding and audit to us, and add more code than they remove.
     - Standalone SaaS products (Amazon Quick, Atlassian Rovo, GitLab Duo, Glean) bring separate UIs outside Backstage. None documents EU-only model processing for both GitLab and Confluence, and we have not confirmed this with the vendors.
-- We considered a measured comparison between engines. We did not run one, because the need to own the index decided the choice. We have not compared answer models or measured Rerank either. The planned evidence is the real-corpus [Company evaluation set](../deploy/company-evaluation-set.md).
-- We considered putting the Knowledge Base in the retrieval stack. We did not choose it because ingestion would then depend on serving.
-- We considered a third data stack. We did not choose it because nothing needs it.
-- We considered a single stack. We did not choose it because it ties the deployment of the index to the deployment of serving.
+- We ran no measured comparison between engines, because the need to own the index decided the choice. We have not compared answer models or measured Rerank either. The planned evidence is the real-corpus [Company evaluation set](../deploy/company-evaluation-set.md).
+- We considered a single stack, the Knowledge Base in the retrieval stack, and a third data stack. We did not choose them because a single stack ties the deployment of the index to serving, ingestion would depend on serving with the Knowledge Base in the retrieval stack, and nothing needs a third stack.
 
 ## Consequences
 

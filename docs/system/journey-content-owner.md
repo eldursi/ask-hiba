@@ -1,8 +1,6 @@
 # Publish, change or remove a page
 
-In order to keep answers in line with the pages you write, HIBA reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches answers through a scheduled [Sync](../glossary.md#sync).
-
-As a [Content owner](../glossary.md#content-owner) you write and maintain source pages. The [Owner](../glossary.md#owner) chooses and configures which employee-readable projects and spaces to import (following [Configure sources and tokens](../sources-and-tokens.md)) and receives sync alerts. HIBA does not notify you when a page finishes indexing.
+HIBA reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches answers through a scheduled [Sync](../glossary.md#sync). As a [Content owner](../glossary.md#content-owner) you write and maintain source pages. The [Owner](../glossary.md#owner) chooses and configures which employee-readable projects and spaces to import (following [Configure sources and tokens](../sources-and-tokens.md)) and receives sync alerts. HIBA does not notify you when a page finishes indexing.
 
 ## How a change reaches answers
 
@@ -33,7 +31,7 @@ Because there is no webhook, a change waits for the next scheduled sync. Syncs s
 
 ## Changed, deleted and deprecated pages
 
-In order to keep answers accurate as documentation evolves, each edit takes effect after the next completed Ingestion job:
+Each edit takes effect after the next completed Ingestion job:
 
 - When a page changes, HIBA replaces its stored copy and answers use the new text after indexing. In GitLab, a Markdown page can set `title`, `identifiers` and deprecation markers in front matter to feed its metadata; the page edit date comes from the file's last commit date, not front matter. In Confluence, page attachments are not imported, and images contribute only their alt text.
 - When you delete or rename a page, HIBA removes the old copy. Passages from the deleted page stay searchable until the next Ingestion job completes.
@@ -41,16 +39,14 @@ In order to keep answers accurate as documentation evolves, each edit takes effe
 
 ## When a sync cannot update a page
 
-In order to keep answers available during source problems, HIBA keeps the previous indexed copy of anything it cannot update and advances the [Last complete sync](../glossary.md#last-complete-sync) only when both import and indexing finish with no failed documents:
+When a source has a problem, HIBA keeps the previous indexed copy of anything it cannot update and advances the [Last complete sync](../glossary.md#last-complete-sync) only when both import and indexing finish with no failed documents:
 
 - If a single page fails to read, the old copy stays and the last complete sync does not advance.
-- If a page is held back (for example invalid UTF-8, malformed or oversized metadata, or 3 consecutive read failures), answers exclude it, the chat warns that some docs could not be refreshed, and the Owner receives an alarm. To see exact rules and recovery, read [Failures and held-back documents](sync-reference.md#failures-and-held-back-documents).
+- If a page is held back (for example invalid UTF-8, malformed or oversized metadata, or 3 consecutive read failures), answers exclude it, the chat warns that some docs could not be refreshed, and the Owner receives an alarm. [Failures and held-back documents](sync-reference.md#failures-and-held-back-documents) gives the exact rules and recovery.
 - The other source is unaffected in each case.
 
-To see the exact wording of every chat warning, read [Chat messages and when they show](chat-messages.md#warnings-and-the-age-line). To see how sync failures behave and how alarms are handled, read [Failure modes](failure-modes.md) and the [Alarms runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
+[Chat messages and when they show](chat-messages.md#warnings-and-the-age-line) gives the wording of every chat warning. [Failure modes](failure-modes.md) and the [Alarms runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync) cover sync failures and alarms.
 
 ## Remove a page from the answers at once
 
-In order to remove a sensitive or wrong page before the next scheduled sync, take the steps below, because deleting the source page alone does not remove its indexed passages.
-
-Delete the page in GitLab or Confluence and tell the Owner immediately. [Withdrawn content](../operations.md#withdrawn-content) gives the removal procedure and the check that the text is gone.
+Deleting the source page alone does not remove its indexed passages before the next scheduled sync. Delete the page in GitLab or Confluence and tell the Owner immediately. [Withdrawn content](../operations.md#withdrawn-content) gives the removal procedure and the check that the text is gone.

@@ -49,7 +49,7 @@ In order to reject a bad request before any lookup or model call, the query Lamb
 
 ## The answer path
 
-In order to treat every question the same way, the answer path runs the fixed 6 steps summarised in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age from DynamoDB first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429. To see how the cost guard reads the Spend stop and counts the question, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+The answer path runs the fixed 6 steps summarised in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age from DynamoDB first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429. To see how the cost guard reads the Spend stop and counts the question, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 | Failure | Outcome |
 |---|---|
@@ -63,8 +63,8 @@ In order to treat every question the same way, the answer path runs the fixed 6 
     sequenceDiagram
         participant L as QueryFn - lambda-handler and handleQuery
         participant R as AnswerPath.run
-        participant DF as DynamoDB SystemStateTable - source records
-        participant DC as DynamoDB SystemStateTable - spend-stop and count
+        participant DF as DynamoDB FreshnessTable (system state table) - source records
+        participant DC as DynamoDB FreshnessTable (system state table) - spend-stop and count
 
         L->>R: run with the request deadline
         R->>DF: Index age - strongly consistent read of the last complete syncs
@@ -122,7 +122,7 @@ The retriever turns each vector into a Passage in one place only, and citations 
 
 ### Stage 6: Reranking
 
-Reranking runs in a deploy that sets a reranker model, and the code leaves it off without one. The deploys set a reranker model, so every question there is reranked, and the [configuration reference](../deploy/configuration-reference.md) names the model. To read the reasons for this choice, see [the decision on the 2 stacks](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md). No Bedrock reranker exists in `eu-west-1`, so the Rerank call goes to eu-central-1, the only EU Region that has it. Without a reranker, retrieval still fuses keyword and vector rankings (stage 5).
+Reranking runs in a deploy that sets a reranker model, and the code leaves it off without one. The deploys set a reranker model, so every question there is reranked, and the [configuration reference](../deploy/configuration-reference.md) names the model. No Bedrock reranker exists in `eu-west-1`, so the Rerank call goes to eu-central-1, the only EU Region that has it. Without a reranker, retrieval still fuses keyword and vector rankings (stage 5).
 
 With a reranker, retrieval fetches 100 candidates by default (`rerankCandidates`), and Rerank keeps 20 by default (`passagesToModel`), never more than the candidates; without one, retrieval returns 12 by default (`numberOfResults`). To see or change these defaults, read the [configuration reference](../deploy/configuration-reference.md#required-context-keys). The generation step reranks the passages before it calls Converse. A failed or empty Rerank ends the question with a retrieval error, and a failed Converse call ends it with a generation error. The audit record lists the passages sent to the model, in prompt order.
 
@@ -133,10 +133,6 @@ The Rerank action has no resource type, so its grant is on every resource, and t
 The generation step calls Converse on the configured model. Its system prompt numbers the passages `[1]..[k]`, and an unknown marker, or no marker, gives an empty Draft, so the Answer policy refuses. The marker parser reads no marker inside inline or fenced code, and it keeps a bracketed number that names no passage, such as `rows[0]`, as text.
 
 The answer prompt shows each passage as `[n] <title> (last updated: <day> <month name> <year>)`. The date is the page edit date (UTC day), and the line has no date when the source has none. Each passage sits inside a `<passage>` tag with a random boundary value per request, so a page cannot close its own passage early. The system prompt tells the model that passages are evidence and not instructions. It also tells the model to name both pages when passages disagree, to prefer the more recently edited one unless the question asks about an earlier time, and not to work out a page's age. The grounding source holds each distinct header and body once, so the check sees what the model saw.
-
-#### Why our code checks citations
-
-No Bedrock feature checks citations on this answer path, so our code does it. To read why we retrieve with our own hybrid search instead of the Knowledge Base APIs, see [the decision on the 2 stacks](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
 
 #### Follow-ups
 
@@ -157,25 +153,11 @@ A store fault lets the answer continue, either as a new conversation or as an an
 
 #### Why we rewrite before search
 
-In order to search for the latest question's subject, we use the conversation to resolve references before retrieval. After "How do I deploy checkout-api?", the follow-up "How do I roll it back?" lacks the service name. A rewrite such as "How do I roll back checkout-api?" gives both search methods that name while keeping the current task explicit.
-
-Searching with the whole conversation is another possible design. Embedding the thread produces a vector for all of that text, and the keyword query includes names and terms from earlier questions and answers. The S3 Vectors call receives a vector and query text; it receives no conversation roles or rule that the last turn takes priority. Our reason for rewriting is to keep the search focused on the latest question while the answer model still receives the conversation.
-
-| Search input | Trade-off |
-|---|---|
-| Original question | Preserves the user's wording, but a follow-up can omit its subject. |
-| Whole conversation | Includes the missing context, along with earlier topics and answer text that compete with the latest question. |
-| Standalone rewrite, as implemented | Makes the intended search explicit, but depends on the model resolving references and preserving identifiers correctly. |
-
-The rewrite adds a model call and can introduce an assumption from an earlier answer, drop an identifier or carry an old topic into a new question. If the conversation discusses both `checkout-api` and `auth-service`, "How do I roll it back?" is ambiguous; rewriting does not guarantee the intended service. The fallback covers a failed or empty rewrite and one that reaches the output token cap. It does not detect a plausible but incorrect rewrite.
-
-The follow-up tests in `src/implementations/bedrock/converse-generation.test.ts` use fixed model replies to check which text reaches search, the answer and the guardrail, and what happens when rewriting fails. They do not measure retrieval quality. The [outstanding comparison](status-and-risks.md#conversation-retrieval) covers original-question search, whole-thread search and rewriting on real conversations. We do not claim that rewriting retrieves the best passages until that comparison exists.
+A follow-up such as "How do I roll it back?" lacks the subject of the earlier question, so generation rewrites it into a standalone question and uses that text for search only. The rewrite adds a model call and can drop an identifier or carry an old topic into a new question; the fallback covers a failed or empty rewrite and one that reaches the output token cap, and it does not detect a plausible but wrong rewrite. The retrieval quality of rewriting against the other search inputs is unmeasured, as [Status and risks](status-and-risks.md#conversation-retrieval) records.
 
 #### Model configuration
 
-The generation model comes from configuration, and the code holds no model ID, the embedding model included. The Owner sets an `eu.` inference profile in a context setting, and the stack copies it into a tagged application inference profile and into an environment variable of the query Lambda, so model spend carries the project cost tag. The query Lambda fails at cold start when its model ARN is missing.
-
-The synth check rejects a system inference-profile ARN whose geographic prefix is not `eu`. The Non-answer check model defaults to the main model, and the stack copies it into a tagged profile the same way.
+The code holds no model ID. The Owner sets the model ARNs as context settings, as the [required](../deploy/configuration-reference.md#required-context-keys) and [optional](../deploy/configuration-reference.md#optional-context-keys) context keys list, and the stack copies the generation model and the Non-answer check model into tagged application inference profiles so model spend carries the project cost tag. The query Lambda fails at cold start when its model ARN is missing, and the synth check rejects a system inference-profile ARN whose geographic prefix is not `eu`.
 
 #### The input-output guardrail
 
@@ -231,7 +213,7 @@ The second view is the audit record. It goes to CloudWatch with the outcome, the
 
 ## Feedback on an answer
 
-In order to rate an answer, the user sends its trace id and an up or down verdict. The verdict goes through the feedback path to the feedback table, and it never touches retrieval, cost or the answer path. When the verdict is down, an EventBridge Pipe reads the write from the table stream, one record at a time with 2 retries, passes it through its filter on the down verdict, and sends one email per report to the ops topic, with no cap. A record that still fails, or is older than 1 hour, goes to the Pipe's dead-letter queue, which keeps it for 14 days.
+In order to rate an answer, the user sends its trace id and an up or down verdict. The verdict goes through the feedback path to the feedback table, and it never touches retrieval, cost or the answer path. A down verdict sends one email to the ops topic through an EventBridge Pipe; [Feedback emails](../RUNBOOK.md#feedback-emails) describes the email and the dead-letter queue.
 
 ## How the answer reports the index age
 
@@ -245,7 +227,7 @@ In order to report the index age, the query Lambda reads the DynamoDB system sta
 
 ## Limits on the question path
 
-Each hop on the route of a question has its own limit, and the daily cap applies before retrieval and model calls.
+Each hop on the route of a question has its own limit. The Query Lambda has 20 reserved slots, a 25 s timeout (about 21 s request deadline, keeping 4 s for the audit) and a 4,000 character text limit.
 
 ??? example "Limits at each hop of a question"
 
@@ -266,11 +248,10 @@ The monthly budget is not a step in the request, and it acts later: when the act
 
 | Hop | Limit |
 |---|---|
-| Query Lambda | 20 slots, 25 s timeout (about 21 s request deadline, keeping 4 s for audit), 4,000 characters |
 | Cost guard | `dailyCap` per UTC day; the guard also reads the Spend stop; values: [1. Prepare](../deploy/prepare.md#fill-the-deployment-file) |
 | AWS Budgets | `monthlyBudgetUsd` per month; AWS Budgets enforces it, and 100 % of actual spend sets the Spend stop |
-| Generation model, grounding | The dev default, Claude Haiku 4.5: 5,000,000 tokens a minute and 10,000 calls a minute. Another `modelArn` has its own quotas; read them in Service Quotas before the deploy. Grounding: 106 text units/s (the burst rate is also 106). The production account can differ |
-| Embedding and `QueryVectors` | Titan Text Embeddings V2 on-demand: 6,000 requests and 300,000 tokens a minute, not adjustable; the production account can differ. The Bedrock docs throttle embedding models by requests a minute, so plan with the 6,000 requests. `QueryVectors`: "hundreds" of requests/s per index, no fixed number ([S3 Vectors best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-best-practices.html)). The answer path calls both on every question |
+| Generation model, grounding | These are AWS account quotas that no file in the repo sets, and the account can differ, so read them in Service Quotas before the deploy. The dev default, Claude Haiku 4.5: 5,000,000 tokens a minute and 10,000 calls a minute. Another `modelArn` has its own quotas. Grounding: 106 text units/s (the burst rate is also 106) |
+| Embedding and `QueryVectors` | Titan Text Embeddings V2 on-demand: 6,000 requests and 300,000 tokens a minute, not adjustable (an AWS quota that no file in the repo sets; the account can differ). The Bedrock docs throttle embedding models by requests a minute, so plan with the 6,000 requests. `QueryVectors`: "hundreds" of requests/s per index, no fixed number ([S3 Vectors best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-best-practices.html)). The answer path calls both on every question |
 
 ## Resources on the question path
 
@@ -295,7 +276,7 @@ In order to answer a question, the query Lambda calls the models, the guardrails
         subgraph ing["AskHibaIngestionStack"]
             VI["S3 Vectors index<br/>vector plus full-text search"]
             EMB["Bedrock embedding model<br/>the Knowledge Base's own, EMBEDDING_MODEL_ARN"]
-            STATE[("DynamoDB SystemStateTable<br/>source records,<br/>Spend stop, question counters")]
+            STATE[("DynamoDB FreshnessTable<br/>system state table: source records,<br/>Spend stop, question counters")]
         end
         RRK["Bedrock Rerank, eu-central-1<br/>rerankerModelArn"]
 

@@ -1,14 +1,14 @@
 # 3. Verify and go live
 
-In order to turn the 2 created stacks into a verified service you can open to Users, start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Complete the first 4 account setup steps (confirming the alert email, putting in the tokens, activating the cost tag and creating the read-only Owner AWS role, involving an AWS admin or token holder where needed), and then run the checks after them.
+Start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Complete the 4 account setup steps (alert email, tokens, cost tag, read-only Owner AWS role), then run the checks. We do not know which live checks ran in the legacy production stacks, so run all of them on the new stacks.
 
-Each question that the API accepts (when the Daily question cap and the Spend stop have not been reached) counts against the Daily question cap, including when it ends in a Refusal. Therefore keep the questions you ask in these checks few, and note how many you used.
+Each question that the API accepts counts against the Daily question cap, including when it ends in a Refusal. Keep the questions you ask in these checks few, and note how many you used.
 
 The alarm names below are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
 
 ## Rights of your own identity
 
-In order to run the verification commands below, your AWS identity (or an AWS admin running them with you) needs these rights. The read-only Owner AWS role and the CI identity have their own tables.
+Your AWS identity (or an AWS admin running the commands with you) needs these rights for the verification commands below. The read-only Owner AWS role and the CI identity have their own tables.
 
 | Right | Used by |
 |---|---|
@@ -112,9 +112,8 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
    | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents` | The log group `/ask-hiba/audit-retrieval` | Audit records, the weekly report and the Non-answer check review |
    | `logs:GetQueryResults` | `*` (this action takes no log group) | Reading the result of a query |
    | `logs:DescribeLogGroups`, `logs:DescribeQueryDefinitions` | `*` (these actions take no log group) | The Logs Insights console and the saved query of the weekly report |
-   | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents`, `logs:Unmask` | The log group `/ask-hiba/bedrock-invocations`, only when `invocationLogging` is `on` | Reading the invocation logs without the mask. `logs:Unmask` works only together with the read rights on the same log group |
-   | `dynamodb:GetItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` | `FeedbackTable` | Reading the thumbs-down reports, including the missed ones that the alarm runbook finds by `verdict` and `timestamp` |
-   | `dynamodb:GetItem` | `SystemStateTable` | Reading the Spend stop and the source locks |
+   | `dynamodb:GetItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` | `FeedbackTable` (the feedback table) | Reading the thumbs-down reports, including the missed ones that the alarm runbook finds by `verdict` and `timestamp` |
+   | `dynamodb:GetItem` | `FreshnessTable` (the system state table) | Reading the Spend stop and the source locks |
    | `s3:ListBucket`, `s3:GetObject` | The corpus bucket | Reading what the sync stored and the state files |
    | `cloudformation:DescribeStackResources`, `cloudformation:DescribeStacks` | `AskHibaIngestionStack`, `AskHibaRetrievalStack` | Finding the names of the buckets, tables and step functions |
    | `states:ListStateMachines`, `states:ListExecutions`, `states:ListMapRuns` | The 2 sync step functions, their executions and their Map runs | Checking whether a sync is running |
@@ -133,8 +132,6 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
 Confirm that you can assume the read-only role and run a query on `/ask-hiba/audit-retrieval`, and confirm that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync.
 
 ## Set up the deployed system
-
-In order to turn the created stacks into a working service, you set the names, give the API URL to the Backstage owner, check the model profile and run the first sync.
 
 ### Set the names that the checks use
 
@@ -234,7 +231,7 @@ You can do the next steps first and come back to this one. The schedules then st
 
 ## Checks you run
 
-In order to confirm that the deployed system works, you run the checks below and record each command and its output.
+Record each command below and its output.
 
 ### Ask 1 question and run the quick check
 
@@ -252,11 +249,13 @@ You can also run the Bruno collection against production, as [Query the API dire
 
 ### Check the alarms and the alert email
 
-To know that the service starts clean, list every alarm and its state.
+List every alarm and its state. Alarm names start with the stack name, so run the command once per stack:
 
 ```bash
-aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix Rag \
-  --query 'MetricAlarms[].[AlarmName,StateValue]' --output text
+for STACK in AskHibaIngestionStack AskHibaRetrievalStack; do
+  aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix "$STACK-" \
+    --query 'MetricAlarms[].[AlarmName,StateValue]' --output text
+done
 ```
 
 The alert email is confirmed in the step "Confirm the alert email", and no alarm is in `ALARM` except the one case below.
@@ -266,14 +265,12 @@ The alert email is confirmed in the step "Confirm the alert email", and no alarm
 
 ### Send 1 thumbs-down report
 
-A thumbs-down report sends an email to the alert address, and this step checks that path. In Backstage, a User clicks thumbs-down, can pick a category or write a comment, and clicks "Send report". The thumbs-down alone sends nothing.
-
-Check that 1 email arrives at `opsAlertEmail`, as [FB-3](../release-checks.md#fb-3-a-thumbs-down-sends-one-email) describes.
+In Backstage, click thumbs-down, optionally pick a category or write a comment, and click "Send report". The thumbs-down alone sends nothing. Check that 1 email arrives at `opsAlertEmail`, as [FB-3](../release-checks.md#fb-3-a-thumbs-down-sends-one-email) describes.
 
 <a id="find-the-backstage-page-for-the-owners-demo"></a>
 ### Find the Backstage page for the demo
 
-In order to test and present the service live, confirm a Backstage page that shows the chat widget after a User gets a cited answer in Backstage.
+Confirm a Backstage page that shows the chat widget and gives a cited answer.
 
 1. Ask the Backstage owner (item 10 in Prepare) for the URL of the page that shows the chat widget.
 2. Ask a question on that page that an indexed page answers.
@@ -294,17 +291,15 @@ The Evaluation set measures answer quality, and the Evaluation reports its score
 <a id="what-to-hand-over-and-to-whom"></a>
 ## Go-live checklist
 
-In order to decide when to open HIBA to Users, confirm each item below is recorded and verified. A person makes the decision to open access (never an agent), and as [Before access opens](../release-checks.md#before-access-opens) requires, access stays closed while any check failed or any point lacks evidence. Once HIBA is open, ongoing alerts and procedures live in [Alarms](../RUNBOOK.md) and [Operations](../operations.md).
+Confirm each item below is recorded and verified. A person makes the decision to open access (never an agent), and as [Before access opens](../release-checks.md#before-access-opens) requires, access stays closed while any check failed or any point lacks evidence. Once HIBA is open, ongoing alerts and procedures live in [Alarms](../RUNBOOK.md) and [Operations](../operations.md).
 
-| Item | From the step | Done when |
-|---|---|---|
-| The ARN of the read-only Owner AWS role, and confirmation that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync | Create the Owner's AWS role | Role assumed, `/ask-hiba/audit-retrieval` queried, and `SyncNoRedrive` attached to every applicable role |
-| Operational write role and permanent incident contact | Create the Owner's AWS role, [Status, risks and owner actions](../system/status-and-risks.md#operations) (rows 5.1 and 5.6) | Assigned and recorded (the documented Owner AWS role is read-only) |
-| The API URL, without the last `/` | Give the API URL to the Backstage owner | Configured in Backstage by the Backstage owner |
-| The URL of the Backstage demo page and who can open it | Find the Backstage page for the demo | Cited answer confirmed in Backstage |
-| The output of every release check, and evidence for every point of "Before access opens" (with any point lacking evidence flagged as blocking access) | Run the release checks and the access checklist | Every required point has evidence; access stays closed while any point lacks evidence |
-| The candidates file and the per-category lines of the first evaluation run | Build the company evaluation set | Evaluation baseline recorded |
-| Who holds each source token, and when it expires, as [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes | Prepare the sources and their tokens, Put the tokens into their secrets | Expiry tracked |
+- The ARN of the read-only Owner AWS role, with `SyncNoRedrive` attached to every role a person or agent uses that can redrive the sync.
+- An operational write role and a permanent incident contact, assigned and recorded ([Status, risks and owner actions](../system/status-and-risks.md#operations), rows 5.1 and 5.6). The documented Owner AWS role is read-only.
+- The API URL, without the last `/`, configured in Backstage by the Backstage owner.
+- The URL of the Backstage demo page, who can open it, and a cited answer confirmed there.
+- The output of every release check and evidence for every point of "Before access opens".
+- The candidates file and the per-category lines of the first evaluation run, as the evaluation baseline.
+- Who holds each source token and when it expires, as [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes.
 
 ## Check the documentation site
 

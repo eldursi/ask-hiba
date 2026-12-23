@@ -1,10 +1,10 @@
 # Failure modes
 
-HIBA can fail at many points on the way from a scheduled sync to an answer. For each failure we record what the system does next, what users see and how we probe it on the dev deployment in eu-west-1.
+Each failure below records what the system does next, what users see and how we probe it on the dev deployment in eu-west-1.
 
 ## Error overview
 
-In order to see what a reader gets when a question fails, follow the question in order: Backstage (the documentation website that hosts the chat) and API Gateway first, then the query Lambda (the function that answers questions). Each stop returns an HTTP status and an error name, which the table lists with a link to the failure row.
+A question passes Backstage (the documentation website that hosts the chat) and API Gateway first, then the query Lambda (the function that answers questions). Each stop returns an HTTP status and an error name, which the table lists with a link to the failure row.
 
 ### Before the Lambda (Backstage and API Gateway)
 
@@ -30,7 +30,7 @@ Before a question reaches the query Lambda, the Backstage backend, the API Gatew
 
 ### Inside the Lambda
 
-The query Lambda answers in the order that [the question path](answering.md#the-question-path-end-to-end) describes, and the diagram shows where each step can stop it. A malformed generation request gives 502 `retrieval/invalid-input` or `generation/invalid-input`, which the chat shows with its own title.
+The diagram shows where each step of [the question path](answering.md#the-question-path-end-to-end) can stop a question. A malformed generation request gives 502 `retrieval/invalid-input` or `generation/invalid-input`, which the chat shows with its own title.
 
 ??? example "A question inside the Lambda"
 
@@ -38,7 +38,7 @@ The query Lambda answers in the order that [the question path](answering.md#the-
     %%{init: {"flowchart": {"wrappingWidth": 180, "nodeSpacing": 30, "rankSpacing": 26}}}%%
     flowchart TD
       IN(["Request reaches the query Lambda"]) --> E
-      E["API entry: secret, origin, content type and body valid?"]
+      E["API entry: origin, content type and body valid?"]
       E -- no --> E1["403, 415 or 400 request/*"]
       E -- yes --> F
       F["Read index age, unknown age on a failed read"]
@@ -75,7 +75,7 @@ The query Lambda answers in the order that [the question path](answering.md#the-
       class OK ok
     ```
 
-    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a SystemStateTable failure in the cost guard (502), a Grounding check failure (502), and an unexpected exception (502).
+    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a system state table failure in the cost guard (502), a Grounding check failure (502), and an unexpected exception (502).
 
 ### What each failure returns
 
@@ -96,7 +96,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | API entry ([Q3.3 to Q3.4](failure-modes-question-path.md#q3-api-entry)) | Bad JSON, empty or over-long text | 400 | `request/malformed` |
 | Cost guard ([Q5.2](failure-modes-question-path.md#q5-cost-guard)) | Spend stop set | 429 | `cost/spend-stop` |
 | Cost guard ([Q5.1](failure-modes-question-path.md#q5-cost-guard)) | Daily cap reached | 429 | `cost/over-cap` |
-| Cost guard ([Q5.3](failure-modes-question-path.md#q5-cost-guard)) | The SystemStateTable call fails | 502 | `cost/backend-unavailable` |
+| Cost guard ([Q5.3](failure-modes-question-path.md#q5-cost-guard)) | The system state table call fails | 502 | `cost/backend-unavailable` |
 | Generation ([Q7.3](failure-modes-question-path.md#q7-generation)) | The request deadline passes | 504 | `answering/timeout` |
 | Generation ([Q7](failure-modes-question-path.md#q7-generation)) | Malformed request | 502 | `retrieval/invalid-input` or `generation/invalid-input` |
 | Generation ([Q7.1, Q7.2](failure-modes-question-path.md#q7-generation)) | Legacy model, wrong vector index, throttle | 502 | `retrieval/*` (search, Rerank) or `generation/*` (model call), `permanent` or `backend-unavailable` |
@@ -111,7 +111,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | Client ([Q1.2](failure-modes-question-path.md#q1-client)) | Another status the chat does not expect, with no message, such as a 500 | that status | `unknown_error` (client) |
 | Client | The user selects Stop while the question runs | none | `cancelled` (client) |
 
-A non-answer shows the model's reply. To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
+To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
 
 ## Failure ids, table columns and severity
 
@@ -123,7 +123,7 @@ Each failure is a short paragraph that says what breaks, what the code does next
 |---|---|
 | Row | The id of the failure. |
 | Users see | What users see when the failure happens. Only some tables have this column. |
-| Reported by | The alarm or the email that reports the failure. "Nothing" means that no alarm and no email reports it. Alarm names are the ids of the [alarm table](../RUNBOOK.md), so a search there finds what to check or do first. |
+| Reported by | The alarm or the email that reports the failure. "Nothing" means that no alarm and no email reports it. Alarm names are the logical ids in the [alarm table](../RUNBOOK.md#alarm-names-periods-and-alert-emails), so a search there finds what to check or do first. The console name starts with the stack name. |
 | Probe | A command or fixture that shows the failure on the dev deployment. `R<n>` is a recipe on the [probe recipes](../probe-recipes.md) page. |
 | Gap | A risk that nothing covers yet. Its type is `test missing`, `alarm missing`, `pre-deploy check missing`, `doc` or `design`, and it also names a severity and the decision that would close it. |
 
@@ -139,7 +139,7 @@ The severity of a gap is one of 3 levels:
 
 ## Security
 
-In order to show who can read or misuse HIBA without being an employee, we list the known exposures below. The [API access ADR](../adr/0020-api-authentication-is-deferred.md) records that API authentication requires a separate ticket.
+The known exposures of someone who is not an employee follow. The [API access ADR](../adr/0020-api-authentication-is-deferred.md) records that API authentication requires a separate ticket.
 
 ### S1 The API is public and unauthenticated
 
@@ -151,7 +151,7 @@ Requests from any caller, up to the deployed `dailyCap` (Q5.1), block every empl
 
 ### S3 The `Origin` check is not access control
 
-A caller that omits `Origin` passes. The exposure adds nothing to S1, and tests cover the behaviour.
+A caller that omits `Origin` passes.
 
 ### S4 Prompt injection through an indexed document
 
@@ -176,7 +176,7 @@ Any principal with the right to invoke an importer (`lambda:InvokeFunction`) can
 
 ### S8 The audit log keeps question text and source IP
 
-The data-flow inventory records it ([Audit fields](data-flow-inventory.md#7-audit-fields)).
+See [Audit fields](data-flow-inventory.md#7-audit-fields).
 
 ### S9 A confused deputy publishes to the budget topic
 
@@ -184,7 +184,7 @@ Conditions on the source account and the source ARN (`aws:SourceAccount` and `aw
 
 ### S10 A session id is a bearer key
 
-Anyone who holds an unexpired session id can continue that conversation. [Session readers](data-flow-inventory.md#14-session-readers) gives the detail.
+Anyone who holds an unexpired session id can continue that conversation ([Session readers](data-flow-inventory.md#14-session-readers)).
 
 ### S11 Context `invocationLogging=on` logs unmasked prompts
 
@@ -195,18 +195,16 @@ The invocation log holds full prompts and answers before the guardrail masks the
 | S1 | Nothing: direct API access requires no credential | `curl` the endpoint from outside the company network without `Origin`. | Design, High: API authentication requires a separate ticket. |
 | S2 | `ObservabilityCapReachedAlarm` (Q5.1) | R1 (100-question burst) | Design, High: any caller can consume the shared daily cap |
 | S3 | Nothing | R9 | Documented |
-| S4 | Nothing | Commit a test page with an instruction sentence, then ask a question that retrieves it | Design, Medium: the 20 prompt-injection Evaluation set cases are not written yet |
+| S4 | Nothing | Commit a test page with an instruction sentence, then ask a question that retrieves it | Design, Medium: the Evaluation set has no prompt-injection cases |
 | S5 | Nothing | Restrict a test page for a group but not for the service account, run R5, and ask about it | Design, Medium: a process control on the service account's access |
 | S6 | Nothing | `curl` `/feedback` with a made-up `traceId` | Design, Low: the Owner approves each Evaluation set case |
 | S7 | Nothing | none | Low |
-| S8 | Nothing | `aws logs tail /ask-hiba/audit-retrieval` | Design, Low: the data-flow inventory records it |
+| S8 | Nothing | `aws logs tail /ask-hiba/audit-retrieval` | Design, Low |
 | S9 | The Budget watcher declines | R3 with a wrong `TopicArn` | none |
 | S10 | Nothing | Ask once, then send the returned `sessionId` from a second client | Design, Low: an accepted risk to confirm |
 | S11 | Nothing | Deploy dev with the flag and read 1 record | Design, Medium: off in dev. The Owner names who may hold `logs:Unmask` (data-flow inventory). |
 
 ## Operations
-
-Some failures hide other failures, or leave a control on after its cause is gone.
 
 ### O1 The ops email subscription is not confirmed
 

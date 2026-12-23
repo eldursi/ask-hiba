@@ -1,6 +1,6 @@
 # Personal data and retention
 
-In order to answer questions about personal data, retention and EU residency, we list every kind of data the system stores, where it lives and how long it stays. We took the retention values and names from the code and the infrastructure definitions of this repository, except the rules on deletion, readers, approval and unmasking in the last section, which come from a recorded decision. The retention values are the values set in the code, not measured values, and the names are CDK construct IDs (the names used in the code), to which CloudFormation adds the stack prefix and a hash to form the real name of each resource.
+This page lists every kind of data the system stores, where it lives and how long it stays. The retention values are the values set in the code, not measured values, and the names are CDK construct IDs, to which CloudFormation adds the stack prefix and a hash to form the real name of each resource.
 
 ## Where personal data goes
 
@@ -27,7 +27,7 @@ In the diagram, a red border marks a store that holds personal data, and a blue 
 
 ## EU residency
 
-EU residency means the data stays in the EU. For each call, the table below gives the Region it runs in. An inference profile is a setting that lets Bedrock pick a Region for a call, and a reranker is a model that puts the found passages in a better order.
+For each call, the table below gives the Region it runs in. An inference profile is a setting that lets Bedrock pick a Region for a call, and a reranker is a model that puts the found passages in a better order.
 
 | Call or resource | Region(s) | When | Remark |
 |---|---|---|---|
@@ -41,34 +41,34 @@ EU residency means the data stays in the EU. For each call, the table below give
 
 Notes on the table:
 
-- A. The production config accepts the reranker settings, but the production model Region check does not resolve the reranker ARN.
+- A. The production model Region check validates the reranker ARN as a foundation-model ARN in eu-central-1.
 - B. The invocation logging setup creates the log group, which the row "Bedrock model invocation logs" below describes. An account setting can exist outside this repo. We have not read it in the production account.
 
 ## Inventory
 
-Each numbered note in the table links to detail in [Notes on the inventory](#notes-on-the-inventory) below.
+The numbered notes are in [Notes on the inventory](#notes-on-the-inventory).
 
 | Data class | Where it lives (construct, Region) | Retention as configured | Writes | Reads |
 |---|---|---|---|---|
 | Question text | Audit record in log group `/ask-hiba/audit-retrieval` (`AuditLogGroup`, `AskHibaRetrievalStack`, eu-west-1); in transit to Bedrock (note 17) | 30 days | Query Lambda role (`QueryFn`), which has write access to the log group | Only the Owner's AWS role |
 | Answers | Returned to the User. The audit record holds no answer text (note 1). The answer text is also kept in `ConversationTable` (next row). | Not stored apart from `ConversationTable`; the audit fields are kept for 30 days | Query Lambda | The User |
-| Conversation questions and answers | DynamoDB `ConversationTable` (`AskHibaRetrievalStack`, eu-west-1): the last questions and answers of each conversation (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write; no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
+| Conversation questions and answers | DynamoDB `ConversationTable` (`AskHibaRetrievalStack`, eu-west-1): the last questions and answers of each conversation (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write; no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` (notes 12 to 14 cover the browser session, the "New conversation" button and who can read a session) |
 | Feedback comments | DynamoDB `FeedbackTable` (`AskHibaRetrievalStack`, eu-west-1) (note 2) | `ttl` 30 days at write; TTL deletion is asynchronous, so items can outlive 30 days | Query Lambda (`PutItem` only) | Only the Owner's AWS role, through the console or when collecting new Evaluation set cases; the Pipe `FeedbackNotify` for the thumbs-down email (note 3) |
 | Citation snippets | Returned in the response; the text lives in the corpus bucket and the vector index, and a copy sits in `ConversationTable` (notes 4 and 16) | Corpus copy: not stored outside the corpus. Conversation copy: as the conversation row | Query Lambda | The User |
 | Source copies in S3 | `CorpusBucket` (`AskHibaIngestionStack`, eu-west-1), prefixes `gitlab/` and `confluence/`; SSE-S3, public access blocked, SSL enforced (note 5) | Versioned; old versions 30 days (note 6) | GitLab and Confluence importer Lambdas and their cleanup Lambdas (`GitLabImport`, `ConfluenceImport`) | Same Lambdas, and the Knowledge Base role (`S3VectorsKb/KbRole`, read on the indexed prefixes) |
 | Vectors and chunk text | S3 Vectors bucket and index plus the Knowledge Base `ask-hiba-docs` (eu-west-1) | None; follows the source objects through the ingestion job. Removal policy follows the stack. | Knowledge Base ingestion job (`KbRole`) | Query Lambda through `QueryVectors` |
 | Metadata files | Metadata objects beside each document under `gitlab/` and `confluence/` in `CorpusBucket` | Same as the source copies; deleted with their document | Importer Lambdas | Knowledge Base role |
 | State files | One object per project or space under `ingestion-state/<source>/` in `CorpusBucket`, outside every indexed prefix; no document text, but paths and, during a paused Confluence import, page titles (note 18) | No TTL; the 30-day rule for old versions applies; cleanup deletes the file of a project or space that left the allowlist | Importer Lambdas and the cleanup Lambda; each source writes only its own prefix | The same Lambdas |
-| Source lock and last complete sync | DynamoDB SystemStateTable (CDK id `FreshnessTable`): the [source lock](../glossary.md#source-lock) `lock#<source>` and the Last complete sync | The source lock carries a fixed `lockExpiresAt`; a run deletes it when releasing is safe, and otherwise it stays for the next schedule (note 19) | The sync machines and their Lambdas (note 19) | The acceptance Lambda; `FinaliseResult`; the query Lambda reads the source records before each answer |
+| Source lock and last complete sync | The system state table, DynamoDB `FreshnessTable`: the [source lock](../glossary.md#source-lock) `lock#<source>` and the Last complete sync | The source lock carries a fixed `lockExpiresAt`; a run deletes it when releasing is safe, and otherwise it stays for the next schedule ([the source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)) | The sync machines and their Lambdas | The acceptance Lambda; `FinaliseResult`; the query Lambda reads the source records before each answer |
 | Index requests | SQS queue `IndexSource/Requests`: one message per source import. It holds 5 keys (source, import id, snapshot time, 2 booleans), no corpus text. | 14 days (`retentionPeriod`); the consumer deletes a message once it starts the run | ImportSource (`SendIndexRequest`) | The consumer Lambda (`IndexSource/Consumer`) |
 | Audit records | Log group `/ask-hiba/audit-retrieval` (note 7) | 30 days | Query Lambda | Humans with CloudWatch Logs read access; the metric filters and dashboard of the observability setup; the Owner's weekly saved query "ask-hiba unanswered questions", read in the console only. Only the Owner's AWS role reads the log group. |
-| Cost counter and Spend stop | DynamoDB SystemStateTable (`AskHibaIngestionStack`): `count#<date>`, `spend-stop` | `ttl`; daily counters expire after 2 days | Query Lambda, only keys `count#*`; Budget watcher Lambda (`CostControl`), only `spend-stop` | Query Lambda |
+| Cost counter and Spend stop | The system state table, DynamoDB `FreshnessTable` (`AskHibaIngestionStack`): `count#<date>`, `spend-stop` | `ttl`; daily counters expire after 2 days | Query Lambda, only keys `count#*`; Budget watcher Lambda (`CostControl`), only `spend-stop` | Query Lambda |
 | Model prompts and completions at Bedrock | Sent from the query Lambda to Bedrock; the model call runs in an EU Region through the `eu.` profile (note 8) | Not stored by this repo unless `invocationLogging=on`; Bedrock keeps no invocation log unless the account enables one | Query Lambda role | Bedrock service |
 | Bedrock model invocation logs | Off by default, and off in dev. Only with `invocationLogging=on`: log group `/ask-hiba/bedrock-invocations` (`AskHibaRetrievalStack`, eu-west-1) (note 9) | 30 days; KMS key with rotation; a data protection policy masks (note 10) | Bedrock, through the `DeliveryRole` (only Bedrock in this account can assume it) | Humans with CloudWatch Logs read access (masked unless they hold `logs:Unmask`). Only the Owner's AWS role holds `logs:Unmask`. |
 | Answer-quality Eval judge data | Only when an Owner runs `pnpm run eval:score --judge agentcore` (note 11) | Not stored by this repo. AWS retention of on-demand `Evaluate` input is not known, because the AWS docs do not say. | The scorer with Owner credentials (`bedrock-agentcore:Evaluate`) | Owner |
 | CloudWatch logs (operational) | One log group per Lambda and state machine: query, importers, cleanup, consumer, acceptance, finalise Lambdas, Budget watcher, the 2 sync machines (level ERROR), the Pipe `FeedbackNotify` (level ERROR, without the record: no `traceId`, comment or IP), the Knowledge Base ingestion log | 30 days, `DESTROY` | The function or service itself | Humans with CloudWatch Logs read access |
 | Scheduled evaluation results | Only with `--context evalSchedule` (dev): log group `RunnerLogs` (`AskHibaRetrievalStack`, eu-west-1). Each run logs one `eval-run` line with every Evaluation set Question's answer text, citation snippets and audit record | 30 days, `DESTROY` | The eval runner Lambda | Humans with CloudWatch Logs read access |
-| Dead-letter queues | 3 SQS queues that hold messages that could not be processed, none with corpus or feedback text (note 20) | 14 days each (`retentionPeriod`) | EventBridge Scheduler, SQS and the Pipe `FeedbackNotify`, each after its retries (note 20) | Owner |
+| Dead-letter queues | 3 SQS queues that hold messages that could not be processed, none with corpus or feedback text (note 19) | 14 days each (`retentionPeriod`) | EventBridge Scheduler, SQS and the Pipe `FeedbackNotify`, each after its retries (note 19) | Owner |
 | Secrets | Secrets Manager: `GitlabToken`, `ConfluenceToken` | Until replaced; `removalPolicy` follows the stack | Owner by `put-secret-value` | Importer Lambdas |
 
 ## Notes on the inventory
@@ -157,7 +157,7 @@ Each write sets `ttl` again, so a conversation that keeps citing a passage keeps
 
 ### 17. Other copies of the question
 
-The question text is also kept in `ConversationTable` (row "Conversation questions and answers") and, with `evalSchedule`, in `RunnerLogs` (row "Scheduled evaluation results"). Those rows give their own retention and readers, and the row "Question text" covers the audit record only.
+The question text is also kept in `ConversationTable` (row "Conversation questions and answers") and, with `evalSchedule`, in `RunnerLogs` (row "Scheduled evaluation results").
 
 ### 18. State files
 
@@ -167,7 +167,7 @@ State files hold no document text. They hold paths, hashes and sync metadata und
 
     Each state file holds paths, ids, content hashes (SHA-256), S3 ETags, versions, held-back records and reasons, failure records, paused-listing cursors, and the owner mark (which holds the Lambda invocation and expiry for that scope). Only the importer and cleanup Lambdas for that source write it.
 
-### 20. Dead-letter queues
+### 19. Dead-letter queues
 
 A dead-letter queue is a queue that holds messages that could not be processed. Each of the 3 queues catches one kind of failed message:
 

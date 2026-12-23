@@ -1,10 +1,10 @@
 # Operations
 
-In order to keep the deployed system running in dev and in production, we follow the procedures below. When an alarm fires, we start at the [alarms page](RUNBOOK.md) instead, and what it says to check or do first links here when a procedure is needed.
+In order to keep the deployed system running in dev and in production, we follow the procedures below. When an alarm fires, we start at the [alarms page](RUNBOOK.md), which links here when a procedure is needed.
 
-Each deployment has 2 stacks. A stack is a CloudFormation stack, the set of AWS resources that CloudFormation creates and deletes together. One stack holds the sync, and the other answers questions. Users ask their questions in the chat that Backstage shows, and the stacks below serve that chat. To see what each stack owns, read the [AWS architecture](system/architecture.md#the-ingestion-and-retrieval-stacks).
+Each deployment has 2 CloudFormation stacks, `AskHibaIngestionStack` for the sync and `AskHibaRetrievalStack` for answering questions. What each stack owns is in the [AWS architecture](system/architecture.md#the-ingestion-and-retrieval-stacks).
 
-The production account is deployed through the [deployment guide](deployer-guide.md), and to delete it, follow [Delete the production stacks](#delete-the-production-stacks).
+The production account is deployed through the [deployment guide](deployer-guide.md). Production currently runs the legacy stacks `RagDocsStack`, `RagRetrievalStack` and `RagIngestionStack`, and [Rebuild the production stacks under the service name](deploy/rename-cutover.md) deletes them and deploys the `AskHiba` stacks. The production commands on this page name the `AskHiba` stacks and apply after that rebuild. To delete the `AskHiba` stacks, follow [Delete the production stacks](#delete-the-production-stacks).
 
 ## Before you run a command
 
@@ -15,7 +15,7 @@ export AWS_PROFILE=<your ask-hiba profile>   # deploy only AskHiba* stacks
 export AWS_REGION=eu-west-1 AWS_DEFAULT_REGION=eu-west-1
 ```
 
-In a dev branch copy the stacks and the audit log group carry the suffix of the branch. Set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows. In production and in a copy without a suffix, these lines give the fixed names:
+In a dev branch copy the stacks and the audit log group carry the suffix of the branch. Set `$INGESTION_STACK`, `$RETRIEVAL_STACK`, `$AUDIT_LOG_GROUP` and, where a procedure uses it, `$SUFFIX` (the suffix of the branch) first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows. In production and in a copy without a suffix, these lines give the fixed names:
 
 ```bash
 INGESTION_STACK=${INGESTION_STACK:-AskHibaIngestionStack}
@@ -27,7 +27,7 @@ The write actions in the procedures below are not on the read-only Owner AWS rol
 
 ## Diagnose a user report
 
-In order to find out what happened behind a user report, we read its audit record. The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/ask-hiba/audit-retrieval` for 30 days. To link a user report to its record, we search by `traceId`.
+To find out what happened behind a user report, read its audit record. The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/ask-hiba/audit-retrieval` for 30 days. To link a user report to its record, we search by `traceId`.
 
 When a record is missing, it matters which kind of request it was, because the kinds behave differently when the audit write fails:
 
@@ -38,7 +38,7 @@ When a record is missing, it matters which kind of request it was, because the k
 | Blocked by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XXError`, `5XXError`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
 | Rate-limited by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `ask-hiba request limited` (hashed user only). |
 
-The API entry ignores an audit failure on purpose, so that a flood of malformed requests cannot turn an audit-store problem into a 500 outage. In front of the Lambda sit the API Gateway stage throttle and the Backstage limits, which the [Question path reference](system/question-path-reference.md#limits-on-the-question-path) lists. To see what each failure returns, read the [failure modes error overview](system/failure-modes.md#error-overview).
+In front of the Lambda sit the API Gateway stage throttle and the Backstage limits, which the [Question path reference](system/question-path-reference.md#limits-on-the-question-path) lists. To see what each failure returns, read the [failure modes error overview](system/failure-modes.md#error-overview).
 
 ### Audit record queries
 
@@ -94,7 +94,7 @@ For an answer, the record also carries the cited pages and the share of the retr
 | `contextUsagePercent` very low | The answer cites a small share of the retrieved passages. Check the ranking and the number of results |
 | `citedUris` empty on an answer | It answered without citing anything; check the code that decides to answer or refuse, and the refusal path |
 
-The record deliberately holds no text snippets, because the URI identifies the document. Copying document text into a second store would give that text a second retention policy.
+The record holds no text snippets, because the URI identifies the document.
 
 ### A refusal with the block text
 
@@ -125,11 +125,11 @@ Two audit fields explain an answer that looks normal but used a fallback. The re
 
 ## Spend stop
 
-The [Spend stop](glossary.md#spend-stop) is an item in `SystemStateTable` ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Engaging or resetting it requires `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:DeleteItem` and `dynamodb:GetItem` on `SystemStateTable`. Three controls stop spending, and none of them stops everything:
+The [Spend stop](glossary.md#spend-stop) is an item in the system state table ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Engaging or resetting it requires `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:DeleteItem` and `dynamodb:GetItem` on the system state table (CDK id `FreshnessTable`). Three controls stop spending, and none of them stops everything:
 
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|
-| Spend stop (SystemStateTable, `pk=spend-stop`) | Every `/query` before paid work | Ingestion (the sync, its embeddings and ingestion jobs) | `put-item` below, or the Budget watcher at 100 % of the monthly budget | `delete-item` below, by hand only | 429 `cost/spend-stop` |
+| Spend stop (system state table, `pk=spend-stop`) | Every `/query` before paid work | Ingestion (the sync, its embeddings and ingestion jobs) | `put-item` below, or the Budget watcher at 100 % of the monthly budget | `delete-item` below, by hand only | 429 `cost/spend-stop` |
 | Disable the sync schedules | New scheduled ImportSource runs (1 per source) | A run already in progress; answering | `update-schedule --state DISABLED` in [Stop the sync](#stop-the-sync) | The same command with `--state ENABLED` | Nothing at once; `index.stale: true` once the index passes `indexWarnAfterHours` |
 | Stop a run | One running ImportSource or IndexSource run | Its Knowledge Base ingestion job | `stop-execution` in [Stop the sync](#stop-the-sync) | Start a new run | As for the schedule |
 
@@ -139,7 +139,7 @@ On every question the cost guard reads the DynamoDB item with `pk=spend-stop`. T
 - Engaged: any other value, such as `true` or a string.
 
 ```bash
-# SystemStateTable keeps the CDK id FreshnessTable, so the lookup matches that id.
+# The system state table has the CDK id FreshnessTable, so the lookup matches that id.
 SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
   --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
 # ENGAGE (stops /query spend - NOT ingestion, see below):
@@ -209,7 +209,7 @@ for RUN in $(aws stepfunctions list-map-runs --execution-arn "<execution-arn>" -
 done
 ```
 
-Stop if reading a schedule fails. Keep each temporary file until you re-enable that schedule, then remove it.
+The filter on `ImportSourceSchedule` assumes that the generated schedule names contain that text; no deployed stack has confirmed it. Stop if reading a schedule fails. Keep each temporary file until you re-enable that schedule, then remove it.
 
 A stop part-way leaves state behind: the source lock (the claim that one run holds on one source), the last complete sync, and the Knowledge Base ingestion job:
 
@@ -228,7 +228,7 @@ In order to limit the number of questions for the whole organisation each day, w
 |---|---|---|---|---|
 | `dailyCap` | Code default in the [configuration reference](deploy/configuration-reference.md#required-context-keys) | The code default | The value in `deployment/production.json` | Context `dailyCap` |
 
-- The counter is the item `pk=count#<YYYY-MM-DD>` in SystemStateTable, with a 2-day `ttl`. The date is part of the key, so the counter starts again each day.
+- The counter is the item `pk=count#<YYYY-MM-DD>` in the system state table, with a 2-day `ttl`. The date is part of the key, so the counter starts again each day.
 - All users share one hard ceiling, so one User can use all of it. We raise it only after we review the measured cost in tokens and the fairness.
 - The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains what counts against the cap. Over the cap, the API returns HTTP 429 `cost/over-cap`, and `ObservabilityCapReachedAlarm` fires on the first request over the cap ([the alarm](RUNBOOK.md#the-daily-question-cap-is-spent)).
 
@@ -311,7 +311,7 @@ In order to bring the corpus up to date outside the schedule, start `ImportSourc
 | Start `ImportSource` | Yes | Yes | Yes: `IndexSource` records it | Bring the corpus up to date from the source |
 | `start-ingestion-job` | No: re-indexes what is already in S3 | No | No | Re-index existing S3 content |
 
-Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `SystemStateTable`. Running `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`.
+Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on the system state table. Running `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`.
 
 ### Full sync via ImportSource
 
@@ -436,7 +436,7 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
 
 ## Source lock and manual syncs
 
-Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock, a record in SystemStateTable that names its owner, either an import run or an index run. To understand the lock, its expiries and its recovery, read the [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery), and to see the machines that take and release it, see [Sync machines, state by state](system/sync-reference.md#sync-machines-state-by-state).
+Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock, a record in the system state table that names its owner, either an import run or an index run. To understand the lock, its expiries and its recovery, read the [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery), and to see the machines that take and release it, see [Sync machines, state by state](system/sync-reference.md#sync-machines-state-by-state).
 
 - A run that finds the record held skips. It ends in the state `Skipped`, writes nothing and sends no email. To see which run owns the record, read the `lock#<source>` item.
 - A skipped source is normal while another run owns it, for example during a long first import. It is not a failure to retry, because that run finishes the work.
@@ -469,10 +469,6 @@ SYSTEM_STATE_TABLE="${SYSTEM_STATE_TABLE:-$(aws cloudformation describe-stack-re
 aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
   --key '{"pk":{"S":"lock#gitlab"}}' --consistent-read
 ```
-
-## Quick check
-
-After a deploy, we run the quick check as [Quick check](deploy-dev-from-a-laptop.md#quick-check) describes.
 
 ## Roll back
 
@@ -513,21 +509,21 @@ When a resource is lost or must be replaced, a rollback does not fix it, and we 
 
 ### Recover a table
 
-In order to restore lost items from `SystemStateTable` or `FeedbackTable`, use DynamoDB point-in-time recovery (PITR, enabled in production only). `ConversationTable` has no PITR.
+In order to restore lost items from the system state table or `FeedbackTable`, use DynamoDB point-in-time recovery (PITR, enabled in production only). `ConversationTable` has no PITR.
 
 | Table | If you lost it |
 | --- | --- |
-| SystemStateTable (CDK id `FreshnessTable`) | PITR restores the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. |
+| System state table (CDK id `FreshnessTable`) | PITR restores the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. |
 | `FeedbackTable` | PITR restores verdicts within its 35-day window (raw verdicts carry a 30-day TTL). |
 | `ConversationTable` | Open conversations restart; each item expires after 24 hours anyway. |
 
-!!! warning "Replacing SystemStateTable silently disengages the Spend stop"
+!!! warning "Replacing the system state table silently disengages the Spend stop"
 
-    A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces `SystemStateTable`, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `true` ([Spend stop](#spend-stop)).
+    A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces the system state table, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `true` ([Spend stop](#spend-stop)).
 
-Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime` on the source table, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on `SystemStateTable`. The restore writes the data into the new table with the permissions of the AWS identity that starts it, so that identity also needs `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan` and `dynamodb:BatchWriteItem` on the restored table, and must keep them until the restore ends ([AWS docs: Using IAM with DynamoDB backup and restore](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/backuprestore_IAM.html)).
+Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime` on the source table, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on the system state table. The restore writes the data into the new table with the permissions of the AWS identity that starts it, so that identity also needs `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan` and `dynamodb:BatchWriteItem` on the restored table, and must keep them until the restore ends ([AWS docs: Using IAM with DynamoDB backup and restore](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/backuprestore_IAM.html)).
 
-A restored table does not carry over the Time to Live (TTL), DynamoDB Streams or PITR settings of the source table ([AWS docs: Restoring a DynamoDB table to a point in time](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html)). On a restored `SystemStateTable` the daily counters no longer expire, and on a restored `FeedbackTable` the 30-day TTL of the verdicts and the stream that `FeedbackNotify` reads are both off until someone sets them again.
+A restored table does not carry over the Time to Live (TTL), DynamoDB Streams or PITR settings of the source table ([AWS docs: Restoring a DynamoDB table to a point in time](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html)). On a restored system state table the daily counters no longer expire, and on a restored `FeedbackTable` the 30-day TTL of the verdicts and the stream that `FeedbackNotify` reads are both off until someone sets them again.
 
 We have not run steps 1 to 3 on a deployed stack, so if a step gives a result that is not described here, stop and report the exact output.
 
@@ -576,7 +572,7 @@ Some settings of the Knowledge Base and the index can be set only once, so chang
 
 ### Replace the Knowledge Base in production
 
-In production the dev procedure fails, because the protections work as designed. `AskHibaIngestionStack` deploys with termination protection on, so `cdk destroy` is refused until we disable the protection. Every stateful resource also has the removal policy `RETAIN`, so a destroy or a replacement orphans these resources instead of deleting them. An orphaned resource stays in AWS but belongs to no stack.
+In production the dev procedure fails, because the protections work as designed. Both production stacks deploy with termination protection on, so `cdk destroy` is refused until we disable the protection. Every stateful resource also has the removal policy `RETAIN`, so a destroy or a replacement orphans these resources instead of deleting them. An orphaned resource stays in AWS but belongs to no stack.
 
 The Knowledge Base is the only retained resource of this stack with a fixed name (`ask-hiba-docs`). A retained Knowledge Base with that name is exactly what causes `409 AlreadyExists`, so "deploy fresh" hits the same error that the procedure tries to avoid. The corpus bucket, the vector bucket and the index use names that CloudFormation generates, so they do not collide. The retained audit log group `/ask-hiba/audit-retrieval` of `AskHibaRetrievalStack` also has a fixed name.
 
@@ -595,14 +591,14 @@ Before this sequence, we identify the resources and their contents and confirm a
 
 We delete the production stacks on purpose. A deletion is not a rollback and not a way to recreate a resource; for those, use [Roll back](#roll-back) and [Replace the Knowledge Base in production](#replace-the-knowledge-base-in-production). The Owner must approve the deletion in writing, and we stop and report if the Owner has not.
 
-Production deploys run only in the protected company GitLab pipeline, and the CDK entry point refuses the production context outside it, so `cdk destroy` is not available for production. The pipeline has no deletion job, and the identity of the deploy jobs holds no right to delete a stack ([The AWS identity](deploy/deploy.md#the-aws-identity) lists its rights). The person with AWS admin rights therefore runs the CloudFormation commands below, as [Clear a failed stack](deploy/when-a-step-fails.md#clear-a-failed-stack) does for a failed first deploy. Adding a deletion job to the pipeline is a code change for the Developer, and we have not decided which of the 2 paths the company uses.
+Production deploys run only in the protected company GitLab pipeline, and the CDK entry point refuses the production context outside it, so `cdk destroy` is not available for production. The pipeline has no deletion job, and the identity of the deploy jobs holds no right to delete a stack ([The AWS identity](deploy/deploy.md#the-aws-identity) lists its rights). The person with AWS admin rights therefore runs the CloudFormation commands below, as [Clear a failed stack](deploy/when-a-step-fails.md#clear-a-failed-stack) does for a failed first deploy. Adding a deletion job is a code change for the Developer.
 
 The deletion removes some resources with each stack and retains others:
 
 | Stack | Deleted with the stack | Retained (`RETAIN`) |
 |---|---|---|
 | `AskHibaRetrievalStack` | The API, the query Lambda, the guardrails, the Pipe, the alarms and endpoint SSM parameters | `ConversationTable`, `FeedbackTable`, the log group `/ask-hiba/audit-retrieval`, and with `invocationLogging=on` the log group `/ask-hiba/bedrock-invocations` and its KMS key; the docs bucket with `docsSite=true` |
-| `AskHibaIngestionStack` | The sync machines, the schedules, the Lambdas, the queues, the `OpsAlerts` topic, the alarms and the log groups of the Lambdas | The corpus bucket, SystemStateTable (CDK id `FreshnessTable`), the secrets `GitlabToken` and `ConfluenceToken`, the vector bucket, the vector index, the Knowledge Base with its data sources and its role |
+| `AskHibaIngestionStack` | The sync machines, the schedules, the Lambdas, the queues, the `OpsAlerts` topic, the alarms and the log groups of the Lambdas | The corpus bucket, the system state table (CDK id `FreshnessTable`), the secrets `GitlabToken` and `ConfluenceToken`, the vector bucket, the vector index, the Knowledge Base with its data sources and its role |
 
 Retained resources keep costing money and keep their data, which includes personal data in the audit log and the feedback table ([Personal data and retention](system/data-flow-inventory.md)). Delete them by hand only when the Owner approves, because `RETAIN` is not a backup.
 
@@ -642,12 +638,12 @@ Retained resources keep costing money and keep their data, which includes person
    1. `aws bedrock-agent delete-data-source` for each data source, then `aws bedrock-agent delete-knowledge-base --knowledge-base-id <id>`.
    2. `aws s3vectors delete-index --vector-bucket-name <B> --index-name <I>`, then `aws s3vectors delete-vector-bucket --vector-bucket-name <B>`.
    3. The corpus bucket keeps old versions, so remove every object version and delete marker (the console action "Empty" does it), then `aws s3api delete-bucket`.
-   4. `aws dynamodb delete-table --table-name <name>` for SystemStateTable, `FeedbackTable` and `ConversationTable`.
+   4. `aws dynamodb delete-table --table-name <name>` for the system state table (`FreshnessTable`), `FeedbackTable` and `ConversationTable`.
    5. `aws secretsmanager delete-secret --secret-id <name> --recovery-window-in-days 7` for `GitlabToken` and `ConfluenceToken`.
    6. `aws logs delete-log-group --log-group-name /ask-hiba/audit-retrieval`, and the same for `/ask-hiba/bedrock-invocations` if it exists. Then `aws kms schedule-key-deletion --key-id <id> --pending-window-in-days 7` for the invocation log key.
    7. Delete the Knowledge Base role in IAM and the docs bucket if they exist.
 
-Leave the `CDKToolkit` stack, because every later deploy to the account needs it. Never delete a stack whose name does not start with `AskHiba`.
+Leave the `CDKToolkit` stack, because every later deploy to the account needs it. Never delete a stack whose name does not start with `AskHiba`; the legacy `Rag` stacks go only through [Rebuild the production stacks under the service name](deploy/rename-cutover.md).
 
 ## Review the Non-answer check
 
@@ -687,7 +683,7 @@ The result shows question text, so we read it in the console only and do not cop
 
 ## Tear down the dev stacks
 
-In order to remove the dev stacks cleanly without hitting `DELETE_FAILED` on the vector bucket, set each Knowledge Base data source to `RETAIN`, delete the vector index, destroy both stacks, and delete the leftover custom-resource log groups. For a branch copy, set `$SUFFIX`, `$INGESTION_STACK` and `$RETRIEVAL_STACK` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows, and delete only names that end in your suffix. For production, use [Delete the production stacks](#delete-the-production-stacks). Never destroy a stack whose name does not start with `Rag`, never destroy a stack that holds real data, and leave `CDKToolkit`.
+To remove the dev stacks without hitting `DELETE_FAILED` on the vector bucket, set each Knowledge Base data source to `RETAIN`, delete the vector index, destroy both stacks, and delete the leftover custom-resource log groups. For a branch copy, set `$SUFFIX`, `$INGESTION_STACK` and `$RETRIEVAL_STACK` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows, and delete only names that end in your suffix. For production, use [Delete the production stacks](#delete-the-production-stacks). Never destroy a stack whose name does not start with `AskHiba`, never destroy a stack that holds real data, and leave `CDKToolkit`.
 
 1. Look up the Knowledge Base, its data sources, the vector bucket and its index:
 

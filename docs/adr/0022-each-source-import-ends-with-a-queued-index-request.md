@@ -61,8 +61,8 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 - We considered a direct start of the index workflow from the import workflow. We did not choose it because it couples import to indexing and gives no durable buffer.
 - We considered EventBridge Pipes in place of the consumer Lambda. We did not choose it because a Pipe cannot set the execution name.
 - We considered a FIFO queue. We did not choose it because ordering does not serialise asynchronous jobs.
-- We considered writing every decision as a workflow state. We did not choose it. Recovery instead reads Bedrock and the lock record.
 - We considered one combined machine for both steps. We did not choose it because one source would wait for the other.
+- We considered writing every decision as a workflow state. We did not choose it because recovery reads Bedrock and the lock record instead.
 
 ## Consequences
 

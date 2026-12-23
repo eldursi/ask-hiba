@@ -1,14 +1,14 @@
 # Change a running system
 
-In order to change the 2 stacks after the first deploy, we run the review and the deploy again with a changed revision or a changed `deployment/production.json`. A new version, a new source and a new chat model each take that route. To recover from a failed deploy step, use [When a deploy step fails](when-a-step-fails.md).
+A new version, a new source and a new chat model each run the review and the deploy again with a changed revision or a changed `deployment/production.json`. To recover from a failed deploy step, use [When a deploy step fails](when-a-step-fails.md).
 
 ## Deploy a new version to stacks that exist
 
-In order to deploy a newer revision of the repository, or a changed `deployment/production.json`, to the existing stacks, we run the review and the deploy again. An example is turning on the sync schedules. The one-time setup steps in [3. Verify and go live](hand-over.md) are not repeated.
+Turning on the sync schedules is an example. The one-time setup steps in [3. Verify and go live](hand-over.md) are not repeated.
 
 1. Check the preconditions.
    - Both stacks show `CREATE_COMPLETE` or `UPDATE_COMPLETE`, with the commands of step 7 of [Run the deploy](deploy.md#run-the-deploy).
-   - `deployment/production.json` holds `embeddingModelArn` with the value of the last deploy. The key is required and the code has no default, so without it `deploy:validate` and `deployment:review` fail and name the key. A different value replaces the Knowledge Base, and every document must be indexed again.
+   - `deployment/production.json` holds `embeddingModelArn` with the value of the last deploy. The key is required, and a different value replaces the Knowledge Base, so every document must be indexed again ([Fill the deployment file](prepare.md#fill-the-deployment-file)).
    - The cost tag is Active. Once the stacks exist, the review refuses to write its artifact while it reads the tag as inactive, and [3. Verify and go live](hand-over.md#activate-the-cost-tag) activates it.
    - `pnpm run deploy:validate --config deployment/production.json` prints `Deployment configuration is structurally valid`.
 2. Merge the change to the protected branch and run `deployment:review`, as in steps 2 to 4 of [Run the deploy](deploy.md#run-the-deploy).
@@ -27,11 +27,9 @@ In order to deploy a newer revision of the repository, or a changed `deployment/
 7. Check the alarms and the email with the commands of [3. Verify and go live](hand-over.md#check-the-alarms-and-the-alert-email).
    - No alarm is in `ALARM` that was not in `ALARM` before the deploy.
    - The alarms send to `OpsAlerts`, which the deploy does not replace, so the email subscription stays. Confirm that the subscription check prints an ARN, not `PendingConfirmation`.
-8. Ask a question on the Backstage demo page, the page that holds the chat. Backstage shows an answer with at least 1 citation.
+8. Ask a question on the Backstage demo page; it shows an answer with at least 1 citation.
 
 ## Add a project or a space
-
-In order to add a GitLab project or a Confluence space to a system that runs, we add its path or key to `deployment/production.json` and deploy.
 
 1. Confirm the full project path (`group/subgroup/project`) or the space key. Every employee must be able to read that project or space, as [Sources and tokens](../sources-and-tokens.md) says.
 2. Confirm that the source token reaches the new project or space. A GitLab token needs the Reporter role on the project, and a group token must be on a group that holds it. Without that, the next sync fails with HTTP 401 or 403 and the log shows `ASK_HIBA_INGEST_PROJECT_STALE`.
@@ -43,7 +41,7 @@ In order to add a GitLab project or a Confluence space to a system that runs, we
 
 ## Change the chat model
 
-In order to move the answer model to another model, we change `modelArn` in `deployment/production.json` and deploy. A model change replaces the tagged copy of the model profile and changes the answers, so you review the diff and evaluate the new model.
+Change `modelArn` in `deployment/production.json` and deploy. The change replaces the tagged copy of the model profile.
 
 1. Check that the new model works in the account, with steps 2 and 3 of "Check the AWS account" in [1. Prepare](prepare.md#check-the-aws-account). Those steps check the model access and an `eu.` system inference profile in the state `ACTIVE`. We have used only Claude Haiku 4.5, so we do not know whether another model answers well. Step 6 runs the [Evaluation](../glossary.md#evaluation), our set of questions with expected answers, to measure it.
 2. On a new branch, set `modelArn` to the new profile ARN. The parser accepts only an inference-profile or application-inference-profile ARN in eu-west-1, and it refuses the ARN of a system profile that does not start with `eu.`. Run `pnpm run deploy:validate --config deployment/production.json`. If it refuses, the message names the key.

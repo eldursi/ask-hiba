@@ -5,9 +5,9 @@
 
 If you are new to the code, read [Developer getting started](developer-getting-started.md) first: it covers the clone, the toolchain and the checks.
 
-In order to deploy HIBA to a new dev AWS account from a fresh clone, we do a one-time setup: we prepare the machine and the account first, then deploy, and last we index the sample corpus and check that the deploy answers. Some steps link to [Update the dev account](deploy-dev-from-a-laptop.md) for the detail of a command, and that guide also holds the rules that protect the account, which apply here too. After the first deploy, each later deploy follows Update the dev account alone.
+In order to deploy HIBA to a new dev AWS account from a fresh clone, we do a one-time setup: we prepare the machine and the account first, then deploy, and last we index the sample corpus and check that the deploy answers. [Update the dev account](deploy-dev-from-a-laptop.md) holds the detail of each command and the rules that protect the account, which apply here too. After the first deploy, each later deploy follows that guide alone.
 
-Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and a step marked HUMAN ONLY needs a person with AWS admin rights. Report any point where you had to guess, ask or read code.
+Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and a step marked HUMAN ONLY needs a person with AWS admin rights.
 
 ## Settings you set
 
@@ -27,11 +27,7 @@ Do not set `invocationLogging=on` before you check that no other workload in the
 
 ??? note "Dev account conventions (`DEPLOYER-FILL`)"
 
-    A dev account has few conventions; mark any unexpected account rule with `DEPLOYER-FILL`:
-
-    - Tags, name prefixes, KMS keys, log retention, permissions boundaries and custom CDK bootstrap qualifiers do not apply to a dev account. Report any that you meet (DEPLOYER-FILL). For production conventions, read the [deployment guide](deployer-guide.md).
-    - The alert destination is one email address from the person with AWS admin rights (DEPLOYER-FILL).
-    - This setup does not use CI (DEPLOYER-FILL).
+    A dev account has few conventions. Tags, name prefixes, KMS keys, log retention, permissions boundaries and custom CDK bootstrap qualifiers do not apply to it, and the alert destination is one email address from the person with AWS admin rights. Mark any unexpected account rule with `DEPLOYER-FILL`. For production conventions, read the [deployment guide](deployer-guide.md).
 
 ### What a no-source deploy gives you
 
@@ -53,7 +49,7 @@ We sign in to the new account and set up what the deploy needs from it: the inpu
 
 Sign in as in [Update the dev account](deploy-dev-from-a-laptop.md#sign-in), with `AWS_PROFILE=<PROFILE>` for the new account.
 
-The deploying principal needs broad create rights (CloudFormation, IAM, S3, Bedrock, DynamoDB, Lambda, API Gateway, Step Functions, Secrets Manager, SNS, Budgets). For a dev account an AWS admin role is simplest, and a least-privilege deploy policy is outstanding.
+The deploying principal needs broad create rights (CloudFormation, IAM, S3, Bedrock, DynamoDB, Lambda, API Gateway, Step Functions, Secrets Manager, SNS, Budgets). For a dev account an AWS admin role is simplest.
 
 `aws sts get-caller-identity --query Account --output text` prints the 12-digit account id that the person with AWS admin rights gave you.
 
@@ -82,7 +78,7 @@ The dev account also needs access to Cohere Rerank 3.5 in `eu-central-1`, becaus
 pnpm exec cdk bootstrap aws://$EXPECTED_ACCOUNT_ID/eu-west-1
 ```
 
-Bootstrap creates IAM roles in the account, so it needs AWS admin rights. It runs once per account and Region. If the account conventions above name a bootstrap qualifier, apply it. Check the result as item 4 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes: the stack status is `CREATE_COMPLETE` or `UPDATE_COMPLETE`.
+Bootstrap creates IAM roles in the account, so it needs AWS admin rights. It runs once per account and Region. Check the result as item 4 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes: the stack status is `CREATE_COMPLETE` or `UPDATE_COMPLETE`.
 
 ## Part 3: Deploy
 
@@ -107,7 +103,7 @@ Then run `./scripts/deploy-dev.sh --checks $CTX`, as in [Run the pre-deploy chec
 - A `LEGACY` model is a FAIL: choose an ACTIVE model and deploy with `MODEL_PROFILE_ID=eu.<model>`.
 - If the account forbids model calls, set `CHECKS_SKIP_MODEL_PROBE=1`, and the probe line is then a `WARN`.
 
-The last line is `pre-deploy checks: all checks passed`, the exit code is 0, and each model shows a `lifecycle ACTIVE` line and a `probe of ... answered` line. One `WARN` for the cost-allocation tag is expected before the first deploy, and after the first deploy the same line is a `FAIL` until Step 12 is done. The anomaly line is a `PASS`, or a `WARN` when Cost Explorer is denied, and it is a `FAIL` only when the account already holds a monitor and none is configured.
+The last line is `pre-deploy checks: all checks passed`, the exit code is 0, and each model shows a `lifecycle ACTIVE` line and a `probe of ... answered` line. One `WARN` for the cost-allocation tag is expected before the first deploy, and after the first deploy the same line is a `FAIL` until Step 12 is done. The anomaly line is a `PASS`, or a `WARN` when Cost Explorer is denied, and a `FAIL` only when the account already holds a monitor and none is configured.
 
 ### Step 7: Preview
 
@@ -119,7 +115,7 @@ The command prints the model Region check, then a list of resources to create. S
 
 Run the deploy, `./scripts/deploy-dev.sh --deploy $CTX`, as in [Deploy the change](deploy-dev-from-a-laptop.md#deploy-the-change). The script runs the pre-deploy checks again and stops on a FAIL, and then it deploys with `--require-approval any-change`: CDK pauses and asks before it creates IAM or security changes. A person reads the change and answers `y`; an agent must not answer for them. The `--yes` rule on Update the dev account applies.
 
-The deploy takes 15 to 30 minutes. If it fails, read the first error and check both stack states, then resolve any rollback or retained-resource issue before you retry. Stop and report if the recovery is unclear.
+The deploy usually takes 15 to 30 minutes. If it fails, read the first error and check both stack states, then resolve any rollback or retained-resource issue before you retry. Stop and report if the recovery is unclear.
 
 Both commands print `CREATE_COMPLETE`:
 

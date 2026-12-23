@@ -1,14 +1,10 @@
 # AWS architecture
 
-HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a Refusal (a reply saying the documentation does not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
+HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside Backstage, and each reply is either an answer with cited sources or a Refusal (a reply saying the documentation does not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
 
-In order to answer questions from the configured GitLab and Confluence pages, HIBA runs as 2 application stacks: the ingestion stack imports and indexes the documents, and the retrieval stack answers questions. We draw the system here from the CDK code, the 2 application stacks and the optional docs stack.
-
-To understand the domain terms used across these docs, such as [Spend stop](../glossary.md#spend-stop) or [Corpus bucket](../glossary.md#corpus-bucket), see the [glossary](../glossary.md). To see what is outstanding before production, read [Status and risks](status-and-risks.md); to see why HIBA uses this design instead of managed alternatives, read [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
+HIBA runs as 2 application stacks: the ingestion stack imports and indexes the documents, and the retrieval stack answers questions. Domain terms such as [Spend stop](../glossary.md#spend-stop) and [Corpus bucket](../glossary.md#corpus-bucket) are in the [glossary](../glossary.md). [Status and risks](status-and-risks.md) lists what is open, and [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) gives the reason for this design.
 
 ## How HIBA works
-
-In order to answer from the configured pages, we import them, index them, answer each question from the index and check every answer before it leaves.
 
 <div class="grid cards">
 <ul>
@@ -19,7 +15,7 @@ In order to answer from the configured pages, we import them, index them, answer
 </ul>
 </div>
 
-Import and index make up **Ingestion**, where each source (GitLab and Confluence) runs independently so a failure in one does not stop the other. Answer and check make up **Answering**, which also owns cost controls, the audit log, feedback and alarms. Ingestion and Answering fail and deploy separately.
+Import and index make up **Ingestion**, where each source runs independently so a failure in one does not stop the other. Answer and check make up **Answering**, which also owns cost controls, the audit log, feedback and alarms. Ingestion and Answering fail and deploy separately.
 
 ??? example "Indexing and answering, step by step"
 
@@ -55,8 +51,6 @@ Import and index make up **Ingestion**, where each source (GitLab and Confluence
 
 ## The system on AWS
 
-The picture shows both paths across the AWS services: the question path and the sync path.
-
 <div role="region" aria-label="The question and sync paths across AWS services. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
   <a href="../assets/slides/architecture-full.png"><img src="../assets/slides/architecture-full.png" alt="The question and sync paths across AWS services" style="width: 1200px; max-width: none;"></a>
 </div>
@@ -65,37 +59,22 @@ At run time, every compute unit is a Lambda function, a Step Functions state mac
 
 ## What each AWS service does
 
-In order to answer a question, the system moves data through the AWS services below, from the documents we import to the answer we return and the operations around them. To see the resources, names and IAM scope of a service, follow its link to AWS resources.
+[AWS resources](aws-resources.md) lists every service with its resources, names and IAM scope. The services whose role is hard to guess are below.
 
 | Service | What it does in HIBA |
 |---|---|
-| [Amazon S3](aws-resources.md#amazon-s3) | Holds the imported documents in the Corpus bucket, the state files of the sync and the files of the docs site. |
-| [Amazon Bedrock Knowledge Bases](aws-resources.md#amazon-bedrock-knowledge-bases) | Reads the documents from the Corpus bucket, splits each into passages, turns each passage into a vector and stores the vectors in S3 Vectors. |
-| [Amazon S3 Vectors](aws-resources.md#amazon-s3-vectors) | Stores the vectors as the index that the query Lambda searches for the passages closest in meaning to a question. |
-| [Amazon Bedrock models](aws-resources.md#amazon-bedrock-runtime-apis) | Embed the question, write the answer, rewrite follow-up questions, run the Non-answer check and, when a reranker model is set, reorder the passages. |
-| [Amazon Bedrock Guardrails](aws-resources.md#2-amazon-bedrock-guardrails) | Check the question for prompt attacks and harmful content, mask personal data in the answer and block an answer that the retrieved passages do not support. |
-| [Amazon API Gateway](aws-resources.md#amazon-api-gateway) | Receives the `/query` and `/feedback` requests and passes them to the query Lambda. |
-| [AWS Lambda](aws-resources.md#aws-lambda) | Runs the query API, the importers, the sync helpers and the Budget watcher. |
-| [AWS Step Functions](aws-resources.md#aws-step-functions) | Runs ImportSource, which imports a source, and IndexSource, which indexes it. |
 | [Amazon EventBridge Scheduler and Pipes](aws-resources.md#amazon-eventbridge-scheduler-and-pipes) | Scheduler starts the import of each source twice a day, and a Pipe turns each thumbs-down record into an email. |
 | [Amazon SQS](aws-resources.md#amazon-sqs) | Carries the index requests from the import machine to the index machine and holds the deliveries that failed. |
-| [Amazon DynamoDB](aws-resources.md#amazon-dynamodb) | Holds the system state for the sync and the cost controls, the feedback on answers and the follow-up conversations. |
-| [AWS Secrets Manager](aws-resources.md#aws-secrets-manager) | Holds the GitLab and Confluence tokens. |
-| [Amazon CloudWatch Logs](aws-resources.md#amazon-cloudwatch-logs) | Holds the audit trail, the logs of every Lambda and sync machine and the Knowledge Base ingestion logs. |
-| [Amazon CloudWatch alarms](aws-resources.md#amazon-cloudwatch-alarms-and-dashboard) | Watch the sync, the answer path and the cost limits and publish to the ops topic when something breaks. |
-| [Amazon SNS](aws-resources.md#amazon-sns) | Emails the alert address from the ops topic and carries Budgets notifications to the Budget watcher. |
 | [AWS Budgets and Cost Anomaly Detection](aws-resources.md#aws-budgets-and-cost-anomaly-detection) | Track the spend of this project and notify us, and at 100 % of the monthly budget they start the Budget watcher, which sets the Spend stop. |
 | [Documentation hosting](aws-resources.md#documentation-hosting-and-endpoint-parameters) | API Gateway serves the docs site from a private S3 bucket in the retrieval stack. |
-| [AWS IAM](aws-resources.md#aws-iam) | Gives each role only the access it needs, for example each importer reaches only its own S3 prefix. |
-| [AWS CloudFormation and CDK](aws-resources.md#aws-cloudformation-and-cdk) | The CDK app describes the stacks, and CloudFormation creates and updates their resources. |
 | [AWS STS](aws-resources.md#aws-sts) | A laptop tool, not part of the runtime: the dev deploy script asks it who the caller is and fails early when the credentials are invalid. |
 | [Amazon Bedrock AgentCore Evaluations](aws-resources.md#amazon-bedrock-agentcore-evaluations) | A laptop tool, not part of the runtime: the opt-in Eval judge scores a run of the eval runner offline. |
 
 ## The ingestion and retrieval stacks
 
-We split the deployment into 2 stacks. The retrieval stack imports 5 values from the ingestion stack, and the ingestion stack imports nothing from it, so the dependency runs in one direction only. To see the 5 imported values, read [the ingestion and retrieval stacks](code.md#2-application-stacks-with-a-one-way-dependency) on the Code page. A plain `cdk synth` builds the 2 stacks, and a context flag adds documentation hosting to retrieval through its API. The chat has no hosting of its own, because it runs only inside Backstage.
+We split the deployment into 2 stacks. The retrieval stack imports 5 values from the ingestion stack, and the ingestion stack imports nothing from it, so the dependency runs in one direction only. [Code](code.md#2-application-stacks-with-a-one-way-dependency) lists the 5 imported values. A plain `cdk synth` builds the 2 stacks, and a context flag adds documentation hosting to retrieval through its API. The chat has no hosting of its own, because it runs only inside Backstage.
 
-Another project, `project-agent`, deploys into the same AWS account and Region, so every stack name carries the `AskHiba` prefix and both budgets count only the resources with the project tag. To see what that keeps apart and which account limits the 2 projects still share, read [Sharing the AWS account](aws-resources.md#sharing-the-aws-account). To find every resource with its name in the AWS console, its settings and its IAM scope, read [AWS resources](aws-resources.md), and to see all settings and defaults, read the [configuration reference](../deploy/configuration-reference.md).
+Another project shares the AWS account and Region, so every stack name carries the `AskHiba` prefix and both budgets count only the resources with the project tag. [Sharing the AWS account](aws-resources.md#sharing-the-aws-account) says what that keeps apart and which account limits the projects still share. The [configuration reference](../deploy/configuration-reference.md) lists all settings and defaults.
 
 | Stack | Name |
 |---|---|
@@ -128,7 +107,7 @@ To follow a document through stages 1 to 4, read [Sync reference](sync-reference
 
 A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies the shared in-flight limit, then over `POST /query` on API Gateway to the query Lambda.
 
-The query Lambda runs the same steps for every question, and the [Answer policy](../glossary.md#answer-policy) checks every answer before the Lambda releases it. To see every message and error the chat shows, read [Chat messages](chat-messages.md).
+The query Lambda runs the same steps for every question, and the [Answer policy](../glossary.md#answer-policy) checks every answer before the Lambda releases it. [Chat messages](chat-messages.md) lists every message and error the chat shows.
 
 ??? example "Watch a question go through the system"
 
@@ -140,7 +119,7 @@ The query Lambda runs the same steps for every question, and the [Answer policy]
 
     <div class="hiba-player" data-player="question"></div>
 
-To follow a question through the code, read the [code tour](code-tour.md). The [Answering page](answering.md#the-question-path-end-to-end) lists the rule that each check applies, and [A question](question-path-reference.md#resources-on-the-question-path) shows the request path on AWS.
+The [code tour](code-tour.md) follows a question through the code, [Answering](answering.md#the-question-path-end-to-end) lists the rule that each check applies, and [A question](question-path-reference.md#resources-on-the-question-path) shows the request path on AWS.
 
 ## How a sync keeps the index up to date
 
@@ -156,7 +135,7 @@ A scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured s
 
     <div class="hiba-player" data-player="sync"></div>
 
-If you write pages and want to know when your change appears in answers, read [Publish, change or remove a page](journey-content-owner.md). To see the full 8-step sync flow, resume rules and failure handling, read [Importing and indexing](importing-and-indexing.md) and the [Sync reference](sync-reference.md#sync-machines-state-by-state).
+[Publish, change or remove a page](journey-content-owner.md) says when a change appears in answers. [Importing and indexing](importing-and-indexing.md) and the [Sync reference](sync-reference.md#sync-machines-state-by-state) cover the sync flow, resume rules and failure handling.
 
 ## Operations and optional resources
 
@@ -226,7 +205,7 @@ In order to stop spending when the monthly budget is used up, AWS Budgets notifi
     graph TD
         subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             OPS["SNS OpsAlerts"]
-            STATE["DynamoDB SystemStateTable - Spend stop item"]
+            STATE["DynamoDB FreshnessTable (the system state table) - Spend stop item"]
         end
 
         subgraph ret["AskHibaRetrievalStack - answers"]
@@ -280,7 +259,7 @@ In order to score the answers offline, a person can run AgentCore Evaluations (t
 
 ## Deployment and its checks
 
-We deploy with scripts. A laptop deploys dev only, and production deploys only through CI, behind a manual approval that shows the CloudFormation diff. To see the CI stages, jobs and checks, read the [CI pipeline](../ci-pipeline.md), and for a dev deploy and the quick check, read [Deploy dev from a laptop](../deploy-dev-from-a-laptop.md).
+We deploy with scripts. A laptop deploys dev only, and production deploys only through CI, behind a manual approval that shows the CloudFormation diff. The [CI pipeline](../ci-pipeline.md) lists the CI jobs and checks, and [Update the dev account](../deploy-dev-from-a-laptop.md) covers a dev deploy and the quick check.
 
 In order to host the docs site in our own account, Zensical builds `docs/` into `site/` and the retrieval stack publishes it to a private S3 bucket through the query API when `docsSite=true`. Mermaid and web fonts are vendored in the repository so the site works offline and behind a firewall.
 

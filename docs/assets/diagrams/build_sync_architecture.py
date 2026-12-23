@@ -205,7 +205,7 @@ service("AmazonSimpleStorageServiceS3Vectors", 1600, 505, ["Amazon S3 Vectors", 
 # Control table.
 box(560, 870, 722, 84, stroke="#C925D1", width=2)
 icon("AmazonDynamoDB", 572, 884)
-text(640, 892, ["Amazon DynamoDB SystemStateTable, per source: lock#<source> and source#<source>",
+text(640, 892, ["Amazon DynamoDB FreshnessTable, per source: lock#<source> and source#<source>",
                 "Source lock: AcquireSourceLock takes; AcceptIndexRequest moves; FinaliseResult commits or releases",
                 "Last complete sync and partial status: written with the release in 1 transaction"], size=13, weight="first-bold", gap=19)
 

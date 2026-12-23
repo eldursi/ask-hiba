@@ -1,10 +1,10 @@
 # Cost
 
-We limit what HIBA spends with a daily question cap, a Spend stop and a monthly budget, and a question costs at most about 5 US cents, or about 18 US cents for a follow-up. To see why we chose this design, read [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
+We limit what HIBA spends with a daily question cap, a Spend stop and a monthly budget, and a question costs at most about 5 US cents, or about 18 US cents for a follow-up. To see why we chose this design, read the [ADR on cost control](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md).
 
 ## Daily question cap, Spend stop and monthly budget
 
-In order to stop spending on answers, we set a daily question cap, a Spend stop and a monthly budget. Because billing data arrives hours late, the daily question cap is the real-time limit and the monthly budget is the slow limit. The Spend stop is an item in the DynamoDB system state table that closes `/query` until a person clears it. All 3 limits apply to answers only, not to the cost of the sync.
+In order to stop spending on answers, we set a daily question cap, a Spend stop and a monthly budget. Because billing data arrives hours late, the daily question cap is the real-time limit and the monthly budget is the slow limit. The Spend stop is an item in the system state table (`FreshnessTable`) that closes `/query` until a person clears it. All 3 limits apply to answers only, not to the cost of the sync.
 
 [![The question path checks index age, the spend stop and the daily question cap before any model call](../assets/slides/cost-timeline.png)](../assets/slides/cost-timeline.png)
 
@@ -30,7 +30,7 @@ In order to check the cap before each question reaches the model, the query Lamb
 
 The Spend stop is set by the Budget watcher, the Lambda that AWS Budgets notifies, when the monthly budget is used up, or by a person. Setting it by hand always works. While it is set, every question returns 429 `cost/spend-stop`, and a blocked question does not increase the day's counter. It has no expiry, so it stays across the month boundary until a person clears it. To set or clear it by hand, follow the [operations procedure for the Spend stop](../operations.md#spend-stop).
 
-In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % of actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, and keep the 84 USD default when that result is 84 USD or less. The factor 0.07 is the cost in USD that the rule assumes for one question. It lies between the upper bound of about 4 US cents for a first question and about 18 US cents for a follow-up, counting only the spend that the budget sees (the [Rerank fee](#cost-per-question) is outside the budget), and the repository does not record how the figure was chosen. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the daily question cap is reached. AWS Budgets then notifies the Budget watcher, which sets the Spend stop, so the Spend stop closes `/query` before the cap does.
+In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % of actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, and keep the 84 USD default when that result is 84 USD or less. The factor 0.07 is the cost in USD that the rule assumes for one question, between the upper bounds of about 4 US cents for a first question and about 18 US cents for a follow-up (the [Rerank fee](#cost-per-question) is outside the budget). [Status and risks](status-and-risks.md) records that nothing in the repository shows how the figure was chosen. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the daily question cap is reached. AWS Budgets then notifies the Budget watcher, which sets the Spend stop, so the Spend stop closes `/query` before the cap does.
 
 Two more alerts email `OpsAlerts`: a daily budget (`dailyBudgetUsd`) and a Cost Anomaly alert at 10 USD or more. Set `dailyBudgetUsd` to at least `dailyCap × 0.07` USD, and keep the 20 USD default when that result is 20 USD or less. To see all budget defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
@@ -38,7 +38,7 @@ The monthly budget counts only spend that carries the `project` tag. CDK creates
 
 Four CloudWatch alarms report cost limits and Budget watcher failures: one for the daily cap, one when the Budget watcher engages the Spend stop, one for an unrecognised Budgets message, and one for Budget watcher errors. To see what each alarm means and what to check first, read the [runbook](../RUNBOOK.md), and to see these limits drawn together, read [The Budget watcher](architecture.md#the-budget-watcher).
 
-To see where the production values of the cap and the budget are set, read [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file). To see how the limits work together, read the [ADR on cost control](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md).
+To see where the production values of the cap and the budget are set, read [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file).
 
 ### Other limits on requests
 
@@ -46,7 +46,7 @@ To see where the production values of the cap and the budget are set, read [Fill
 
 ### What the limits do not cover
 
-In order to show where the cost limits fall short, we list each gap and what we do about it. To see what to check when the question path or the sync fails, read the [failure modes](failure-modes.md). The [probe recipes](../probe-recipes.md) hold the commands that the table cites: R3, which invokes the Budget watcher with a made-up Budgets message, and R12, which lists the subscriptions of the ops topic.
+In order to show where the cost limits fall short, we list each gap and what we do about it. The [probe recipes](../probe-recipes.md) hold the commands that the table cites: R3, which invokes the Budget watcher with a made-up Budgets message, and R12, which lists the subscriptions of the ops topic.
 
 | Gap | Detail | Next step |
 |---|---|---|
@@ -54,8 +54,8 @@ In order to show where the cost limits fall short, we list each gap and what we 
 | Failed requests use the Daily question cap | Generation, grounding, the timeout and the audit write all run after the counter increment, so 3 failed retries use 3 units of the Daily question cap (inferred). Nothing reports it. | Design, Medium: a refund, or counting only answered requests |
 | The cost tag is not active | Both budgets filter on the `project` cost-allocation tag. Without the active tag they match nothing, so they never notify and never set the Spend stop. The daily question cap still bounds the spend. The pre-deploy checks of the dev deploy script include a check for the active tag. They WARN on a first deploy, when no stack exists yet, and FAIL once `AskHibaIngestionStack` or `AskHibaRetrievalStack` exists. `pnpm run deploy:review` applies the same rule and refuses to write the review. Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. | Design, Medium: a person checks the tagged model spend |
 | Budget data lags | AWS updates Budgets data "up to three times a day ... typically 8-12 hours after the previous update". So spend can pass the limit before the Spend stop is set, and a budget alert arrives after the money is spent. The daily question cap is the real-time limit and bounds the overrun. Nothing reports it. | Low |
-| AWS changes the wording of the Budgets message | The Budget watcher accepts a message that holds "AWS Budget Notification", the account id and a budget name, taken from a "Budget Name:" line or a "for budget:" sentence. The format of the message is not a documented AWS contract, and no message from the Owner's own account has been checked. When AWS changes the wording, the Budget watcher cannot identify the message, so it declines and logs `budget-notification-not-engaged` with `ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED`. The monthly budget then does not set the Spend stop until a person sets it by hand (which role does this is open, row 5.6 in [Status and risks](status-and-risks.md#operations)). `CostControlBudgetWatcherUnrecognisedAlarm` reports the first such line. Probe: R3 with a message that lacks "AWS Budget Notification", or with a message that has no budget name. | Test missing, Low: a captured real Budgets message as the test fixture |
-| The Budget watcher fails | An error, or a missing permission on the `spend-stop` item of SystemStateTable, stops it. The Spend stop is then not set on a budget breach until a person sets it by hand (which role does this is open, row 5.6 in [Status and risks](status-and-risks.md#operations)), and the daily question cap still bounds the spend. `CostControlBudgetWatcherErrorsAlarm` reports the first error in 5 minutes. | Test missing, Low: no probe makes the Budget watcher fail on purpose |
+| AWS changes the wording of the Budgets message | The Budget watcher accepts a message that holds "AWS Budget Notification", the account id and a budget name, taken from a "Budget Name:" line or a "for budget:" sentence. The format of the message is not a documented AWS contract, and the repository holds no captured message from a real account. When AWS changes the wording, the Budget watcher cannot identify the message, so it declines and logs `budget-notification-not-engaged` with `ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED`. The monthly budget then does not set the Spend stop until a person sets it by hand (which role does this is open, row 5.6 in [Status and risks](status-and-risks.md#operations)). `CostControlBudgetWatcherUnrecognisedAlarm` reports the first such line. Probe: R3 with a message that lacks "AWS Budget Notification", or with a message that has no budget name. | Test missing, Low: a captured real Budgets message as the test fixture |
+| The Budget watcher fails | An error, or a missing permission on the `spend-stop` item of the system state table (`FreshnessTable`), stops it. The Spend stop is then not set on a budget breach until a person sets it by hand (which role does this is open, row 5.6 in [Status and risks](status-and-risks.md#operations)), and the daily question cap still bounds the spend. `CostControlBudgetWatcherErrorsAlarm` reports the first error in 5 minutes. | Test missing, Low: no probe makes the Budget watcher fail on purpose |
 | The daily budget and Cost Anomaly only send email | The daily budget (`dailyBudgetUsd`) and the Cost Anomaly subscription email `OpsAlerts`, and nothing stops the spend. An alert that reaches nobody, because the ops subscription is not confirmed, or that nobody reads, lets the spend run to the monthly budget. Probe: R12 for the subscription. | Design, Low: the monthly budget sets the Spend stop |
 | The sync is not capped | The budget and the Spend stop close `/query` only. They do not stop import or indexing, so a large first sync still runs. | None |
 
@@ -63,9 +63,9 @@ In order to show where the cost limits fall short, we list each gap and what we 
 
 A first question costs at most about 5 US cents and a follow-up at most about 18 US cents, including the Rerank fee (see [A month at the production cap](#a-month-at-the-production-cap) for monthly totals).
 
-The production monthly budget is 263 USD, and it counts only the tagged spend, so without the Rerank fee. The first-question upper bound stays below it, but the follow-up upper bound at the window of 6 questions and answers does not. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget. The Rerank fee comes on top, and the budget never sees it. The real cost is lower, because real questions and answers are far shorter than the maximum: the recorded dev answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and nobody has measured it yet.
+The production monthly budget is 263 USD, and it counts only the tagged spend, so without the Rerank fee. The first-question upper bound stays below 0.07 USD, the cost per question that the 263 USD budget allows at the cap of 125 questions a day, but the follow-up upper bound at the window of 6 questions and answers does not, so heavy follow-up use can reach the budget and set the Spend stop. The bounds use the maximum size of every input, so real questions cost less. The recorded dev answers hold no token counts, so no typical cost is measured.
 
-The projection covers the answer path: the search, the Rerank call and the calls in the table below. We take the prices at list price for eu-west-1, with no free tier and no discount. The production model is a setting (`context.modelArn`) whose placeholder value is `replace-me` until the Owner fills it, so we project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
+The projection covers the answer path: the search, the Rerank call and the calls in the table below. We take the prices at list price for eu-west-1, with no free tier and no discount. The production model is a setting (`context.modelArn`), and the production file in the repository holds the placeholder `replace-me`, so we project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
 
 ### Calls per question
 
@@ -148,7 +148,7 @@ The production budget that the first 2 totals compare with is `monthlyBudgetUsd`
 
 ### Fixed monthly costs
 
-These costs do not depend on questions. Nobody has measured them, because they depend on the size of the production corpus and its daily change rate:
+These costs do not depend on questions. They depend on the size of the production corpus and its daily change rate, so this page gives no total:
 
 - S3 Vectors storage: 0.06 USD a GB-month.
 - Ingestion, twice a day, of changed content only (SHA check): embedding at 0.000026004 USD per 1,000 tokens, S3 Vectors PUT at 0.20 USD a GB, and Step Functions at 0.000025 USD a state transition.
@@ -157,7 +157,7 @@ These costs do not depend on questions. Nobody has measured them, because they d
 
 ## Prices
 
-The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`GetProducts`) and AWS pricing pages (read on 2026-12-22; the Price List was published on 2026-12-10). The `eu.` profile bills at the "Regional" usage type (~10 % above the Global profile). Prices of rejected options live in [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md#options-we-did-not-choose).
+The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`GetProducts`) and AWS pricing pages. The `eu.` profile bills at the "Regional" usage type (~10 % above the Global profile). Prices of rejected options live in [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md#options-we-did-not-choose).
 
 ??? note "AWS list prices and SKUs (eu-west-1)"
 
@@ -185,6 +185,4 @@ The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`
 
 ## Documentation requests
 
-The documentation site uses the regional REST API and S3. Each asset request incurs an API Gateway request charge and an S3 GET charge, plus applicable data transfer and storage. At the REST request rate in the pricing table, 10,000 documentation requests add 0.035 USD for API Gateway before S3 and transfer charges. Documentation requests do not call Bedrock or consume the Daily question cap. There is no edge cache; method throttles target request load and do not set a hard spending cap.
-
-Standard endpoint parameters have no additional storage or default-throughput access charge. Higher-throughput Parameter Store access has separate charges.
+Each documentation request incurs an API Gateway request charge and an S3 GET charge, plus data transfer and storage. At the REST request rate in the pricing table, 10,000 documentation requests add 0.035 USD for API Gateway before S3 and transfer charges. Documentation requests do not call Bedrock or consume the Daily question cap. Standard endpoint parameters have no additional storage or default-throughput access charge, and higher-throughput Parameter Store access has separate charges. [Documentation hosting](aws-resources.md#documentation-hosting-and-endpoint-parameters) describes the routes and throttles.

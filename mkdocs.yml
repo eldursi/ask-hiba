@@ -94,7 +94,6 @@ nav:
       - Rebuild under the service name: deploy/rename-cutover.md
       - Change a running system: deploy/change-a-running-system.md
       - When a deploy step fails: deploy/when-a-step-fails.md
-      - To do in the production account: deploy/todo.md
       - Deploy reference:
           - Configuration reference: deploy/configuration-reference.md
           - Configure sources and tokens: sources-and-tokens.md

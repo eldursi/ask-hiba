@@ -2,7 +2,7 @@
 
 ## Placement
 
-- `architecture/*.architecture.test.ts`: architecture rules (name the pinned rule, ADR or D-entry on line 1; changes to assertions require an ADR per root rule 9).
+- `architecture/*.architecture.test.ts`: architecture rules (name the pinned rule or ADR on line 1; changes to assertions require an ADR per root rule 9).
 - `tests/*.test.ts`: whole-stack CDK synth, repo/doc guards, deploy scripts and cross-area contracts.
 - Unit tests: co-located as `<file>.test.ts` in `../src/`, `../contracts/`, `../infra/`, `../ingestion/` and `../eval/` (`../vitest.config.ts`). Opt-in live suites live in `../ingestion/tests/live/`; frontend tests live in `../frontend/packages/*/test/`.
 

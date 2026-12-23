@@ -33,8 +33,6 @@ HIBA answers employees' questions in Backstage from the GitLab Markdown and Conf
 
 ## Journeys
 
-Pick what you are here to do and follow its pages in order.
-
 <div class="hiba-role-cards" markdown>
 
 | Journey | Where to go |
@@ -44,7 +42,7 @@ Pick what you are here to do and follow its pages in order.
 | Review cost, risks and open decisions | 1. [Status, risks and owner actions](system/status-and-risks.md)<br>2. [Requirements](system/requirements.md) and [ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md)<br>3. [Cost](system/cost.md) and the [ADRs](adr/index.md) |
 | Respond to an alarm or incident | 1. [Alarms](RUNBOOK.md)<br>2. [Operations](operations.md)<br>3. [Failure modes](system/failure-modes.md) |
 | Develop and change the code | 1. [Developer getting started](developer-getting-started.md)<br>2. [Code tour](system/code-tour.md)<br>3. [When you change something](when-you-change-something.md) |
-| Deploy to the production account | 1. [Deployment guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Verify and go live](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not produce the expected result<br>4. [To do in the production account](deploy/todo.md) for what has not run there yet |
+| Deploy to the production account | 1. [Deployment guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Verify and go live](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not produce the expected result<br>4. [Checks to run after the rebuild](system/status-and-risks.md#checks-to-run-after-the-rebuild) for the checks the Owner runs in the production account |
 
 </div>
 
@@ -52,11 +50,11 @@ Pick what you are here to do and follow its pages in order.
 
 <div class="hiba-tile hiba-tile--start" markdown>
 
-<span class="hiba-eyebrow">Optional orientation · 3 pages, no AWS access needed</span>
+<span class="hiba-eyebrow">Optional orientation · 2 pages, no AWS access needed</span>
 
 ## How the 2 stacks fit together
 
-The [AWS architecture](system/architecture.md) explains where each part runs and shows every AWS service on the question and sync paths, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Refer to the glossary whenever a domain term comes up.
+The [AWS architecture](system/architecture.md) explains where each part runs and shows every AWS service on the question and sync paths, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync.
 
 <div class="hiba-mini-arch">
   <div class="hiba-arch-box"><strong>AskHibaIngestionStack</strong><span>GitLab and Confluence to S3 and Knowledge Base</span></div>
@@ -98,7 +96,7 @@ The [AWS architecture](system/architecture.md) explains where each part runs and
 
 ## Step through a question, a sync, an alarm or every file
 
-The offline [Repo explorer](system/repo-explorer.html) traces every component, message and live code citation box by box.
+The offline [Repo explorer](system/repo-explorer.html) steps through a question, a sync, an alarm or any file.
 
 </div>
 
@@ -113,21 +111,19 @@ The offline [Repo explorer](system/repo-explorer.html) traces every component, m
 
 ## All pages
 
-In order to find a page that is not in your journey, use the menu, search, or the list below, which follows the menu.
-
 ??? note "Every page, by menu section"
 
     - Start here: [Developer getting started](developer-getting-started.md), [AWS architecture](system/architecture.md), [Glossary](glossary.md)
     - Use HIBA: [Ask a question](system/journey-employee.md), [Chat messages and when they show](system/chat-messages.md), [Publish, change or remove a page](system/journey-content-owner.md), [Query the API directly](call-the-api-by-hand.md)
     - How it works: [Importing and indexing](system/importing-and-indexing.md), [Answering](system/answering.md), [Cost](system/cost.md), [Chat widget](system/chat-widget.md), [AWS resources](system/aws-resources.md), [Sync reference](system/sync-reference.md), [Question path reference](system/question-path-reference.md)
-    - Deploy: [Deployment guide](deployer-guide.md), [1. Prepare the deploy](deploy/prepare.md), [2. Deploy through GitLab CI](deploy/deploy.md), [3. Verify and go live](deploy/hand-over.md), [Change a running system](deploy/change-a-running-system.md), [Rebuild under the service name](deploy/rename-cutover.md), [When a deploy step fails](deploy/when-a-step-fails.md), [To do in the production account](deploy/todo.md), [Configuration reference](deploy/configuration-reference.md), [Configure sources and tokens](sources-and-tokens.md), [Release checks](release-checks.md), [Build the company evaluation set](deploy/company-evaluation-set.md), [GitLab CI pipeline](ci-pipeline.md)
+    - Deploy: [Deployment guide](deployer-guide.md), [1. Prepare the deploy](deploy/prepare.md), [2. Deploy through GitLab CI](deploy/deploy.md), [3. Verify and go live](deploy/hand-over.md), [Change a running system](deploy/change-a-running-system.md), [Rebuild the production stacks under the service name](deploy/rename-cutover.md), [When a deploy step fails](deploy/when-a-step-fails.md), [Checks to run after the rebuild](system/status-and-risks.md#checks-to-run-after-the-rebuild), [Configuration reference](deploy/configuration-reference.md), [Configure sources and tokens](sources-and-tokens.md), [Release checks](release-checks.md), [Build the company evaluation set](deploy/company-evaluation-set.md), [GitLab CI pipeline](ci-pipeline.md)
     - Develop: [Code tour](system/code-tour.md), [Repo explorer](system/repo-explorer.html), [Code](system/code.md), [Set up a new dev account](new-dev-account.md), [Update the dev account](deploy-dev-from-a-laptop.md), [When you change something](when-you-change-something.md), [Probe recipes](probe-recipes.md), [Writing style](writing-style.md), [ADR template](adr/template.md)
     - Operate: [Alarms](RUNBOOK.md), [Operations](operations.md), [Failure modes](system/failure-modes.md), [Failure modes: document path](system/failure-modes-document-path.md), [Failure modes: question path](system/failure-modes-question-path.md), [Personal data and retention](system/data-flow-inventory.md)
     - Decide: [Status, risks and owner actions](system/status-and-risks.md), [Requirements](system/requirements.md), [ADRs](adr/index.md)
 
 ## Outside the docs site
 
-In order to read the pages that are not on the site, open them in your clone or on the repository host. Each path in the table starts at the repository root.
+These pages are not on the site. Open them in your clone or on the repository host; each path starts at the repository root.
 
 | Page | What it answers |
 |---|---|

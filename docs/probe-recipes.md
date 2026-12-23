@@ -8,7 +8,7 @@ The sync probes R4 to R7 need a configured source or the dev source mock (contex
 
 ## R0 Setup
 
-We run this once per shell. In a dev branch copy, set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [Before you run a command](operations.md#before-you-run-a-command) shows. It reads the API address and the resource names from the stacks.
+Run this once per shell. In a dev branch copy, set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [Before you run a command](operations.md#before-you-run-a-command) shows. It reads the API address and the resource names from the stacks.
 
 ```bash
 export AWS_REGION=eu-west-1
@@ -16,7 +16,7 @@ res() { aws cloudformation describe-stack-resources --stack-name "$1" \
   --query "StackResources[?ResourceType=='$2' && starts_with(LogicalResourceId,'$3')].PhysicalResourceId | [0]" --output text; }
 API="$(aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" \
   --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text)"
-STATE="$(res "$INGESTION_STACK" AWS::DynamoDB::Table FreshnessTable)"   # SystemStateTable; the CDK id stays FreshnessTable
+STATE="$(res "$INGESTION_STACK" AWS::DynamoDB::Table FreshnessTable)"   # the system state table
 GITLAB_SECRET="$(res "$INGESTION_STACK" AWS::SecretsManager::Secret GitlabToken)"
 SYNC_SM="$(res "$INGESTION_STACK" AWS::StepFunctions::StateMachine ImportSourceMachine)"   # input {"source":"gitlab"}; its index request starts IndexSource
 OPS_TOPIC="$(res "$INGESTION_STACK" AWS::SNS::Topic OpsAlerts)"
@@ -147,11 +147,10 @@ aws dynamodb put-item --table-name "$STATE" --condition-expression 'attribute_no
 aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-expired-$(date +%s)" --input '{"source":"gitlab"}'
 ```
 
-The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireSourceLock` takes the lock over with a single conditional write, which we have not yet seen in a run of this probe. We then repeat the probe with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
+The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireSourceLock` takes the lock over with a single conditional write. We then repeat the probe with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
 
 To restore, delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME` (`--condition-expression 'lockOwner = :o'`).
 
-<a id="r7-a-last-complete-sync-older-than-48-h"></a>
 ## R7 A last complete sync older than the stale warning age
 
 In order to check that answers report a stale index (older than `indexWarnAfterHours`, [configuration reference](deploy/configuration-reference.md#optional-context-keys)), we write an old last complete sync.
@@ -210,7 +209,7 @@ Expect no output on a healthy account (aside from a source freshness alarm befor
 
 ## R14 Account concurrency
 
-In order to check that the account allows the reserved concurrency, read its Lambda concurrency limit with the command of [Check the AWS account](deploy/prepare.md#check-the-aws-account), which also gives the minimum (20 + each importer's `concurrency` + 100 unreserved, as the [AWS Lambda concurrency docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html) require). Before a first deploy, check `UnreservedConcurrentExecutions` against that minimum so existing reservations from other workloads are accounted for. On an already-deployed account, HIBA's reservations are already deducted from `UnreservedConcurrentExecutions`, so confirm `UnreservedConcurrentExecutions` stays at least 100. An account below the minimum fails stack creation. We have not yet run this probe in the production account.
+In order to check that the account allows the reserved concurrency, read its Lambda concurrency limit with the command of [Check the AWS account](deploy/prepare.md#check-the-aws-account), which also gives the minimum (20 + each importer's `concurrency` + 100 unreserved, as the [AWS Lambda concurrency docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html) require). Before a first deploy, check `UnreservedConcurrentExecutions` against that minimum so existing reservations from other workloads are accounted for. On an already-deployed account, HIBA's reservations are already deducted from `UnreservedConcurrentExecutions`, so confirm `UnreservedConcurrentExecutions` stays at least 100. An account below the minimum fails stack creation.
 
 ## Deploy and cost checks
 
@@ -222,5 +221,3 @@ In order to check the failures that a deploy or the cost setup can meet, run the
 | No source configured | Deploy without `gitlabProjects`, then `pnpm run quick-check` | Every response says `updatedAt: null` and `stale: true` |
 | A setting that cannot change in place | `./scripts/deploy-dev.sh` (preview) after the change | `cdk diff` shows the replacement |
 | Model invocation logging | `aws bedrock get-model-invocation-logging-configuration` before and after a deploy with `invocationLogging=on` | The deploy replaces the account's configuration |
-
-We have not yet run the approval prompt row in a new account.

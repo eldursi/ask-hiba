@@ -1,21 +1,21 @@
 # Deployment guide: deploy HIBA to the production AWS account
 
-The Owner configures HIBA, deploys it to the production AWS account and operates it there without changing any code, and an agent can assist the Owner. A Developer with a dev account follows [Update the dev account][dev-guide] instead, and never uses it for the production account. Once HIBA is live, the [alarm runbook][runbook] explains each alert, and the [docs home][home] lists every other page.
+The Owner configures HIBA, deploys it to the production AWS account and operates it there without changing any code, and an agent can assist the Owner. A Developer with a dev account follows [Update the dev account][dev-guide] instead, and never uses it for the production account. Once HIBA is live, the [alarm runbook][runbook] explains each alert.
 
 <a id="prepare-deploy-and-hand-over"></a>
 ## Prepare, deploy and verify
 
-In order to deploy HIBA, we work through 3 phases, one after the other, and each phase is a numbered procedure with a command and a check for every step. We deploy to the production account only through the company GitLab pipeline, and a laptop deploys to a dev account only.
+We deploy to the production account only through the company GitLab pipeline, and a laptop deploys to a dev account only. Production already runs the legacy stacks `RagDocsStack`, `RagRetrievalStack` and `RagIngestionStack`; [Rebuild the production stacks under the service name][cutover] replaces them with the 2 stacks below. The 3 phases run in order.
 
-1. [Prepare][prepare]: we settle the decisions, check the AWS account and produce a checked `deployment/production.json`. [Decisions and values to settle][decisions] lists the decisions, including acceptance of direct API access.
-2. [Deploy][deploy]: we go from that file to 2 created stacks through the 2 manual jobs of the company GitLab pipeline. A person clicks `deployment:review`, which shows the diff and writes the review artifact. After a person approves the diff in writing, a person allowed on the `production` environment clicks `deployment:production`.
-3. [Verify and go live][hand-over]: we go from the 2 created stacks to a verified service that you can open to Users.
+1. [Prepare][prepare]: settle the [decisions][decisions], check the AWS account and produce a checked `deployment/production.json`.
+2. [Deploy][deploy]: run `deployment:review`, approve the diff in writing, then run `deployment:production`.
+3. [Verify and go live][hand-over]: verify the 2 created stacks, then open the service to Users.
 
-To look up a value or a rule behind these phases, use the [configuration reference][config], [sources and tokens][sources], the [release checks][release-checks] and the [GitLab CI pipeline][ci-pipeline].
+The [configuration reference][config], [sources and tokens][sources], the [release checks][release-checks] and the [GitLab CI pipeline][ci-pipeline] hold the values and rules behind these phases.
 
 ## What takes waiting time
 
-In order to plan the calendar, start these waits early. Each row says where the wait starts and where you need it. We have not measured any duration in the production account, except that the review artifact expires after 1 day, so record each one as [To do in the production account][todo] lists.
+Start these waits early. We have not measured any duration in the production account, except that the review artifact expires after 1 day, so record each one as [Checks to run after the rebuild][todo] lists.
 
 | What you wait for | How long | Started at | Needed at |
 |---|---|---|---|
@@ -28,7 +28,7 @@ In order to plan the calendar, start these waits early. Each row says where the 
 
 ## Who does what
 
-Most steps belong to the Owner. Where a step needs rights that you do not hold, the page names the person who holds them, so a step that names no other person is the Owner's. You need these people:
+A step that names no other person is the Owner's. You need these people for the steps that need rights you do not hold:
 
 - A person with AWS admin rights runs the AWS actions that need admin access, such as the CDK bootstrap, the CI identity and the IAM roles, if you do not hold those rights yourself.
 - A person with the Maintainer role in the company GitLab project sets up the runner, the project settings and the CI/CD variables.
@@ -38,7 +38,7 @@ Most steps belong to the Owner. Where a step needs rights that you do not hold, 
 
 The Owner settles the configuration values in Prepare, reviews and approves each deploy diff, runs the deploy and verification checks, and decides when Users get access.
 
-An agent that runs this guide can prepare `deployment/production.json`, run read-only checks and draft evaluation candidates. A person does the following, and an agent never does it:
+An agent can prepare `deployment/production.json`, run read-only checks and draft evaluation candidates. An agent never does these, and a person does:
 
 - settling the decisions in Prepare, including accepting unauthenticated API access in writing
 - approving each deploy diff in writing and clicking `deployment:production`
@@ -48,7 +48,7 @@ An agent that runs this guide can prepare `deployment/production.json`, run read
 
 ## What you can change and when to stop
 
-In order to keep the deploy inside what this guide covers, you change only these things:
+You change only these things:
 
 - the values in `deployment/production.json`
 - the 2 company evaluation files, `eval/company/evaluation_set.json` and `eval/company/pass_marks.json`. The folder `eval/company/` does not exist in this repository, so you create it in the company copy, the copy of this repository in the company GitLab project that runs the pipeline.
@@ -68,10 +68,11 @@ A permissions boundary is an IAM limit on what a role can do. A bootstrap qualif
 
 When you stop, report the page and the step, the exact command and its full output. Do not guess, and do not work around a check that refuses.
 
-When a step says that we have not measured or checked something in the production account yet, such as a duration, you continue with the step and report what you observed, because that is not a reason to stop. [To do in the production account][todo] lists every such item, with the tests that have not run there yet.
+When a step says that we have not measured or checked something in the production account yet, such as a duration, you continue with the step and report what you observed, because that is not a reason to stop. [Checks to run after the rebuild][todo] lists every such item, with the tests that have not run there yet.
 
 [dev-guide]: deploy-dev-from-a-laptop.md
-[todo]: deploy/todo.md
+[todo]: system/status-and-risks.md#checks-to-run-after-the-rebuild
+[cutover]: deploy/rename-cutover.md
 [runbook]: RUNBOOK.md
 [home]: index.md
 [prepare]: deploy/prepare.md

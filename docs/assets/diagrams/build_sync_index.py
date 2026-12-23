@@ -95,7 +95,7 @@ p.chip(1612, 572, 246, 112, ["retained, 1 email: lock kept", "uncertainStart, ac
 # Source lock and Last complete sync.
 p.box(560, 915, 700, 80, stroke="#C925D1", width=2)
 p.icon("AmazonDynamoDB", 572, 927)
-p.text(640, 935, ["Amazon DynamoDB SystemStateTable: lock#<source>, source#<source>",
+p.text(640, 935, ["Amazon DynamoDB FreshnessTable: lock#<source>, source#<source>",
                   "AcceptIndexRequest: lock to index#<run>, expiry start + 24 h; SaveJobIdOnLock: indexJobId",
                   "FinaliseResult writes source#<source> and deletes the lock in 1 transaction"],
        size=13, weight="first-bold", gap=19)

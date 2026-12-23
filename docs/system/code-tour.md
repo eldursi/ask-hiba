@@ -4,7 +4,7 @@ In order to show which code does each step of an answer, we follow one question 
 
 The sync is not on the path of a question. To see how a page gets into the index, follow the sample document in the [worked example](#from-a-sample-document-to-a-cited-answer) at the end.
 
-To understand more about the terms we use, such as Evidence, the Conversation and a Refusal, see the [glossary](../glossary.md). The glossary also describes the [Draft](../glossary.md#draft), the generated text with its Evidence and its steps.
+The [glossary](../glossary.md) defines the terms used here, such as Evidence, the Conversation, a Refusal and the [Draft](../glossary.md#draft).
 
 ## How a question passes through the code
 
@@ -210,22 +210,9 @@ For "what service serves /api/payments?":
 }
 ```
 
-The sample corpus does not hold company revenue, so the Evaluation set expects a Refusal for "what was Meridian's Q3 revenue in dollars?". When the model writes no citation marker, the Draft is empty, and the Answer policy returns the fixed refusal text with no citations.
+The sample corpus does not hold company revenue, so the Evaluation set expects a Refusal for "what was Meridian's Q3 revenue in dollars?". When the model writes no citation marker, the Draft is empty, and the Answer policy returns the fixed refusal text.
 
-For "what was Meridian's Q3 revenue in dollars?":
-
-```json
-{
-  "latencyMs": 3100,
-  "traceId": "<API Gateway request id>",
-  "sessionId": "<session id>",
-  "answer": "I couldn't find an answer to this in the docs.",
-  "citations": [],
-  "refused": true,
-  "contextUsagePercent": 0,
-  "index": { "updatedAt": "<last complete sync, ISO 8601>", "stale": false, "partial": false }
-}
-```
+A Refusal has the same fields, with `answer` set to "I couldn't find an answer to this in the docs.", `citations` empty, `refused` true and `contextUsagePercent` 0.
 
 A Refusal is a 200 response, not an error. The reason for it, such as the step `no-evidence`, goes only to the audit record and never into the response.
 

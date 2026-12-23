@@ -4,15 +4,13 @@ In order to keep every page readable from start to end by a colleague who has no
 
 ## Voice and tone
 
-We write as a team member who explains the system aloud to a colleague: "To understand more about the terms we use, see the glossary." "You will find what is outstanding on Status and risks." The tone is plain and practical. A page does not sell the system or dramatise a problem.
+We write as a team member who explains the system aloud to a colleague. The tone is plain and practical. A page does not sell the system or dramatise a problem.
 
 - Write in the team voice, "we" for what we built and chose, and give the reason in the same sentence: "In order to stop spending when the monthly budget is used up, we set a monthly AWS budget."
 - Describe what the system and the code do. Do not use status words such as "proven", "proven live", "prove", "proof", "still open" or "live check". Call what remains "outstanding", and list it on [Status and risks](system/status-and-risks.md).
 - State a decision with its reason in the team voice. Do not write "the owner accepted", "the owner decided" or "the owner chose". For an accepted risk, write "This is an accepted risk because ..." with the reason, or "This is an accepted risk." when the risk has no stated reason. The Decided by field of an ADR is the only place that names who decided.
 
 ## Sentences
-
-In order to make each sentence say exactly what happens, we write it by these rules.
 
 - Use the active voice.
 - State facts and decisions in the present tense: "Ingestion runs on Node.js", not "Ingestion will run on Node.js". Use the past tense only for events, such as a release or a test result.
@@ -27,7 +25,7 @@ In order to make each sentence say exactly what happens, we write it by these ru
 
 ## Flow
 
-In order to let a reader follow a section without stopping, each paragraph walks through one topic in the order things happen.
+Each paragraph walks through one topic in the order things happen.
 
 - Open a page or a section with its purpose and what we do, then say what that gives: "In order to keep the index in line with the source documents, the sync copies the configured documents into S3 and then indexes them." Keep "In order to ..." as the opener, without repeating the heading word for word. State the purpose plainly: "In order to send a notification when something breaks", not "In order to tell the Owner". "On this page we define each term, how it is built and how we use it" is also fine.
 - Explain a mechanism in the order it happens and name the actor of each step: "When the actual spend reaches 100 % of the budget, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop." Do not write "the monthly budget starts the Budget watcher".
@@ -39,8 +37,6 @@ In order to let a reader follow a section without stopping, each paragraph walks
 
 ## Clarity
 
-In order to keep prose short without forcing readers to hunt for terms, link to the glossary or the home page with at most 1 short gloss in a sentence.
-
 - Link to the [glossary](glossary.md) or the topic's home page on first mention, adding at most 1 short gloss when needed for the sentence. Do not re-define every component inline on every page.
 - Keep user guides (`Use HIBA`) free of AWS implementation detail; explain what the reader sees and does, and link to `How it works` for mechanics.
 - Do not use internal shorthand that a reader cannot decode, such as "draft", "child" or "error kind". Say what happens: "locks the source, so that only one sync of that source runs at a time", not "takes the lock"; "what to check or do first", not "first action"; "in line", not "in step".
@@ -49,8 +45,6 @@ In order to keep prose short without forcing readers to hunt for terms, link to 
 - Follow the two-tier glossary rule in `GLOSSARY.md`: always use hard domain terms where confusion causes bugs or wrong mental models (`Refusal` for a 200 refused reply, `Ingestion job`, `Eval judge`, `Non-answer check`, `Conversation`, `Daily question cap`, `Knowledge Base`, `Guardrail` for the input-output check and `Grounding` for the grounding check), while letting plain English words stay plain (`rate an answer`, `reader`, `cited sources`, `query decomposition`).
 
 ## Pages and links
-
-In order to avoid drifting copies while keeping task pages actionable, give each mechanism, procedure and table one home page, and keep local context where the reader needs it to finish the task.
 
 - Give each mechanism, procedure and table one home page (recorded in [Where each fact is written](when-you-change-something.md#where-each-fact-is-written)). A 1-line contextual number or task-critical note may stay where the reader needs it; add intentional copies to the copy list on that page.
 - Write a link as part of the narrative, and say why the reader goes there: "To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the sync design." Do not write a bare "See X", and do not break an argument with a link.
@@ -65,8 +59,6 @@ In order to avoid drifting copies while keeping task pages actionable, give each
 
 ## Headings, steps and visuals
 
-In order to let a reader find a topic and follow a procedure, we name each section by its topic and write steps and visuals in a fixed form.
-
 - Write headings in sentence case. A heading names its topic or the question its section answers, such as "Alarms and the Spend stop" or "How a question becomes an answer". Do not use counted labels, such as "The 2 parts", or slogans and taglines.
 - Write steps as a numbered list, with the goal, prerequisites, required permissions, command for each step and the observable check after it. Write options as a bulleted list, and use a table for a mapping or a comparison.
 - Collapse only rare branches and internals in `??? note "..."` blocks. Keep main reference text, warnings before destructive actions, required permissions and recovery limits open.
@@ -74,7 +66,7 @@ In order to let a reader find a topic and follow a procedure, we name each secti
 
 ## ADRs
 
-In order to give each decision one record with its reasons, we write every ADR from the [ADR template](adr/template.md).
+We write every ADR from the [ADR template](adr/template.md).
 
 The system is greenfield, so we write every ADR as if the decision was made from the start. Do not describe what the system did before, a switch from an old design, or a migration. Give the real reason for the choice, such as a company standard, not a comparison with an earlier version.
 
@@ -97,11 +89,11 @@ An ADR that states no rule of the system is retired, and 2 ADRs that state one r
 
 ## Words and patterns to avoid
 
-In order to keep the prose plain and not machine-written, we do not use these words and patterns in documents, in ADRs or in the replies and summaries that go with them.
+Do not use these words and patterns in documents, in ADRs or in the replies and summaries that go with them.
 
 - Sentences about the page or the section, such as "This page ..." or "This section ...".
 - Sentences about the words themselves, such as "Words with a capital letter have 1 meaning in this project". State the meaning of the word.
-- Statements that a page is the only description of something. The [upkeep guide](when-you-change-something.md#where-each-fact-is-written) records which page holds each fact.
+- Statements that a page is the only description of something. [When you change something](when-you-change-something.md#where-each-fact-is-written) records which page holds each fact.
 - Slogans and tagline headings, such as "Ask, sync, operate."
 - Rhetorical questions in prose. State the point.
 - Run-in labels at the start of a paragraph or a list item, bold or plain, such as "**Backstage:** ..." or "Backstage. Install ...". Use a heading, or open with a plain sentence.
@@ -109,7 +101,7 @@ In order to keep the prose plain and not machine-written, we do not use these wo
 - "Not X, but Y" and "not just X, it is Y". Say Y.
 - Groups of 3 for rhythm, such as "fast, simple and reliable". List what is true, however many items that is.
 - Stock words: robust, seamless, comprehensive, powerful, leverage, harness, crucial, vital, pivotal, essential and "key" as filler. Give the number, the consequence or the trade-off instead.
-- Metaphors that the idiom rule under Sentences already names, such as "ships", "gate" for a check, "backstop", "bake-off" and "surface" for an interface. Write the plain verb or noun: "returns", "check", "last limit".
+- Metaphors such as "backstop" and "surface" for an interface (the idiom rule under Sentences names more). Write the plain verb or noun: "returns", "check", "last limit".
 - Filler openers and recaps: "It is important to note", "Overall", "In conclusion", and a closing paragraph that repeats the page.
 - The words that the agent file `GLOSSARY.md` at the repository root lists under _Avoid_, such as "operator" or "deployer" for the Owner and "KB" in prose. Use the [glossary](glossary.md) term for hard domain terms; plain words such as "rate an answer", "reader", "cited sources" and "query decomposition" stay plain.
 

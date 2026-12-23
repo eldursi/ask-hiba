@@ -8,7 +8,7 @@ A sync relies on these parts:
 
 - ImportSource is the AWS Step Functions state machine, the AWS service that runs workflows as a set of states, that copies the changed documents of one source into S3. It has 15 states. For each project or space it starts a child execution, which runs a child state machine with 5 states. The ImportSource run that starts the children is the parent execution.
 - IndexSource is the state machine that indexes one source in the Knowledge Base and records its last complete sync. It has 10 states.
-- The source lock is one DynamoDB item per source in SystemStateTable, the DynamoDB system state table. It names its owner, and only the owner writes the documents of the source or indexes them.
+- The source lock is one item per source in the system state table (`FreshnessTable`), the DynamoDB table of the system. It names its owner, and only the owner writes the documents of the source or indexes them.
 - An index request is the message, in Amazon SQS (the AWS message queue service), that ImportSource sends after a usable import, an import that finished without an unsafe result and without deferred cleanup. It has 5 keys.
 
 Both machines have fixed names in the AWS console, and the sync parts exist only when at least one GitLab project or Confluence space is configured for import. To read why each import ends with a queued index request, see [the ADR on queued index requests](../adr/0022-each-source-import-ends-with-a-queued-index-request.md).
@@ -25,7 +25,7 @@ Both machines have fixed names in the AWS console, and the sync parts exist only
 
 ### The sync machines and the importers
 
-Each of the 2 sources has its own schedule, ImportSource execution, importer and cleanup Lambda, whereas the queue, the acceptance Lambda, IndexSource and the Knowledge Base are shared. The importers, the cleanup Lambdas and the Knowledge Base always exist, while the sync machines and their schedules exist only when a GitLab project or a Confluence space is configured. Each importer has its own reserved concurrency (a fixed number of runs that AWS keeps for that Lambda), set per source.
+Each source has its own schedule, ImportSource execution, importer and cleanup Lambda, whereas the queue, the acceptance Lambda, IndexSource and the Knowledge Base are shared. The importers, the cleanup Lambdas and the Knowledge Base always exist. Each importer has its own reserved concurrency (a fixed number of runs that AWS keeps for that Lambda), set per source.
 
 ??? example "The sync machines and the importers"
 
@@ -65,8 +65,6 @@ Each of the 2 sources has its own schedule, ImportSource execution, importer and
 
 ### What the importers and the Knowledge Base use
 
-The 2 importer Lambdas read the source lock in DynamoDB and write the corpus and the state files to S3, by the rules in [Resume rules of an importer call](#resume-rules-of-an-importer-call). The Knowledge Base reads the 2 indexed prefixes and writes the vectors.
-
 ??? example "What the importers and the Knowledge Base use"
 
     ```mermaid
@@ -75,7 +73,7 @@ The 2 importer Lambdas read the source lock in DynamoDB and write the corpus and
         subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             direction LR
             BUCK["S3 corpus bucket - gitlab/, confluence/ indexed, ingestion-state/ 1 state file per project or space, not indexed - versioned, old versions expire"]
-            FRESH["DynamoDB SystemStateTable - Source lock and source records, Spend stop, counters"]
+            FRESH["DynamoDB FreshnessTable - Source lock and source records, Spend stop, counters"]
             VB["S3 vector bucket and index - float32, 1024 dims, cosine, full-text search on AMAZON_BEDROCK_TEXT"]
             TSC["AwsCustomResource TextSearchConfig - UpdateMetadataConfiguration"]
             KB["Bedrock Knowledge Base - VECTOR on S3_VECTORS, one data source per prefix, embedding model from embeddingModelArn"]
@@ -132,7 +130,7 @@ These words have a fixed meaning in the machines:
 - Drain: the wait of 960 s (`WaitForDrain`) after `MarkLockDraining`. During it no new call can start, so a call that is still writing ends before `ReleaseSourceLock` frees the lock.
 - Child execution: the Standard execution that the Distributed Map `ImportProjectsOrSpaces` starts for 1 project or space. It runs the 5 states of the child, and it always ends in a Succeed state, even when its answer is `unsafe`, so the console shows every child as succeeded.
 
-A results list is valid when it is a non-empty list, every child answered `complete` or `failed`, and cleanup is `done` with 0 deferred scopes. It is all unreadable when every child failed with `ListingUnavailable`, which means the source is unavailable and not that the import is partial. The index request sets `importComplete` to false when 1 child failed with `DocumentReadFailed`, and `partial` to true when 1 child held back a document or could not list its project or space.
+A results list is valid when it is a non-empty list, every child answered `complete` or `failed`, and cleanup is `done` with 0 deferred scopes. It is all unreadable when every child failed with `ListingUnavailable`, which means the source is unavailable and not that the import is partial.
 
 ### ImportSource
 
@@ -142,7 +140,7 @@ ImportSource locks the source, imports each project or space in a child executio
 |---|---|
 | `SelectSource` | Picks the configuration of the source, which is fixed when we build the CloudFormation template (the CDK synth). An unknown source fails here. |
 | `AcquireSourceLock` | Calls the acceptance Lambda, the function that guards the source lock, which locks the source for this execution, so that only one sync of that source runs at a time, with an expiry 45,000 s after the execution start. When the acceptance Lambda fails after 3 retries, the execution goes to `ReleaseSourceLock`. |
-| `SourceLockAcquired?` | Goes on to `ImportProjectsOrSpaces` when the source is locked. When another run holds the lock, or a previous execution is still running (status `RUNNING` or `PENDING_REDRIVE`), it goes to `Skipped`. |
+| `SourceLockAcquired?` | Goes on to `ImportProjectsOrSpaces` when the source is locked. When another run holds the lock (its execution has not ended, or an Ingestion job of the source is active), it goes to `Skipped`. |
 | `Skipped` | Ends the execution with success and no email. |
 | `ImportProjectsOrSpaces` | A Distributed Map, a Step Functions state that runs a child execution for each item. It starts one child execution for each project or space, and the per-source concurrency setting `sourceImport.<source>.concurrency` caps how many children run at once. A failed Map Run goes to `MarkLockDraining`. |
 | `ImportSafe?` | Checks the results first. Any child that returned `unsafe` sends the run to `MarkLockDraining`, and cleanup does not run. A `results` value that is not a list, or is empty, goes on to cleanup, and `CheckCleanupAndResults` rejects it there. |
@@ -173,7 +171,7 @@ Any other result, or an importer error, ends the child as `unsafe`, because the 
 | Child state | What it does |
 |---|---|
 | `CallImporter` | Calls the importer Lambda. An error after the throttle retries goes to `ReturnUnsafeWrites`. |
-| `ImporterAnswer?` | Sends `more` back to `CallImporter`, `retry` to `WaitForRetryAfter`, `complete` or `failed` to `ReturnImportResult`, and anything else to `ReturnUnsafeWrites`. A `retry` counts only with `retryAfterSeconds` a whole number above 0, a `complete` only with `partial` true or false, and a `failed` only with the error `ListingUnavailable` or `DocumentReadFailed`. Any other answer is `unsafe`. |
+| `ImporterAnswer?` | Sends `more` back to `CallImporter`, `retry` to `WaitForRetryAfter`, `complete` or `failed` to `ReturnImportResult`, and anything else to `ReturnUnsafeWrites`. A `retry` counts only with `retryAfterSeconds` a whole number above 0, a `complete` only with `partial` true or false, and a `failed` only with one of the 2 errors in the table. Any other answer is `unsafe`. |
 | `WaitForRetryAfter` | Waits the number of seconds the importer returned (`retryAfterSeconds`), then calls again. |
 | `ReturnImportResult` | Returns the project or space, the status, and `partial` or the error. |
 | `ReturnUnsafeWrites` | Returns the status `unsafe`: a call may still write, so the parent execution drains. |
@@ -182,7 +180,7 @@ The cleanup Lambda removes documents and state files for projects or spaces that
 
 The index request sets 2 flags. The import-complete flag, `importComplete`, is true when every child either finished its project or space or could not get its listing, and one child that could not read a listed document makes it false. The partial flag is true when any child finished with a held-back document, or any child could not get its listing. The request goes out even when nothing changed, so the next run repairs a failed Ingestion job. IndexSource starts the Ingestion job, and the importers never do.
 
-An import is unsafe in 4 cases: a child answered `unsafe`, cleanup ended with deferred scopes, a Map Run failed, or cleanup returned an error. For an unsafe import, the execution marks the lock as draining, so that no new call starts, then waits for the drain, for importer calls that can still be writing. It then releases the lock, sends one email and ends in `ImportFailed`. Any other failure releases the lock at once. If the draining mark itself fails, the execution does not drain or release: it sends an email and keeps the lock until the expiry plus the drain. To see how each run ends, read [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends) in the failure modes.
+For an unsafe import (the `MarkLockDraining` rows above), the execution marks the lock as draining, so that no new call starts, then waits for the drain, for importer calls that can still be writing. It then releases the lock, sends one email and ends in `ImportFailed`. Any other failure releases the lock at once. If the draining mark itself fails, the execution does not drain or release: it sends an email and keeps the lock until the expiry plus the drain. To see how each run ends, read [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends) in the failure modes.
 
 ??? example "The import phase on AWS"
 
@@ -375,7 +373,7 @@ In order to write only changed content, delete removed documents, survive a cras
 
 ### Why a half-written pair is safe to index
 
-The write order relies on how the Knowledge Base treats a body and a metadata file that do not match. A check on the dev Knowledge Base ran 7 cases with one ingestion job each, and all 5 premises held:
+The write order relies on how the Knowledge Base treats a body and a metadata file that do not match. A check on a dev Knowledge Base observed the behaviours below; the repository does not record that check.
 
 - A metadata-only change applies `deprecated=true` without re-embedding, and the `$ne: true` filter then hides the vector.
 - A body without a metadata file, a body with a stale metadata file and an orphan metadata file never fail a job.
@@ -393,7 +391,7 @@ The file holds the change cursor (for GitLab the default branch and HEAD SHA, fo
 
 1. Every state write is conditional on the ETag of the previous write (`If-Match`), and the first write is conditional on the object not existing (`If-None-Match: *`). A refused write, or a write whose answer is lost, ends the call (`ScopeOwned`), because the write may have been applied. One refusal proves that S3 applied nothing: `AccessDenied` or `NoSuchBucket`. The call then ends under that name and writes nothing more. Every other error of a state write stays `ScopeOwned`.
 2. Every corpus write is conditional. A known stored ETag is the condition for a replacement (`If-Match`), and a new object is conditional on not existing (`If-None-Match: *`). For an in-flight or refetch key, the importer first reads the headers of the object (`HEAD`) and then writes conditionally.
-3. After a refusal (HTTP 412), the importer reads the ETag of the object. If it equals the MD5 of the bytes the importer meant to write, the importer adopts the object and writes nothing; otherwise the write fails (`CorpusWriteRefused`). The bucket uses SSE-S3 and single-part writes, so the ETag is the MD5 of the bytes, and tests check both facts.
+3. After a refusal (HTTP 412), the importer reads the ETag of the object. If it equals the MD5 of the bytes the importer meant to write, the importer adopts the object and writes nothing; otherwise the write fails (`CorpusWriteRefused`). The bucket uses SSE-S3 and single-part writes, so the ETag is the MD5 of the bytes.
 4. A call writes the owner mark only when it has in-flight keys or documents to fetch or remove, so an unchanged scope costs 1 state read and 0 writes. Every normal exit clears the owner mark in its last state write. The owner mark expires at the call start plus the remaining Lambda time plus 60 seconds.
 5. The write order inside one document makes a half-written pair safe to index. A new version that is deprecated writes its metadata file first, then the body. A removal deletes the body first, then the metadata file. Anything else writes the body first, then the metadata file.
 6. A batch has up to 25 documents. The state file lists the keys of the batch as in flight before the first corpus write of those keys, so a state file exists before any corpus object of its scope.
@@ -408,7 +406,7 @@ A listing is either a complete inventory (a tree walk or a full Confluence listi
 
 A document that fails to read in 3 import runs in a row is held back. The count rises once per document per import run, a success resets it, and a failed listing neither counts nor resets. The import still counts as complete, the scope is marked partial, and the held-back alarm and email stay. The importer reads each document that is held back for repeated read failures again once on every scheduled import: a success releases the document, and a failure keeps it held back with no new alarm. A document held back because it is not UTF-8, or because its metadata is malformed or over budget, is not read again while the listed version identity equals that of the record. When the source goes back to the version that is held back after a newer version failed to read, a complete listing clears the failure record of the document, because the importer plans no read for it. A document that the listing still plans for a read keeps its failure record. A possible half-written pair does not block indexing.
 
-The importer sets no size cap on a document body. Bedrock has a per-file quota, "Ingestion job file size with text content", set at 50 MB and not adjustable. No test with a large file has run.
+The importer sets no size cap on a document body. Bedrock has a per-file quota, "Ingestion job file size with text content", set at 50 MB and not adjustable.
 
 To read why each project or space keeps its state in one file, see [the ADR on keeping the state of each project or space in 1 file](../adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md).
 
@@ -434,17 +432,17 @@ The sync works within these limits:
 - The cleanup Lambda has no alarm and no reserved concurrency. Its failures show only in the "import failed" email.
 - Redrive is denied for both machines and the Map children by a managed policy, `SyncNoRedrive`, and the Distributed Map role also has no `states:RedriveExecution`. A redrive would reset the machine timeout.
 
-AWS limits the history of an execution to 25,000 events, and we keep no application counter for it. The 12-hour timeout normally ends a run first. A very large cleanup workload can still reach the limit, and the parent execution then fails with no email, sends no index request and does not release the lock. Saved progress stays in S3 in the state files, and the next schedule resumes the import after the lock expires. The estimates are in the table below. We checked the event counts per state on real dev execution histories, which we read with `GetExecutionHistory`. To see the quota, read the [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) page. The counts are: a Task state adds 5 events for one attempt and 3 more per retried attempt, Pass, Wait, Choice and Succeed add 2 each, a Distributed Map adds 6 and Fail adds 1.
+AWS limits the history of an execution to 25,000 events, and we keep no application counter for it. The 12-hour timeout normally ends a run first. A very large cleanup workload can still reach the limit, and the parent execution then fails with no email, sends no index request and does not release the lock. Saved progress stays in S3 in the state files, and the next schedule resumes the import after the lock expires. The estimates are in the table below. To see the quota, read the [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) page. The counts are: a Task state adds 5 events for one attempt and 3 more per retried attempt, Pass, Wait, Choice and Succeed add 2 each, a Distributed Map adds 6 and Fail adds 1.
 
 | Machine | Events | When the limit is reached |
 |---|---|---|
-| IndexSource | at most 13,038, which is 52 % of the quota; 12,960 of it are 1,440 polls of 9 events each (9 events per poll, measured on dev) | never: the 86,400 s timeout ends it first |
+| IndexSource | at most 13,038, which is 52 % of the quota; 12,960 of it are 1,440 polls of 9 events each (9 events per poll, observed on dev and not recorded in the repository) | never: the 86,400 s timeout ends it first |
 | ImportSource | 77 fixed, plus cleanup rounds with no known bound | after about 996 to 3,560 cleanup rounds |
 | ImportSource child | 4 fixed, plus calls with no known bound | after about 925 to 3,570 rounds; the 12-hour parent timeout normally ends it first |
 
 ## Limits on the sync path at company size
 
-In order to see how the sync settings meet a company-sized corpus, we use the company list of about 960 GitLab projects and 127 Confluence spaces. We have no corpus numbers, so the import rates are settings. Each source runs in its own ImportSource execution, so the sources run at the same time.
+The company list holds about 960 GitLab projects and 127 Confluence spaces, and the import rates are settings. Each source runs in its own ImportSource execution, so the sources run at the same time.
 
 ??? example "The sync path at company size"
 
@@ -462,9 +460,7 @@ In order to see how the sync settings meet a company-sized corpus, we use the co
       IC --> W
     ```
 
-The import rate, concurrency, poll interval and timeouts are settings, and we have not measured the times. At steady state, a project or space with no change needs one importer call.
-
-To see the default rates, the default concurrency and its cap, read the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency).
+At steady state, a project or space with no change needs one importer call. The default rates, the default concurrency and its cap are in the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency).
 
 ## Stages 1 to 4 of the RAG pipeline
 
@@ -496,7 +492,7 @@ The Corpus bucket has 3 prefixes, and each importer touches only its own prefix 
 
 ### Stage 2: Chunking
 
-Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking (`SEMANTIC`), with the settings recorded in [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md), and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-indexes its prefix. A change must also change the data source name suffix, now `-sem`, or the new data source collides with the old name.
+Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking (`SEMANTIC`), with the settings recorded in [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md), and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-indexes its prefix. A change must also change the data source name suffix (the suffix is `-sem`), or the new data source collides with the old name.
 
 ### Stage 3: Embedding
 
@@ -514,6 +510,6 @@ A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 key
 
 The Knowledge Base writes the chunk body and its own metadata into every vector, and the index declares both of these keys (`AMAZON_BEDROCK_TEXT` and `AMAZON_BEDROCK_METADATA`), plus `url`, `title` and `commit`, as non-filterable (`nonFilterableMetadataKeys`). Without them the Knowledge Base rejects the chunks: 8 of 10 seed documents failed on the first ingestion, a dev result that no file in the repo records. This list is fixed when the index is created, and a change replaces the index.
 
-We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode.
+We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because, as a code comment in the construct records, the native CloudFormation property fails in eu-west-1 with a 403 (measured on dev). Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode.
 
-A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data source per prefix. The Knowledge Base sends its per-document ingestion results to CloudWatch Logs, and a metric filter on the failed count (`number_of_resources_failed`) raises an alarm, which catches a job that ends `COMPLETE` while some documents failed to embed. A future Managed Knowledge Base uses the native `Type: MANAGED`, never a custom resource, as [the ADR on the 2 stacks](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) records.
+A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data source per prefix. The Knowledge Base sends its per-document ingestion results to CloudWatch Logs, and a metric filter on the failed count (`number_of_resources_failed`) raises an alarm, which catches a job that ends `COMPLETE` while some documents failed to embed.

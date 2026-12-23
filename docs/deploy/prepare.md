@@ -1,13 +1,13 @@
 # 1. Prepare the deploy
 
-In order to start the deploy with a filled and valid `deployment/production.json`, settle the configuration decisions below, check the AWS account, prepare the sources and their tokens, and fill the file. Do the steps in order and verify each result, as the [deployment guide](../deployer-guide.md) describes.
+Settle the decisions below, check the AWS account, prepare the sources and their tokens, and fill `deployment/production.json`. Do the steps in order and verify each result, as the [deployment guide](../deployer-guide.md) describes.
 
 ## What you need on your machine
 
 | Tool | Used for |
 |---|---|
 | A clone of this repository | The deployment file, the scripts and the evaluation commands |
-| Node.js 24 and pnpm | The structure check, the quick check and the 3 evaluation commands |
+| Node.js 24 and pnpm | The structure check and the evaluation commands |
 | AWS CLI v2 | The `aws` commands of this guide, when you hold a signed-in session; otherwise the person with AWS admin rights runs them |
 | `curl` | The calls to the API and to the Atlassian site |
 
@@ -15,12 +15,12 @@ In order to start the deploy with a filled and valid `deployment/production.json
 
 Each `aws` command in this guide needs a signed-in session for the production account. If you have none, give the command to the person with AWS admin rights. That person runs it in AWS CloudShell, the terminal inside the AWS console, in the Region eu-west-1, and pastes back the full output.
 
-In order to run the commands in "Check the AWS account", the identity needs the read right of each command, named after the command (`aws sts get-caller-identity` needs `sts:GetCallerIdentity`, `aws ce get-anomaly-monitors` needs `ce:GetAnomalyMonitors`). The `cdk bootstrap` command needs AWS admin rights.
+The commands in "Check the AWS account" need the read right of each command, named after the command for the identity (`aws sts get-caller-identity` needs `sts:GetCallerIdentity`, `aws ce get-anomaly-monitors` needs `ce:GetAnomalyMonitors`). The `cdk bootstrap` command needs AWS admin rights.
 
 <a id="ask-the-owner-the-questions"></a>
 ## Decisions and values to settle
 
-In order to settle every value that does not follow from a rule, a person confirms these 11 items before anything else. If an agent prepares the deploy, send these 11 items to the Owner in one message and wait for the answers: an agent must not decide them itself. Each item fills the setting named after it.
+A person confirms these 11 items before anything else. If an agent prepares the deploy, send the 11 items to the Owner in one message and wait for the answers: an agent must not decide them itself. Each item fills the setting named after it.
 
 1. Record, in writing, whether the company accepts that anyone who learns the API address can read every indexed page. API authentication requires a separate ticket. If the company requires authentication before deployment, stop and report.
 2. List each full GitLab project path to import, for example `acme/platform/handbook` (`gitlabProjects`). A group is not enough. The system needs at least one source, GitLab, Confluence or both, and a source you do not use stays unset.
@@ -43,7 +43,7 @@ After the first sync completes, you also draft candidate questions from the inde
 
 ## Check the AWS account
 
-In order to confirm that the account can take the deploy, do each of these checks and write down every value, because the deployment file uses them.
+Do each of these checks and write down every value, because the deployment file uses them.
 
 1. Confirm the account id.
 
@@ -132,7 +132,7 @@ In order to confirm that the account can take the deploy, do each of these check
    | Member or standalone | An ARN | `"anomalyMonitorArn": "<that ARN>"`. Leave out `organizationManagementAccount`. |
    | Member or standalone | Nothing | Leave out both keys. |
 
-6. Check the Lambda concurrency of the account. The stacks reserve Lambda instances: 20 for the query function and, for each importer, its `concurrency` setting, which is configurable. AWS also keeps 100 instances unreserved, and the account limit must leave them free. Therefore the account limit must be at least 20, plus the GitLab importer concurrency, plus the Confluence importer concurrency, plus 100. The [configuration reference](configuration-reference.md#import-rate-and-concurrency) gives each default concurrency. A new AWS account can have a lower quota than the default 1,000, and AWS raises it with use. AWS does not publish the starting value, so read it:
+6. Check the Lambda concurrency of the account. The stacks reserve Lambda instances: 20 for the query function and, for each importer, its `concurrency` setting, which is configurable. AWS also keeps 100 instances unreserved, and the account limit must leave them free. Therefore the account limit must be at least 20, plus the GitLab importer concurrency, plus the Confluence importer concurrency, plus 100. The [configuration reference](configuration-reference.md#import-rate-and-concurrency) gives each default concurrency. A new AWS account can have a lower quota than the default 1,000, so read it:
 
    ```bash
    aws lambda get-account-settings --region eu-west-1 \
@@ -143,15 +143,10 @@ In order to confirm that the account can take the deploy, do each of these check
 
 ## Prepare the sources and their tokens
 
-In order to settle what each source imports and make sure its token exists, do these steps for each configured source. Production needs at least 1 source: GitLab projects, Confluence spaces or both. If neither list is set in items 2 and 3 above, stop and report. A source you do not use keeps its empty list and its placeholder URL. The AWS secret that holds its token keeps its placeholder value.
+Production needs at least 1 source: GitLab projects, Confluence spaces or both. If neither list is set in items 2 and 3 above, stop and report. A source you do not use keeps its empty list and its placeholder URL, and the AWS secret that holds its token keeps its placeholder value. For each configured source:
 
-1. Set the lists. List only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed.
-   - `gitlabProjects` is a JSON list of full project paths from item 2 above, as they appear in the project's web address after the host, for example `["acme/platform/handbook", "acme/team-x/runbooks"]`. A group path is not enough.
-   - `confluenceSpaces` is a JSON list of space keys from item 3 above, for example `["ENG", "OPS"]`. A space key is the short key in a space's web address (`/wiki/spaces/ENG/...`), not the space name.
-   - Lists of hundreds of entries need no other step. If synth later refuses a list as too large, stop and report. The size limits are in the [configuration reference](configuration-reference.md#long-project-and-space-lists).
-2. Set the base URLs. A list and its URL go together: a list with the placeholder URL, or a real URL with an empty list, fails the review.
-   - `gitlabBaseUrl` is the root address of the GitLab that holds the projects. Take a project's web address and cut everything after the host. Do not add `/api/v4`, because the code adds it. On gitlab.com it is `https://gitlab.com`.
-   - `confluenceBaseUrl` depends on the token type from item 4 above, and the wrong form gives HTTP 401 in every sync. [Add or remove spaces](../sources-and-tokens.md#add-or-remove-spaces) gives the form for each token type and the command that reads the cloud id of a scoped token. If that command prints no JSON, stop and report, and do not guess an id.
+1. Set the lists, `gitlabProjects` and `confluenceSpaces`, from items 2 and 3 above. List only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed. [Sources and tokens](../sources-and-tokens.md) gives the path and key forms. If synth later refuses a list as too large, stop and report; the limits are in the [configuration reference](configuration-reference.md#long-project-and-space-lists).
+2. Set the base URLs, `gitlabBaseUrl` and `confluenceBaseUrl`. A list and its URL go together: a list with the placeholder URL, or a real URL with an empty list, fails the review. `confluenceBaseUrl` depends on the token type from item 4 above, and the wrong form gives HTTP 401 in every sync. [Add or remove spaces](../sources-and-tokens.md#add-or-remove-spaces) gives the form for each token type and the command that reads the cloud id of a scoped token. If that command prints no JSON, stop and report, and do not guess an id.
 3. Create and verify the tokens. The person named in item 4 above creates them and keeps them out of files, Git and shell history until they go into AWS Secrets Manager after the deploy. If you are an agent, do not read, print or store a token yourself.
    - For GitLab, create and test the token described in [The GitLab token](../sources-and-tokens.md#the-gitlab-token).
    - For Confluence, create and test the token described in [The Confluence token](../sources-and-tokens.md#the-confluence-token), and note the service account's email.
@@ -162,7 +157,7 @@ Confirm that each configured source's token passes its verification check. Only 
 
 ## Fill the deployment file
 
-In order to turn the decisions and checks into the one file you deploy, fill the deployment file in a clone of this repository from the source noted in item 9 above. The repository's own remote is on GitHub and its CI pipeline, defined in `.gitlab-ci.yml`, runs only in the company GitLab project, so in [2. Deploy](deploy.md) you push this clone there.
+Fill the deployment file in a clone of this repository from the source noted in item 9 above. The repository's own remote is on GitHub and its CI pipeline, defined in `.gitlab-ci.yml`, runs only in the company GitLab project, so in [2. Deploy](deploy.md) you push this clone there.
 
 You edit only one file, `deployment/production.json`, and never put a token in it. Replace each `<…>` by the rule below the block. Every key the file accepts, with its range and default, is in the [configuration reference](configuration-reference.md).
 
@@ -174,6 +169,7 @@ You edit only one file, `deployment/production.json`, and never put a token in i
   "region": "eu-west-1",
   "targetStacks": ["AskHibaIngestionStack", "AskHibaRetrievalStack"],
   "context": {
+    "docsSite": true,
     "embeddingModelArn": "arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0",
     "rerankerModelArn": "arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0",
     "modelArn": "arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
@@ -198,6 +194,7 @@ You edit only one file, `deployment/production.json`, and never put a token in i
 | `modelArn` | The `eu.` profile ARN from the model profile check, or the company's tagged application inference profile ARN |
 | `embeddingModelArn` | Keep the value in the repository file, Titan Text Embeddings V2, unless you choose another model |
 | `rerankerModelArn` | Keep the value in the repository file, Cohere Rerank 3.5 in eu-central-1, which turns reranking on |
+| `docsSite` | Always `true`; it serves the documentation site, and both production jobs need the built site artifact |
 | `allowedOrigins` | Always `[]` |
 | `gitlabProjects`, `gitlabBaseUrl`, `confluenceSpaces`, `confluenceBaseUrl`, `sourceImport` | The step "Prepare the sources and their tokens", or the unused-source values below |
 | `monthlyBudgetUsd` | Item 5 above, but at least the budget rule below |
@@ -224,12 +221,12 @@ The following rules decide the values that need more than a lookup.
 
 - Leave `conversationWindowTurns` out unless you intentionally want a wider follow-up window ([configuration reference](configuration-reference.md)), because a larger window costs more per follow-up question.
 - Leave `syncSchedulesEnabled` out for the first deploy. You add `true` in [3. Verify and go live](hand-over.md), after a manual sync with the real tokens completes. Until then the sync schedules of the configured sources stay off.
-- The grounding guardrail always uses the Standard tier, and `guardrailTier` controls only the input-output guardrail, the separate guardrail that the query function applies to the model call. After the deploy, the job reads the published grounding guardrail back and checks that the guardrail has a published version number, that the status is `READY`, that the tier is Standard, and that its filter and threshold match `groundingThreshold`. The deploy fails when one check fails.
-- Keep the other values as shown, and leave every other optional key out. Never set `guardrailTier` for the first production deploy. Keep `rerankerModelArn` as the repository file sets it: production reranks every question, and the first question needs the Cohere Rerank 3.5 access from [Check the AWS account](#check-the-aws-account) step 2.
+- After the deploy, the job reads the published grounding guardrail back and fails when it has no published version number, its status is not `READY`, its tier is not Standard, or its filter and threshold do not match `groundingThreshold`.
+- Keep the other values as shown, including `docsSite`, and leave every other optional key out. Never set `guardrailTier` for the first production deploy. Keep `rerankerModelArn` as the repository file sets it: production reranks every question, and the first question needs the Cohere Rerank 3.5 access from [Check the AWS account](#check-the-aws-account) step 2.
 
 ## Check the file on your machine
 
-In order to check that the file has the right shape before anyone reviews it, run these commands on your machine.
+Run these commands on your machine to check the shape of the file before anyone reviews it.
 
 ```bash
 ./scripts/toolchain-check.sh
@@ -243,7 +240,7 @@ The last command prints `Deployment configuration is structurally valid (sha256 
 
 ## What we deploy
 
-In order to run HIBA, GitLab CI deploys 2 stacks (`AskHibaIngestionStack` for sync and storage, `AskHibaRetrievalStack` for the `REGIONAL` TLS 1.2/1.3 question API and answering) to `eu-west-1` ([AWS resources](../system/aws-resources.md)).
+The review shows 2 stacks that GitLab CI deploys to `eu-west-1`; [AWS resources](../system/aws-resources.md) lists them.
 
 ??? note "Custom resources and account-wide settings shown in the review"
 

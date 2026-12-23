@@ -1,11 +1,8 @@
 # 2. Deploy through GitLab CI
 
-In order to create the 2 stacks in the production AWS account, we run the filled `deployment/production.json` through the company GitLab pipeline: review the diff, record approval in writing, and start the deploy.
-We start from the decisions settled in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle) and from a deployment file that passes the structure check `pnpm run deploy:validate`, as [1. Prepare](prepare.md) shows. To see what to do when a deploy step fails, read [When a deploy step fails](when-a-step-fails.md).
+Start from a deployment file that passes the structure check `pnpm run deploy:validate`, as [1. Prepare](prepare.md) shows. Production still runs the legacy stacks until [Rebuild the production stacks under the service name](rename-cutover.md) deletes them; that procedure uses this page to create `AskHibaIngestionStack` and `AskHibaRetrievalStack`. When a step fails, read [When a deploy step fails](when-a-step-fails.md).
 
 The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, so your review applies to exactly the diff you read. You click Run on each job in the GitLab pipeline page. The [GitLab CI pipeline](../ci-pipeline.md) page describes every CI job and the rules of the 2 manual jobs.
-
-We deploy in this order: set up the GitLab project, push the repository and merge the filled file, review the diff, record written approval, and then run the deploy.
 
 ??? example "The deploy steps in order"
 
@@ -21,11 +18,11 @@ We deploy in this order: set up the GitLab project, push the repository and merg
 
 ## Set up the GitLab project
 
-In order to let the pipeline run, a person with the Maintainer role in the GitLab project settled in [item 9](prepare.md#decisions-and-values-to-settle) sets up the runner, the project settings and the CI/CD variables, because `.gitlab-ci.yml` cannot set these itself.
+A person with the Maintainer role in the GitLab project settled in [item 9](prepare.md#decisions-and-values-to-settle) sets up the runner, the project settings and the CI/CD variables, because `.gitlab-ci.yml` cannot set these itself.
 
 ### The runner
 
-In order to run the pipeline jobs, GitLab needs a runner that uses the Docker executor, so that it runs each job in a Docker container, and that can reach these hosts:
+GitLab needs a runner that uses the Docker executor, so that it runs each job in a Docker container, and that can reach these hosts:
 
 | Host | Used by |
 |---|---|
@@ -55,7 +52,7 @@ Confirm the setup in GitLab: `main` appears under Settings → Repository → Pr
 
 ### The AWS identity
 
-In order to deploy, the 2 deploy jobs need an AWS identity in the account `<ACCOUNT_ID>`. The person with AWS admin rights from [item 7](prepare.md#decisions-and-values-to-settle) creates it with the rights in the table below. The jobs get the identity in one of 2 ways:
+The 2 deploy jobs need an AWS identity in the account `<ACCOUNT_ID>`. The person with AWS admin rights from [item 7](prepare.md#decisions-and-values-to-settle) creates it with the rights in the table below. The jobs get the identity in one of 2 ways:
 
 - As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them. Short-lived credentials expire, so fresh ones must be in the variables before each run of `deployment:review` and of `deployment:production`, including each later deploy. The person confirmed in [item 9](prepare.md#decisions-and-values-to-settle) sets them.
 - As a role that the runner already has. Then every job on that runner receives the role, on every branch, so the runner admin must mark the runner as protected.
@@ -64,7 +61,7 @@ On an EC2 runner, set the instance metadata hop limit to 2 or more. With a lower
 
 The pipeline file defines no OIDC (`id_tokens`) block. If the company requires one, stop and report.
 
-In order to stop a deploy that breaks a rule, the jobs run the checks that [Run the same checks locally](../ci-pipeline.md#run-the-same-checks-locally) lists. The identity needs the rights below for these checks and for the deploy itself.
+The jobs run the checks that [Run the same checks locally](../ci-pipeline.md#run-the-same-checks-locally) lists. The identity needs the rights below for these checks and for the deploy itself.
 
 In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hnb659fds`, and a bootstrap role is a role that the CDK bootstrap creates in the account.
 
@@ -85,11 +82,9 @@ In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hn
 
 The CDK bootstrap image-publishing role is not needed.
 
-Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. We have not run the GitLab CI pipeline in the production account yet, so read every `WARN` line of the review log and fix the missing right before the deploy.
+Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. The pipeline has not deployed these stacks to the production account, so read every `WARN` line of the review log and fix the missing right before the deploy.
 
 ## Run the deploy
-
-In order to create the 2 stacks, we push the repository to the company GitLab, merge the filled file, review the diff, record approval and deploy.
 
 1. Push your clone from [1. Prepare](prepare.md#fill-the-deployment-file) to the company GitLab project from [item 9](prepare.md#decisions-and-values-to-settle), so that the repository is in the company GitLab. If the project does not exist, create it first. Push `main` before you commit the filled file, so that `main` still holds the placeholder file:
 
@@ -113,11 +108,11 @@ In order to create the 2 stacks, we push the repository to the company GitLab, m
    - The log also shows the cost tag check. Before the first deploy, an inactive cost tag is a `WARN`.
    - The log also shows the grounding guardrail check. Before the first deploy it is a `WARN` (`no AskHibaRetrievalStack yet (first deploy)`), because there is no guardrail to read yet.
 5. Read the whole diff in the job log.
-   - The diff names only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, and every resource is an addition. In a new account nothing is replaced or destroyed. If anything is, stop and report.
+   - The diff names only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, and every resource is an addition. When no stack of these names exists, nothing is replaced or destroyed. If anything is, stop and report.
    - When the stacks exist already, follow [Deploy a new version to stacks that exist](change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) instead.
 6. Record a person's written approval of the diff for this pipeline. If an agent ran `deployment:review`, send the diff to the Owner and wait for a written yes: an agent must not approve a diff or click `deployment:production`.
    - The review artifact expires 1 day after the review job ran. Record approval and run the next step within that day; after that, run the review again and check the new diff.
-7. Run `deployment:production`: a person allowed on the `production` environment clicks Run. That click is the deploy trigger, because CDK does not ask again, so click only after a person has checked and approved the diff. The first deploy takes 15 to 30 minutes, an estimate, because no production deploy has run yet.
+7. Run `deployment:production`: a person allowed on the `production` environment clicks Run. That click is the deploy trigger, because CDK does not ask again, so click only after a person has checked and approved the diff. The first deploy of these stacks takes 15 to 30 minutes, an estimate that we have not measured.
 
    The job is green, and each command prints `CREATE_COMPLETE`:
 
@@ -126,5 +121,5 @@ In order to create the 2 stacks, we push the repository to the company GitLab, m
    aws cloudformation describe-stacks --stack-name AskHibaRetrievalStack --region eu-west-1 --query "Stacks[0].StackStatus" --output text
    ```
 
-   - Once both stacks show `CREATE_COMPLETE`, continue to [3. Verify and go live](hand-over.md). [Change a running system](change-a-running-system.md) covers later deploys, adding sources and changing the model.
+   - Once both stacks show `CREATE_COMPLETE`, continue to [3. Verify and go live](hand-over.md). [Change a running system](change-a-running-system.md) covers later deploys.
    - If the job fails, or a stack does not show `CREATE_COMPLETE`, do not delete anything yourself. To see what to do, read [When a deploy step fails](when-a-step-fails.md#a-first-deploy-fails).

@@ -1,6 +1,6 @@
 # Chat widget
 
-In order to let employees ask HIBA questions from any page of Backstage, the documentation website, we built the chat as 2 Backstage plugins, a frontend plugin that renders the chat in the browser and a backend plugin that calls the HIBA API from the Backstage server. To see the wording of every reply, warning and error, and what makes each one show, read [Chat messages and when they show](chat-messages.md). To see the steps an employee takes in the chat, read [Ask a question](journey-employee.md).
+The chat is 2 Backstage plugins: a frontend plugin that renders the chat in the browser and a backend plugin that calls the HIBA API from the Backstage server. [Chat messages and when they show](chat-messages.md) gives the wording of every reply, warning and error, and [Ask a question](journey-employee.md) gives the steps an employee takes.
 
 ## The frontend and backend plugins
 
@@ -11,7 +11,7 @@ Backstage loads a plugin in 2 halves, one in the browser and one in its Node.js 
 
 Backstage renders plugins in its Material UI v4 theme, so the chat is built from Material UI v4 components and styled with `makeStyles`.
 
-The chat code lives in the frontend plugin and needs no extra package, so no further package has to be copied into the plugin's tarball (the .tgz file that npm installs). While the API still changes, the source stays in this repository. Copying the plugins into the Backstage repository is a documented install step. When the API is stable, we move the plugins there once, or publish them to the company npm registry.
+The plugins stay in this repository, and the Backstage owner installs them as the plugin README (`frontend/packages/backstage-plugin-ask-hiba/README.md`) describes.
 
 | What | Where |
 |---|---|
@@ -46,7 +46,7 @@ The chat appears as a global widget on every Backstage page: a floating button, 
 - The drawer header holds the HIBA roof wordmark in the brand green (screen readers read the heading as "HIBA"), a "New conversation" button once the conversation has a turn, and a close button; the conversation body scrolls while the question box stays at the bottom.
 - The drawer stays mounted when closed so the conversation and any running request stay intact. No global keyboard shortcut opens the panel.
 
-On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; below 600 px (`sm`), it fills the screen. Backstage alerts and snackbars stack above the drawer (a bottom-right snackbar can briefly cover the button; this is an accepted risk).
+On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; below 600 px, it fills the screen. Backstage alerts and snackbars stack above the drawer (a bottom-right snackbar can briefly cover the button; this is an accepted risk).
 
 ??? example "Widget layout"
 
@@ -72,7 +72,7 @@ In order to follow light and dark mode with no extra setup, the chat takes its c
 
 ## How the chat behaves
 
-The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording, and the components only render what it gives them. [Chat messages](chat-messages.md) records reply text, warnings, errors and feedback confirmations.
+The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording. [Chat messages](chat-messages.md) records reply text, warnings, errors and feedback confirmations.
 
 ### Before a question
 

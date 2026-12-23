@@ -16,4 +16,4 @@ Architecture and symbols → `../docs/system/code.md` and `../docs/system/answer
 - `DynamoCostGuard` checks Spend stop and increments the daily counter without a DynamoDB transaction; both `cost/over-cap` and `cost/spend-stop` map to HTTP 429.
 - API entry reserves `QUERY_DEADLINE_AUDIT_RESERVE_MS` (4 s) before Lambda timeout so the audit record still writes.
 - Store `sessionHash` (SHA-256) in audit records, never raw `x-ask-hiba-session-id`. Keep session faults non-fatal (`sessionSaveFailed` on save fault; run `capTurns` in both `Conversation.record` and conflict retry).
-- Answer every question via hybrid search (`implementations/s3vectors/hybrid-retrieval.ts`, ADR-0024).
+- Answer every question via hybrid search (`implementations/s3vectors/hybrid-retrieval.ts`, ADR-0016).

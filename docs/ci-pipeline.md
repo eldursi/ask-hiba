@@ -19,12 +19,8 @@ The pipeline runs 3 stages in order: `validate` (checks code with no AWS credent
 
 ??? note "Reusable setup blocks and version pins"
 
-    Two `!reference` blocks install tools safely:
+    `.pnpm-setup` activates the pnpm version pinned in `package.json` (`packageManager`, with its sha512 hash) through Corepack. `.awscli-v2-setup` installs AWS CLI v2 version `AWSCLI_VERSION` only if the zip matches the SHA-256 for the runner architecture (`AWSCLI_SHA256_X86_64` or `AWSCLI_SHA256_AARCH64`), then checks offline that `bedrock` and `s3vectors` exist. To change the version, download both zips, hash them with `shasum -a 256` and edit the 3 variables together. The hashes come from a download of the official URL, not from a published checksum, and the repository does not check the AWS PGP signature. Image tags follow `.nvmrc` and `.python-version`.
 
-    - `.pnpm-setup` activates the pinned pnpm version via Corepack using the exact version and sha512 hash in `package.json` (`packageManager`), with no shell-piped installer.
-    - `.awscli-v2-setup` downloads the official AWS CLI v2 zip of the version `AWSCLI_VERSION` (a versioned URL), refuses it unless its SHA-256 equals the pinned value for the runner architecture (`AWSCLI_SHA256_X86_64` or `AWSCLI_SHA256_AARCH64`), and only then unzips and installs it. It then checks offline that `bedrock` and `s3vectors` exist. To change the version, download both zips, hash them with `shasum -a 256`, and edit the 3 variables together. The hashes come from a download of the official URL, not from a published checksum: AWS publishes a PGP signature for each zip, and the repository does not check it.
-
-    Image tags follow `.nvmrc` (Node) and `.python-version` (Python; the docs builder accepts Python 3.11+). Every Node job uses the same image, `node:24-bookworm`, so the Debian release does not change between jobs.
 ## Rules for the production jobs
 
 Before a production job can run, each of these rules must pass.
@@ -35,15 +31,15 @@ Before a production job can run, each of these rules must pass.
 4. `DEPLOYMENT_ENABLED` must be a protected CI/CD variable, which the Owner sets in the company GitLab project, so only protected branches see it. The YAML cannot enforce this GitLab setting. `deploy-production.ts`, the script that `pnpm run deploy:production` runs, does not read `CI_COMMIT_REF_PROTECTED`, so this variable setting is what keeps the deploy jobs off unprotected branches.
 5. `deployment:production` uses `environment: production`, and the Owner protects that environment in the company GitLab project.
 6. The documentation job publishes `site/`. The review job consumes and republishes that artifact, and the deploy job consumes the review job's copy. Both syntheses use the same built files.
-7. The review job records the revision, the configuration hash, the account, the stacks and the SHA-256 hash of the synthesised CloudFormation templates (the `*.template.json` files that `cdk synth` writes) in the review artifact. Each job synthesises once, and the CDK commands read that folder through `--app cdk.out`: the review job runs `cdk diff` on the folder it hashed, and the deploy job runs `cdk deploy` on the folder it hashed. When the deploy job runs, it compares the hash of its own synthesis with the recorded hash. If the hash differs, the job stops with "the synthesized templates differ from the reviewed templates". Then run the review job again. `deploy-production.ts` accepts only the revision, configuration hash, account and stacks that `deployment:review` recorded. It also refuses to run outside GitLab CI.
+7. The review job records the revision, the configuration hash, the account, the stacks and the SHA-256 hash of the synthesised CloudFormation templates (the `*.template.json` files that `cdk synth` writes) in the review artifact. Each job synthesises once and its CDK commands read that folder through `--app cdk.out`. The deploy job compares the hash of its own synthesis with the recorded hash, and stops with "the synthesized templates differ from the reviewed templates" if they differ; then run the review job again. `deploy-production.ts` accepts only the revision, configuration hash, account and stacks that `deployment:review` recorded, and refuses to run outside GitLab CI.
 
 ## The project and its variables
 
-The pipeline file cannot set the runner, the protected branch, the protected environment or the CI/CD variables, so the Owner sets them in the company GitLab project. The list, with the runner's network hosts and the rights of the AWS identity, is in [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project). The header comment of `.gitlab-ci.yml` names a destination project that is still a placeholder. GitLab ignores the comment, and you do not edit it.
+The Owner sets the runner, the protected branch, the protected environment and the CI/CD variables in the company GitLab project, as [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project) lists. The destination project named in the header comment of `.gitlab-ci.yml` is a placeholder that GitLab ignores.
 
 ## Run the same checks locally
 
-The validation jobs run the commands in the job table above in the same way on a laptop. [Run the green checkpoint](developer-getting-started.md#run-the-green-checkpoint) lists them in the order we run them.
+[Run the green checkpoint](developer-getting-started.md#run-the-green-checkpoint) lists the validation commands for a laptop.
 
 `deploy:validate` checks `deployment/production.json` and makes no AWS call. No CI job runs it, so run it on your machine before you push. `deploy:review` produces the review artifact, and the job `deployment:review` runs it:
 
@@ -64,8 +60,6 @@ In the review job, `deploy:review` works in this order:
 8. It runs `cdk diff`, which compares those templates with the deployed stacks.
 9. It writes the review artifact with the revision, the configuration hash, the account, the stacks and the template hash.
 
-The deploy command accepts only that same revision, hash, account and the same 2 stacks.
-
 The production command, `pnpm run deploy:production --config deployment/production.json --review-input deployment-review.json`, runs only inside the protected manual GitLab job.
 
 Do not run the production command locally, and do not set `GITLAB_CI` yourself. Setting it makes the command run `cdk deploy` with approval prompts turned off, so nothing would ask a person to approve the deploy.
@@ -80,9 +74,7 @@ In order to confirm the production path, which no laptop can run, we make these 
 - The protected variable, protected environment and manual approval behave as described.
 - The AWS identity assumes the intended role and `deploy:review` sees the right account.
 
-The deploy jobs run only in GitLab CI, so nothing detects a fault in the production path before its first run. We track this as a high-severity design gap that the first run must close before go-live, and [Status and risks](system/status-and-risks.md) lists what is outstanding.
-
-To confirm the first real run, we make the 2 checks below in the log and the artifacts of the pipeline run in the company project.
+The deploy jobs run only in GitLab CI, so nothing detects a fault in the production path before its first run. [Status and risks](system/status-and-risks.md) lists what is outstanding. The 2 checks below use the log and artifacts of the pipeline run.
 
 ### How to check that the pipeline installs pnpm through Corepack
 

@@ -1,6 +1,6 @@
 # Failure modes: question path
 
-In order to show what a reader sees when a question fails and how we test it, we describe each failure, stage by stage, from the chat client to the response: what breaks, what the code does next, the status and error `kind` the reader gets (the name of the error in the response body, such as `cost/over-cap`), and how we probe it on the dev deployment.
+Each failure below, stage by stage from the chat client to the response, records what breaks, what the code does next, the status and error `kind` the reader gets (the name of the error in the response body, such as `cost/over-cap`), and how we probe it on the dev deployment.
 
 ## Q1. Client
 
@@ -21,7 +21,7 @@ A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `e
 
 ## Q2. Limits in front of the Lambda
 
-The query Lambda is the Lambda function that answers a question. Before a question reaches it, 4 limits can refuse it, and none of them writes an audit record. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the 3 layers and the value of each limit.
+Before a question reaches the query Lambda, 4 limits can refuse it, and none of them writes an audit record. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the 3 layers and the value of each limit.
 
 ### Q2.1 The stage throttle rejects the excess
 

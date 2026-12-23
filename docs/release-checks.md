@@ -1,14 +1,8 @@
 # Release checks
 
-In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run the checks at the end of [3. Verify and go live](deploy/hand-over.md), and you run them again after a later deploy.
+In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run them at the end of [3. Verify and go live](deploy/hand-over.md) and again after a later deploy. Before Users get access we also check each point of "Before access opens". The checks that must pass are IAM-1, API-2 to API-4, FB-3 and META-1. The checks of the pipeline itself are in [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
 
-Before Users get access we also check each point of the list "Before access opens". HIBA then opens to all employees at once, and the Evaluation reports quality without blocking a release.
-
-## What the checks cover
-
-The checks cover query role IAM, the API endpoint, feedback emails, the metadata file and regression. Each check has an id, which is the first part of its heading. The checks that must pass are IAM-1, API-2 to API-4, FB-3 and META-1.
-
-You will find the CI checks of the pipeline itself on [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
+If a check fails, stop and report, unless its text names a step to try first.
 
 ## Set the names the checks use
 
@@ -43,7 +37,7 @@ aws iam list-role-policies --role-name "${ROLE##*/}"
 aws iam get-role-policy --role-name "${ROLE##*/}" --policy-name <NAME>   # for each name
 ```
 
-Expect the `bedrock:InvokeModel` statements to name `foundation-model` ARNs in exactly 6 Regions: eu-north-1, eu-west-3, eu-south-1, eu-south-2, eu-west-1, eu-central-1, with no `*` Region. Expect no `dynamodb:Scan` and no `dynamodb:Query`. On SystemStateTable the role has `BatchGetItem` on `source#<source>`, `GetItem` on `spend-stop` and `UpdateItem` on `count#*`, each with a `dynamodb:LeadingKeys` condition.
+Expect the `bedrock:InvokeModel` statements to name `foundation-model` ARNs in exactly 6 Regions: eu-north-1, eu-west-3, eu-south-1, eu-south-2, eu-west-1, eu-central-1, with no `*` Region. Expect no `dynamodb:Scan` and no `dynamodb:Query`. On the system state table (`FreshnessTable` in a template) the role has `BatchGetItem` on `source#<source>`, `GetItem` on `spend-stop` and `UpdateItem` on `count#*`, each with a `dynamodb:LeadingKeys` condition. The role also has `PutItem` on the feedback table and `GetItem` and `PutItem` on the conversation table.
 
 If the check fails, a `*` Region, a `Scan` action or any `Query` action means an old template is live. Stop and report, because the deploy did not apply.
 
@@ -226,7 +220,7 @@ Expect `"indexMode":"ENHANCED"`. If the index has any other mode, or a changed d
 
 ??? note "Why `--debug` is needed and how index mode changes"
 
-    AWS CLI 2.36.43 omits `indexMode` from normal output, so the command reads the raw reply with `--debug`. The mode changes in place via the S3 Vectors `UpdateIndexMode` API (`s3vectors:UpdateIndexMode`), which can set `ENHANCED` on any index (`CLASSIC` only in buckets created before 30 September 2026).
+    The AWS CLI omits `indexMode` from normal output, so the command reads the raw reply with `--debug`. The mode changes in place via the S3 Vectors `UpdateIndexMode` API (`s3vectors:UpdateIndexMode`), which can set `ENHANCED` on any index (`CLASSIC` only in buckets created before 30 September 2026).
 
 ### META-3: the metadata file holds the identifiers
 
@@ -261,7 +255,7 @@ If the check fails, follow [When a deploy step fails](deploy/when-a-step-fails.m
 Before and after the deploy:
 
 ```bash
-aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix Rag --query 'length(MetricAlarms)'
+aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix AskHiba --query 'length(MetricAlarms)'
 ```
 
 Expect the count after to be the count before, plus each alarm the reviewed diff adds. Every live alarm name starts with `AskHibaIngestionStack-` or `AskHibaRetrievalStack-`. The full alarm list on the [alarms page](RUNBOOK.md) assumes both sources and every optional alarm, and a deploy with fewer sources has fewer.
@@ -388,9 +382,9 @@ Expect a group `project$ask-hiba` with an amount above 0. Until this point passe
 
 In order to confirm that the Spend stop refuses questions, engage it by hand, ask a question and reset it ([Spend stop](operations.md#spend-stop)). The Spend stop does not cancel work already accepted, retract delivered answers, or stop ingestion.
 
-This check needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:GetItem` and `dynamodb:DeleteItem` on `SystemStateTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6).
+This check needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:GetItem` and `dynamodb:DeleteItem` on `FreshnessTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6).
 
-1. Look up `SystemStateTable`, engage the Spend stop with `engagedBy` set to `release-check`, and read it back, with the commands of [Spend stop](operations.md#spend-stop). Expect `true`.
+1. Look up the `FreshnessTable` name, engage the Spend stop with `engagedBy` set to `release-check`, and read it back, with the commands of [Spend stop](operations.md#spend-stop). Expect `true`.
 
 2. Ask 1 question as in IAM-1. Expect HTTP 429 with `"kind":"cost/spend-stop"`.
 3. Reset the Spend stop with the `delete-item` command of [Spend stop](operations.md#spend-stop) and read it back with `get-item`. Expect `get-item` to print `null` (or `None` with text output), and the next question to return HTTP 200.

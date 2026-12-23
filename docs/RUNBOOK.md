@@ -1,6 +1,6 @@
 # Alarms
 
-In order to respond to an alarm email, find its id in the table below and do what the row says to check or do first. Each link leads to the detailed steps for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns with probes, and [Operations](operations.md) holds the underlying operational procedures.
+In order to respond to an alarm email, find its id in the table below and do what the row says first. Each link leads to the detailed steps for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns with probes, and [Operations](operations.md) holds the underlying operational procedures.
 
 | Alarm | Meaning | What to check or do first |
 |---|---|---|
@@ -39,15 +39,15 @@ In order to respond to an alarm email, find its id in the table below and do wha
 
 ## Alarm names, periods and alert emails
 
-In order to find an alarm in the AWS console, we search for the id that the alarm email shows. The table sorts the alarms alphabetically by id, and the number of alarms depends on which sources are configured. The console name is `<stack>-<logical id>-<suffix>`, and the table gives the logical id without its 8-character suffix. A `GitLabImport...` alarm belongs to the GitLab importer and a `ConfluenceImport...` alarm belongs to the Confluence importer.
+To find an alarm in the AWS console, search for the id that the alarm email shows. The console name is `<stack>-<logical id>-<suffix>`, where the stack is `AskHibaIngestionStack` or `AskHibaRetrievalStack`; the table gives the logical id without its 8-character suffix. The number of alarms depends on which sources are configured.
 
-Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. An alarm returns to `OK` after 1 quiet period of its own length. We have not tested recovery from a live incident, so the recovery checks below are unverified. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
+Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. An alarm returns to `OK` after 1 quiet period of its own length. No recovery from a live incident has been recorded, so the recovery checks below are unverified. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
 
 Every alarm goes to the shared `OpsAlerts` topic in `AskHibaIngestionStack`, which sends alert emails through SNS. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
 The names below are the production names. In a dev branch copy, every fixed name carries the suffix of the branch after its base name (`AskHibaIngestionStack-<suffix>-import-source`, `/ask-hiba/audit-retrieval-<suffix>`).
 
-In order to find a component in the AWS console, we use the names below. The step functions have fixed names, and the other console names contain the CDK ids plus generated parts:
+The step functions have fixed console names, and the other console names contain the CDK ids plus generated parts:
 
 | Plain name | What the console shows |
 |---|---|
@@ -62,7 +62,7 @@ The commands on this page assume the setup in [Before you run a command](operati
 
 ## When no alarm fired
 
-In order to handle a situation that does not start from an alarm, find it in the list below and do what the item says first:
+For a situation that does not start from an alarm, do what the matching item says first:
 
 - If spend must stop now, set the [Spend stop](operations.md#spend-stop).
 - If a document must stop appearing in answers now, follow the urgent removal in [Withdrawn content](operations.md#withdrawn-content).
@@ -72,8 +72,6 @@ In order to handle a situation that does not start from an alarm, find it in the
 - If a user reports an error title or status, find it in the [error overview](system/failure-modes.md#error-overview), then read the audit record as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
 
 ## Answering alarms
-
-These alarms watch the question path, from API Gateway to the audit record.
 
 ### The daily question cap is spent
 
@@ -91,7 +89,7 @@ Every question fails with 502 `generation/permanent` or `retrieval/permanent`, f
 1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Fix `modelArn`, or redeploy both stacks so that `VECTOR_INDEX_ARN` names the index.
 
-After the fix, a test `/query` (or `pnpm run quick-check`) returns HTTP 200 with citations, no new `generation/permanent` or `retrieval/permanent` records appear in `/ask-hiba/audit-retrieval`, and the alarm returns to `OK`.
+After the fix, a test `/query` (or `pnpm run quick-check`) returns HTTP 200 with citations, and no new `generation/permanent` or `retrieval/permanent` records appear in `/ask-hiba/audit-retrieval`.
 
 ### The Grounding check fails
 
@@ -99,10 +97,10 @@ The [Grounding](glossary.md#answers-and-refusals) check itself fails (`errorKind
 
 1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Check the query Lambda env `GUARDRAIL_ID` and `GUARDRAIL_VERSION`.
-3. Run `GetGuardrail` with that version. Expect status `READY`, tier `STANDARD`, and a `GROUNDING` filter with action `BLOCK`. The AWS CLI 2.36 omits the tier field, so read the tier with the SDK or the console.
+3. Run `GetGuardrail` with that version. Expect status `READY`, tier `STANDARD`, and a `GROUNDING` filter with action `BLOCK`. Some AWS CLI versions omit the tier field; then read the tier with the SDK or the console.
 4. Read the log group of the `GroundingGuardrail` custom resource (`QueryApiGroundingGuardrailLogs*`) and the last CloudFormation events of `AskHibaRetrievalStack`.
 
-After the fix, `GetGuardrail` shows `READY` with tier `STANDARD` and `GROUNDING` `BLOCK`, a test `/query` returns HTTP 200 with no new `grounding/backend-unavailable` record, and the alarm returns to `OK`.
+After the fix, `GetGuardrail` shows `READY` with tier `STANDARD` and `GROUNDING` `BLOCK`, and a test `/query` returns HTTP 200 with no new `grounding/backend-unavailable` record.
 
 ### An audit record cannot be written
 
@@ -112,7 +110,7 @@ The query Lambda could not write an audit record, and it logged `audit-delivery-
 2. Check that `/ask-hiba/audit-retrieval` exists.
 3. If many lines come in a row, treat it as an outage.
 
-After the fix, `/ask-hiba/audit-retrieval` exists and receives a new record for a test `/query` (HTTP 200, not 502), no new `audit-delivery-failed` lines appear in the query Lambda log, and the alarm returns to `OK`.
+After the fix, `/ask-hiba/audit-retrieval` exists and receives a new record for a test `/query` (HTTP 200, not 502), and no new `audit-delivery-failed` lines appear in the query Lambda log.
 
 ### Many questions are refused
 
@@ -131,7 +129,7 @@ Bedrock refused 5 or more model calls in 5 minutes for a rate limit. The alarm c
 1. Check `QueryApiApi5xxAlarm`.
 2. If users are affected, compare the load with the Bedrock quotas in Service Quotas.
 
-Confirm recovery by checking that `AWS/Bedrock` `InvocationThrottles` drops below 5 in a 5-minute window, `QueryApiApi5xxAlarm` is `OK`, and this alarm returns to `OK`.
+Confirm recovery by checking that `AWS/Bedrock` `InvocationThrottles` drops below 5 in a 5-minute window and `QueryApiApi5xxAlarm` is `OK`.
 
 ### The API returns server errors
 
@@ -141,7 +139,7 @@ The API returned 5 or more server errors (HTTP 5xx) in 5 minutes, and users see 
 2. If no audit record exists, the Lambda did not run or failed start-up (throttle 500 or cold-start failure 502): read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
 3. If a deploy came just before, [roll back](operations.md#roll-back).
 
-After the fix, a test `/query` returns HTTP 200, no new `status` 500 to 504 records appear in `/ask-hiba/audit-retrieval`, and the alarm returns to `OK` with fewer than 5 errors.
+After the fix, a test `/query` returns HTTP 200, no new `status` 500 to 504 records appear in `/ask-hiba/audit-retrieval`, and fewer than 5 errors come in 5 minutes.
 
 ### The query Lambda fails
 
@@ -151,7 +149,7 @@ The query Lambda failed 5 or more times in 5 minutes. The cause is a crash, a ti
 2. A start-up error names the missing setting. Fix it and redeploy `AskHibaRetrievalStack`.
 3. Otherwise, [roll back](operations.md#roll-back).
 
-After the fix, query Lambda logs show clean invocations with no crash, timeout or start-up errors, a test `/query` returns HTTP 200, and the alarm returns to `OK` with fewer than 5 errors.
+After the fix, query Lambda logs show clean invocations with no crash, timeout or start-up errors, a test `/query` returns HTTP 200, and fewer than 5 errors come in 5 minutes.
 
 ### All query Lambda instances are busy
 
@@ -169,7 +167,7 @@ The slowest 5 % of questions took 20 s or more over 5 minutes, which is 80 % of 
 1. Check `ObservabilityBedrockThrottlesAlarm`.
 2. Open an X-Ray trace of a slow request to see which call was slow.
 
-Confirm recovery by checking that query Lambda `p95` duration drops below 20,000 ms for a 5-minute period and the alarm returns to `OK`.
+Confirm recovery by checking that query Lambda `p95` duration drops below 20,000 ms for a 5-minute period.
 
 ### The Backstage backend cannot get an answer from the API
 
@@ -189,8 +187,6 @@ The line holds the route and failure type, and never the question or the user id
 After the fix, a question asked in Backstage gets an answer, and the log shows "ask-hiba request forwarded" with `status` 200 and no new "ask-hiba upstream call failed" lines.
 
 ## Cost alarms
-
-These alarms watch the monthly budget and the Lambda that sets the Spend stop.
 
 ### The Spend stop is set
 
@@ -223,8 +219,6 @@ During a real breach, confirm the manual Spend stop reads back `true` with `get-
 
 ## Feedback alarm
 
-This alarm watches the email that each thumbs-down sends.
-
 ### A thumbs-down email is lost
 
 A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in `FeedbackTable`. Undelivered records go to `FeedbackNotifyDlq`, which keeps them for 14 days.
@@ -236,8 +230,6 @@ A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost.
 [Feedback emails](#feedback-emails) describes the email itself. After fixing the Pipe fault and deleting handled messages from `FeedbackNotifyDlq`, confirm `ApproximateNumberOfMessages` is `0`, the alarm returns to `OK`, and a test thumbs-down sends 1 email.
 
 ## Sync alarms
-
-These alarms watch the ImportSource and IndexSource step functions, the importer Lambdas and the Knowledge Base ingestion job.
 
 ImportSource runs the importer Lambda once for each project or space in a scope run. When an importer call returns `unsafe`, ImportSource marks the source lock as draining and releases it after a wait. To see how each run ends, read [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends).
 
@@ -347,7 +339,7 @@ EventBridge Scheduler could not start ImportSource for a source, and the event i
 1. Read the message in the queue. It holds the error, which is usually a permission or deploy problem.
 2. Fix it, delete the handled message from `ScheduleDlq`, then [start ImportSource by hand](operations.md#start-a-sync-by-hand).
 
-Confirm `ApproximateNumberOfMessages` on `ScheduleDlq` is `0`, the alarm returns to `OK`, and the manual (or next scheduled) ImportSource run ends `SUCCEEDED`.
+Confirm `ApproximateNumberOfMessages` on `ScheduleDlq` is `0`, and the manual (or next scheduled) ImportSource run ends `SUCCEEDED`.
 
 ### An IndexSource run times out
 
@@ -373,7 +365,7 @@ An index request reached `IndexSourceDlq` because the consumer could not start I
 1. Read the message and the consumer log.
 2. Fix the cause, then follow [Replay an index request](operations.md#replay-an-index-request).
 
-After replaying (IndexSource ends `SUCCEEDED` with `"outcome":{"status":"indexed"`) and deleting the message from `IndexSourceDlq`, confirm `ApproximateNumberOfMessages` is `0` and the alarm returns to `OK`.
+After replaying (IndexSource ends `SUCCEEDED` with `"outcome":{"status":"indexed"`) and deleting the message from `IndexSourceDlq`, confirm `ApproximateNumberOfMessages` is `0`.
 
 ### An index request waits in the queue
 
@@ -381,7 +373,7 @@ An index request has waited over 1 hour in `IndexSourceRequests`, so the consume
 
 1. Read the consumer log and its event source mapping, and fix the fault. The waiting requests then run.
 
-Confirm `ApproximateAgeOfOldestMessage` drops below 3,600 s as the queue drains, IndexSource runs start, and the alarm returns to `OK`.
+Confirm `ApproximateAgeOfOldestMessage` drops below 3,600 s as the queue drains, and IndexSource runs start.
 
 ### A source has no recent complete sync
 
@@ -467,7 +459,7 @@ A successful commit whose freshness metric failed is not an email. The log has `
 
 ## Feedback emails
 
-In order to tell the team about a thumbs-down, the EventBridge Pipe `FeedbackNotify`, which reads the stream of `FeedbackTable`, publishes a message to the `OpsAlerts` topic, which emails the alert address. The email subject is always "AWS Notification Message", and a mail rule can match `"report": "thumbs-down"` in the body.
+The EventBridge Pipe `FeedbackNotify`, which reads the stream of `FeedbackTable`, publishes a message to the `OpsAlerts` topic, which emails the alert address. The Pipe sets no subject, so the email subject is the SNS default, "AWS Notification Message", and a mail rule can match `"report": "thumbs-down"` in the body.
 
 Only items with `verdict = down` pass the filter.
 

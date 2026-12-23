@@ -4741,13 +4741,6 @@
     "key": []
   },
   {
-    "path": "docs/deploy/todo.md",
-    "type": "file",
-    "summary": "The Owner's list of what has not been done in the production account yet.",
-    "details": "Lists the decisions before the deploy, the changes to make before go-live (subdomain, repository name, authentication, VPC), the values to record while preparing and deploying, the live tests before access opens and the cost and alarm checks after the first month.",
-    "key": []
-  },
-  {
     "path": "docs/deploy/prepare.md",
     "type": "file",
     "summary": "Phase 1 of a production deploy: from the Owner's answers to a valid deployment file.",

@@ -4,8 +4,6 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 
 ## The product and the people
 
-In order to say who does what, we name the system and each role around it. One person can hold several of these roles.
-
 <a id="hiba"></a>
 ??? note "HIBA: the name of the system, as Users see it"
 
@@ -13,8 +11,6 @@ In order to say who does what, we name the system and each role around it. One p
 
 <a id="user"></a>
 ??? note "User: an employee who asks Questions"
-
-    A User is an employee who asks Questions, through a chat UI or another Caller.
 
     Software that asks on behalf of a User is a Caller.
 
@@ -43,18 +39,12 @@ In order to say who does what, we name the system and each role around it. One p
 <a id="backstage-owner"></a>
 ??? note "Backstage owner: the person who runs Backstage"
 
-    The Backstage owner is the person who runs Backstage, the company's documentation website.
-
-    The Backstage owner installs the HIBA plugins, the chat widget and the Backstage backend, described under Backstage and the chat.
+    The Backstage owner installs the HIBA plugins, the chat widget and the Backstage backend.
 
 ## Ingestion and answering
 
-The system has 2 parts: Ingestion copies and indexes the documents, and Answering answers each Question from that index.
-
 <a id="ingestion"></a>
 ??? note "Ingestion: copies the configured documents into the Corpus bucket and keeps the index current"
-
-    Ingestion is the part of the system that copies the documents of the configured projects and spaces into the Corpus bucket and keeps the index up to date.
 
     Ingestion runs the Sync of each Source.
 
@@ -66,8 +56,6 @@ The system has 2 parts: Ingestion copies and indexes the documents, and Answerin
 
 ## Sources and the corpus
 
-In order to control what HIBA can answer from, we name where the documents come from, which of them we import and where we keep them.
-
 <a id="source"></a>
 ??? note "Source: a system that documents come from, GitLab or Confluence"
 
@@ -75,8 +63,6 @@ In order to control what HIBA can answer from, we name where the documents come 
 
 <a id="allowlist"></a>
 ??? note "Allowlist: the GitLab projects and Confluence spaces configured for import"
-
-    The Allowlist is the list of GitLab projects and Confluence spaces configured for import.
 
     We set it in the deployment settings; the [configuration reference](deploy/configuration-reference.md) lists the keys.
 
@@ -99,12 +85,9 @@ In order to control what HIBA can answer from, we name where the documents come 
 <a id="metadata-file"></a>
 ??? note "Metadata file: a small file next to a document that holds its metadata"
 
-    A Metadata file is a small file next to one document in the Corpus bucket that holds that document's metadata.
-
+    It sits in the Corpus bucket next to the document it describes.
 
 ## How a sync works
-
-In order to keep the index in line with the pages, a Sync imports the changed documents of each Source and then indexes them, and these terms name its steps.
 
 <a id="sync"></a>
 ??? note "Sync: one refresh of the Corpus: an Import, then an Ingestion job"
@@ -115,8 +98,6 @@ In order to keep the index in line with the pages, a Sync imports the changed do
 
 <a id="run"></a>
 ??? note "Run: one start of one Sync machine"
-
-    A Run is one start of one Sync machine: an import workflow run for one Source, or an index workflow run.
 
     The Source lock names the one Run that can work on a Source.
 
@@ -130,8 +111,6 @@ In order to keep the index in line with the pages, a Sync imports the changed do
 <a id="import"></a>
 ??? note "Import: the step that copies changed documents into the Corpus bucket"
 
-    An Import is the step that copies changed documents from a Source into the Corpus bucket.
-
     ImportSource runs it, and the importer Lambda, the function that copies documents, writes only the changed documents.
 
     When the import is usable, ImportSource sends an Index request after its last write.
@@ -139,28 +118,20 @@ In order to keep the index in line with the pages, a Sync imports the changed do
 <a id="scope-run"></a>
 ??? note "Scope run: the shared import loop for one project or space"
 
-    A Scope run is the shared import loop for one GitLab project or one Confluence space.
-
     Every Source runs the same loop through its own adapter, and the loop keeps a State file for each project or space.
 
 <a id="importer-call"></a>
 ??? note "Importer call: one call of the importer Lambda for one project or space"
-
-    An Importer call is one call of the importer Lambda for one GitLab project or Confluence space.
 
     The Owner mark names the Importer call that can write that project or space now.
 
 <a id="index-request"></a>
 ??? note "Index request: the SQS message that a usable import sends last"
 
-    An Index request is the SQS message that a usable import sends last, after all its writes.
-
     It starts the Ingestion job of that Source.
 
 <a id="ingestion-job"></a>
 ??? note "Ingestion job: the step where the Knowledge Base updates the index"
-
-    An Ingestion job is the step where the Knowledge Base reads the Corpus bucket and updates the index.
 
     IndexSource starts it.
 
@@ -207,8 +178,6 @@ In order to keep the index in line with the pages, a Sync imports the changed do
     The Rate limit is the most calls per minute that the Imports of one Source make together (`requestsPerMinute`, shared by its concurrent imports).
 
 ## What a sync records
-
-In order to ask each Source only for what changed and to know how complete the index is, a Sync records what it saw and what it held back.
 
 <a id="sync-state"></a>
 ??? note "Sync State: the record of what one Source looked like at its last Import"
@@ -282,8 +251,6 @@ In order to ask each Source only for what changed and to know how complete the i
 
 ## Index age and warnings
 
-In order to tell readers how up to date the answers are, every reply carries the Index age and, when it applies, a warning.
-
 <a id="index-age"></a>
 ??? note "Index age: the time since the oldest Last complete sync over all Sources"
 
@@ -312,8 +279,6 @@ In order to tell readers how up to date the answers are, every reply carries the
 
 ## Search
 
-In order to find the passages that answer a Question, the Knowledge Base builds a searchable index, and Answering searches it.
-
 <a id="knowledge-base"></a>
 ??? note "Knowledge Base: the Amazon Bedrock service that cuts documents into Chunks and stores them"
 
@@ -329,8 +294,6 @@ In order to find the passages that answer a Question, the Knowledge Base builds 
 <a id="chunk"></a>
 ??? note "Chunk: a piece of one document, as the Knowledge Base stores it"
 
-    A Chunk is a piece of one document, as the Knowledge Base stores it in the index.
-
     A Chunk that a search returns is a Passage.
 
 <a id="passage"></a>
@@ -340,8 +303,6 @@ In order to find the passages that answer a Question, the Knowledge Base builds 
 
 <a id="hybrid-search"></a>
 ??? note "Hybrid search: one search that combines keyword and meaning search"
-
-    Hybrid search is one search that combines a keyword search and a meaning search and merges the 2 rankings.
 
     It finds an Identifier in the page text.
 
@@ -372,8 +333,6 @@ In order to find the passages that answer a Question, the Knowledge Base builds 
     Hybrid search finds documents that contain it, and there is no separate lookup.
 
 ## Answers and refusals
-
-In order to release only answers that the documentation supports, the model writes a Draft, and the Answer policy turns it into an Answer or a Refusal.
 
 <a id="question"></a>
 ??? note "Question: what a User asks the system"
@@ -421,8 +380,6 @@ In order to release only answers that the documentation supports, the model writ
 <a id="non-answer-check"></a>
 ??? note "Non-answer check: the check that the reply really answers the Question"
 
-    The Non-answer check is the check after Grounding that the reply really answers the Question.
-
     Whether it runs is a setting (`nonAnswerCheck`); see the [configuration reference](deploy/configuration-reference.md).
 
     A reply such as "I couldn't find this" passes Grounding but fails this check, and becomes a Refusal.
@@ -437,13 +394,9 @@ In order to release only answers that the documentation supports, the model writ
 <a id="agentic-loop"></a>
 ??? note "Agentic loop: an answer path where a model decides by itself to search again"
 
-    An agentic loop is an answer path where a model decides by itself to search again, one or more times, before it answers.
-
     HIBA has none.
 
 ## Conversations, feedback and audit
-
-In order to let a User ask follow-ups, rate answers and let us look back at what happened, the system keeps conversations, feedback and an audit record.
 
 <a id="conversation"></a>
 ??? note "Conversation: the Questions and Answers in one chat thread"
@@ -474,8 +427,6 @@ In order to let a User ask follow-ups, rate answers and let us look back at what
 
 ## Backstage and the chat
 
-In order to give employees one place to ask, the chat runs inside Backstage as a plugin.
-
 <a id="backstage"></a>
 ??? note "Backstage: the company's documentation website"
 
@@ -495,8 +446,6 @@ In order to give employees one place to ask, the chat runs inside Backstage as a
 
 ## Cost limits
 
-In order to keep the cost of HIBA within the budget, we limit the questions each day and stop spending when the monthly budget is used up.
-
 <a id="daily-question-cap"></a>
 ??? note "Daily question cap: the most Questions that the whole organisation can ask in one day"
 
@@ -504,8 +453,6 @@ In order to keep the cost of HIBA within the budget, we limit the questions each
 
 <a id="cost-guard"></a>
 ??? note "Cost guard: counts each Question against the cap and checks the Spend stop"
-
-    The Cost guard is the code that counts each Question against the Daily question cap and checks the Spend stop.
 
     It reads and updates items in the system state table.
 
@@ -526,8 +473,6 @@ In order to keep the cost of HIBA within the budget, we limit the questions each
     Only a person clears it.
 
 ## Release and evaluation
-
-In order to know that answers are good enough to release, we check the system after a deploy and score it against known Questions.
 
 <a id="mvp"></a>
 ??? note "MVP: the first version of the system"
@@ -552,8 +497,6 @@ In order to know that answers are good enough to release, we check the system af
 
 <a id="evaluation"></a>
 ??? note "Evaluation: a run of the Evaluation set with each Answer scored"
-
-    An Evaluation is a run of the Evaluation set against the system, with each Answer scored.
 
     It measures quality.
 

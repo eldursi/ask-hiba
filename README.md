@@ -4,43 +4,20 @@ HIBA answers employees' questions in Backstage, with citations from the GitLab M
 
 ## Start here
 
-Read the [docs home](docs/index.md) for the system overview and guides by role. To install the tools, serve the docs locally and run the checks, follow [Developer getting started](docs/developer-getting-started.md).
-
-The [overview illustrations](assets/ask-hiba-overview-illustrations/README.md) show 3 parts of HIBA as pictures: how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
+- [Docs home](docs/index.md): the system overview and guides by role.
+- [Developer getting started](docs/developer-getting-started.md): install the tools, serve the docs locally and run the checks.
+- [Deployment guide](DEPLOYER.md): the production account.
+- [Code page](docs/system/code.md#what-each-folder-owns) and [repo explorer](docs/system/repo-explorer.html): what each folder and file does.
+- [Overview illustrations](assets/ask-hiba-overview-illustrations/README.md): how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
 
 ## Who can call HIBA
 
 The query API accepts requests without credentials. The [API authentication ADR](docs/adr/0020-api-authentication-is-deferred.md) describes the access risks and the separate authentication ticket.
 
-## Repository layout
+## Change and operate
 
-The [Code page](docs/system/code.md#what-each-folder-owns) says what each top-level folder owns, and the [repo explorer](docs/system/repo-explorer.html) explains every file.
-
-## Developer setup
-
-Follow [Developer getting started](docs/developer-getting-started.md) for machine setup, checks and formatting. For dependency updates and vendored assets, follow [When you change something](docs/when-you-change-something.md#update-a-dependency).
-
-## Deploy and operate
-
-- [Deployment guide](DEPLOYER.md) for the production account. Production deploys run only in GitLab CI, behind a manual approval.
-- A dev account: the first time, [set up a new dev account](docs/new-dev-account.md); after that, [update the dev account](docs/deploy-dev-from-a-laptop.md). `./scripts/deploy-dev.sh` is the only laptop deploy path.
-- [Release checks](docs/release-checks.md), with the points that must be checked before Users get access.
-- [Alarms](docs/RUNBOOK.md) for what each alarm means, and [operations procedures](docs/operations.md) for the Spend stop, a sync by hand, rollback and teardown.
+- [When you change something](docs/when-you-change-something.md) lists where a change goes and which pages and checks to update with it, including [dependency updates](docs/when-you-change-something.md#update-a-dependency) and the [repo explorer and walkthrough players](docs/when-you-change-something.md#update-the-repo-explorer-and-walkthrough-players).
+- Production deploys run only in GitLab CI, behind a manual approval. For a dev account, [set up a new dev account](docs/new-dev-account.md) first and then [update the dev account](docs/deploy-dev-from-a-laptop.md); `./scripts/deploy-dev.sh` is the only laptop deploy path. To publish the docs site to dev, see [Publish the docs site to dev](docs/deploy-dev-from-a-laptop.md#publish-the-docs-site-to-dev).
+- [Release checks](docs/release-checks.md) lists the points to check before Users get access.
+- [Alarms](docs/RUNBOOK.md) and [operations procedures](docs/operations.md) cover the Spend stop, a sync by hand, rollback and teardown.
 - [Backstage install](frontend/packages/backstage-plugin-ask-hiba/README.md).
-- [When you change something](docs/when-you-change-something.md) for where a change goes and which pages and checks to update with it.
-
-Stacks deploy to eu-west-1 only. Every deploy must name the answer model, as an `eu.` inference profile. The setting is `modelArn`.
-
-## Documentation
-
-Serve the docs locally with [the machine setup instructions](docs/developer-getting-started.md#set-up-the-machine). Open the repo explorer through the site so its links open the written pages.
-
-To update the **repo explorer** (`docs/system/repo-explorer.html`), edit the source files under `scripts/repo-explorer/` (`map.json`, `code-path-map.json`, or `template.html`) and rebuild:
-
-```bash
-node scripts/repo-explorer/build.mjs
-```
-
-To update the step-by-step walkthrough players, edit `docs/javascripts/players.js` and `docs/stylesheets/players.css` directly (no build step is needed). For the step-by-step procedure to update the repo explorer or add walkthrough scenarios, read [Update the repo explorer and walkthrough players](docs/when-you-change-something.md#update-the-repo-explorer-and-walkthrough-players). To update the **AWS architecture** page (`docs/system/architecture.md`), edit that Markdown page directly.
-
-To publish the docs site to the dev account, follow [Publish the docs site to dev](docs/deploy-dev-from-a-laptop.md#publish-the-docs-site-to-dev).

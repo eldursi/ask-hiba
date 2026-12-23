@@ -1,6 +1,6 @@
 # Answering
 
-In order to answer an employee's question, the query Lambda runs 1 fixed path for every question. Before any model call, it reads the index age and checks the [Spend stop](../glossary.md#spend-stop) and [Daily question cap](../glossary.md#daily-question-cap). It then searches the vector index, calls Bedrock `Converse`, runs the [Answer policy](../glossary.md#answer-policy), and records the conversation turn. Each reply is an answer with cited sources or a Refusal. For exact settings, follow-up rules, model grants and per-hop limits, read the [Question path reference](question-path-reference.md).
+In order to answer an employee's question, the query Lambda runs 1 fixed path for every question. Each reply is an answer with cited sources or a Refusal. For exact settings, follow-up rules, model grants and per-hop limits, read the [Question path reference](question-path-reference.md).
 
 ??? example "Step through a question"
 
@@ -16,13 +16,13 @@ In order to ask a question, the employee types it in the chat inside Backstage, 
 
     [![The question path, with the query Lambda and its index age read and check of the Spend stop and daily cap highlighted](../assets/slides/access-routes.png)](../assets/slides/access-routes.png)
 
-In order to reject a bad request before it costs anything, the API entry and the query handler check the browser origin, content type, JSON body and question length, logging rejections best effort. The query handler then assigns a trace id (the id the chat sends back with Feedback), starts the latency clock and runs the answer path under the request deadline. To see each check rule and HTTP status, read [Request checks](question-path-reference.md#request-checks).
+The query handler rejects a bad request before it costs anything and assigns a trace id (the id the chat sends back with Feedback). For each check and its HTTP status, read [Request checks](question-path-reference.md#request-checks).
 
 ### The answer path
 
 In order to treat every question the same way, the answer path runs 6 fixed steps and turns every failure into a typed outcome instead of raising an error:
 
-1. Read the index age from `SystemStateTable`.
+1. Read the index age from the system state table (`FreshnessTable`).
 2. Check the Spend stop (the item that closes `/query` until someone clears it) and the Daily question cap; either block returns HTTP 429 with no model call ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
 3. Open the conversation (starting a new conversation on a first question).
 4. Retrieve passages and generate the answer.
@@ -37,7 +37,7 @@ In order to treat every question the same way, the answer path runs 6 fixed step
 
 In order to find the passages that answer the question, the generation step embeds the search text with the embedding model of the Knowledge Base and runs a hybrid search on the S3 Vectors index, which combines vector search with keyword search. When the deploy sets a reranker model, Bedrock Rerank in eu-central-1 reorders the passages and keeps a configured number of them. The generation step then sends the numbered passages and the question to the model through Converse, and the model cites the passages by their numbers. The input-output guardrail, a Bedrock filter that blocks harmful questions and masks personal data in the answer, runs inside the same Converse call.
 
-With answered conversation history, generation first runs a [follow-up rewrite](../glossary.md#follow-up-rewrite) so search has the subject of the latest question. The answer model receives the original question and earlier answered turns, plus the retrieved passages and selected passages cited by earlier answers. [Follow-ups](question-path-reference.md#follow-ups) gives the exact inputs, fallback and storage rules; [Why we rewrite before search](question-path-reference.md#why-we-rewrite-before-search) explains the trade-offs compared with searching the whole thread.
+With answered conversation history, generation first runs a [follow-up rewrite](../glossary.md#follow-up-rewrite) so search has the subject of the latest question. [Follow-ups](question-path-reference.md#follow-ups) gives the exact inputs and rules; [Why we rewrite before search](question-path-reference.md#why-we-rewrite-before-search) gives the reasons.
 
 We answer each question with one retrieval pass and a fixed set of calls, not an agentic loop. On a successful answer with the Non-answer check enabled, a first question makes 2 logical `Converse` calls (answer generation and the Non-answer check) and a follow-up makes 3 (adding the standalone rewrite). Embedding, S3 Vectors search, grounding (`ApplyGuardrail`) and optional Rerank run alongside them under the same 1 unit of the daily cap ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
 
@@ -49,7 +49,7 @@ We answer each question with one retrieval pass and a fixed set of calls, not an
 
 In order to release only answers that the passages support, the Answer policy first resolves citations (refusing if nothing resolves), then runs the [Grounding](../glossary.md#grounding) check and, when enabled, the [Non-answer check](../glossary.md#non-answer-check). Any failed check returns a [Refusal](../glossary.md#refusal) (HTTP 200, not an error). To see each check and the 3 refusal texts, read [Stage 8: Answer policy](question-path-reference.md#stage-8-answer-policy).
 
-3 parts of this path are deployment settings in the [configuration reference](../deploy/configuration-reference.md): the grounding threshold (`groundingThreshold`, 0.6 in production), whether the Non-answer check runs (`nonAnswerCheck`) and the answer model (`modelArn`). The citation check, the screening of the question and the masking of personal data are fixed in the code.
+The grounding threshold (`groundingThreshold`, 0.6 in the production file), whether the Non-answer check runs (`nonAnswerCheck`) and the answer model (`modelArn`) are deployment settings, listed with the others in the [configuration reference](../deploy/configuration-reference.md). The citation check, the screening of the question and the masking of personal data are fixed in the code.
 
 ??? example "Each check can end the request with a refusal"
 
@@ -81,6 +81,4 @@ Each reply holds either the answer text with numbered citations to the source pa
 
 ## API access
 
-The AWS API accepts requests without credentials. Anyone with its URL can ask questions, read answers and citations, and post feedback. Backstage checks the website sign-in on its plugin routes, but direct callers can reach the AWS API. [The API decision](../adr/0020-api-authentication-is-deferred.md) defers API authentication to a separate ticket.
-
-The stage throttle, reserved concurrency and daily cap limit cost and load. They do not restrict who can read the corpus. Anyone holding a conversation session ID can continue that conversation. Rejected questions are audited best effort, while an answered request requires its audit record.
+The AWS API accepts requests without credentials. Anyone with its URL can ask questions, read answers and citations, and post feedback. Backstage checks the website sign-in on its plugin routes, but direct callers can reach the AWS API. [The API decision](../adr/0020-api-authentication-is-deferred.md) defers API authentication. The throttle, reserved concurrency and daily cap limit cost and load, not who can read the corpus, and anyone holding a conversation session ID can continue that conversation.

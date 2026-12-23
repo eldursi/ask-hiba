@@ -1,8 +1,6 @@
 # Build the company evaluation set
 
-In order to measure answer quality and to pick the grounding threshold, the score below which we refuse an answer, we build an Evaluation set for the company documentation and run it after the first deploy. The Evaluation set is a list of questions about the company documentation, each with a known good answer that a person approved. We build it once the first sync in [3. Verify and go live](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset.
-
-Both runs call the live API through the `eval:live` command.
+The Evaluation set is a list of questions about the company documentation, each with a known good answer that a person approved. It measures answer quality and sets the grounding threshold. Build it once the first sync in [3. Verify and go live](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset. Both runs call the live API through the `eval:live` command.
 
 Each case asks 1 question of the Daily question cap, which the Evaluation shares with the Users, so check the remaining allowance before a run. The production cap is `dailyCap` in `deployment/production.json`, and the default is set in the [configuration reference](configuration-reference.md). If the set exceeds the remaining allowance, plan several UTC days or get an approved cap change before the run.
 
@@ -27,14 +25,14 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
    aws s3 sync "s3://$CORPUS_BUCKET/confluence/" ./company-corpus/confluence/ --region eu-west-1
    ```
 
-2. In order to get questions to approve, we have a model draft candidate cases from the indexed pages. A candidate is a proposed Evaluation case with a question and an expected source. `DRAFT_MODEL_ARN` is the ARN of the `eu.` Haiku 4.5 inference profile, which is the model that writes the candidates, from the model profile check in [1. Prepare](prepare.md#check-the-aws-account).
+2. A model drafts candidate cases from the indexed pages. A candidate is a proposed Evaluation case with a question and an expected source. `DRAFT_MODEL_ARN` is the ARN of the `eu.` Haiku 4.5 inference profile, which is the model that writes the candidates, from the model profile check in [1. Prepare](prepare.md#check-the-aws-account).
 
    ```bash
    DRAFT_MODEL_ARN=<eu. Haiku inference profile ARN> pnpm run eval:draft \
      --corpus company-corpus --pages 30 --pairs 5 --seed 0 --out evaluation-set-candidates.md
    ```
 
-   The command prints `wrote evaluation-set-candidates.md: N candidates (K keep, D drop) from P pages and Q pairs`, where K is the number of candidates with the verdict `keep` and D the number with the verdict `drop`. The candidates file lists the keeps first and the drops last. The options `--pages 30 --pairs 5` sample up to 30 pages and 5 page pairs, which is not 30 approved cases. You decide the final count.
+   The command prints `wrote evaluation-set-candidates.md: N candidates (K keep, D drop) from P pages and Q pairs`, where K counts the `keep` verdicts and D the `drop` verdicts. The candidates file lists the keeps first. The options `--pages 30 --pairs 5` sample up to 30 pages and 5 page pairs, which is not 30 approved cases. You decide the final count.
 3. Review `evaluation-set-candidates.md` and approve, edit or remove each case. If an agent drafted the candidates, a person must review and approve each case before proceeding. Each `expectAnswerContains` must name every fact that must be right: names, numbers, flags.
 4. Write the approved cases into `eval/company/evaluation_set.json`, copying each approved row from the Markdown candidates table into JSON:
 
@@ -86,7 +84,7 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 
 ## Run the full Evaluation with the AgentCore Eval judges
 
-In order to score each answer with the AgentCore Eval judges, we run the cases against the API and send each answer to AgentCore. We have run the Eval judges against AWS only on fixture data. Do this run after a person has approved the company set in "Build the set and score a first run". It is the first run that goes from the question to a judged score. The run uses the company files when `eval/company/` exists, and the sample files otherwise.
+This run sends each answer to the AgentCore Eval judges. We have run the Eval judges against AWS only on fixture data. Do this run after a person has approved the company set in "Build the set and score a first run". The run uses the company files when `eval/company/` exists, and the sample files otherwise.
 
 Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the answer and the passages go to AgentCore in eu-west-1. You need `pnpm install` done, and in your own AWS identity `logs:FilterLogEvents` on `/ask-hiba/audit-retrieval` and `bedrock-agentcore:Evaluate`, which the person with AWS admin rights grants. Check the remaining Daily question cap first, as for the first run.
 
@@ -98,7 +96,7 @@ Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the 
    pnpm run eval:score --observations judged-run.json --judge agentcore
    ```
 
-2. Read the result of `eval:score` from its exit code. The command prints 1 line per case and 1 line per category, with the Eval judge scores. It exits with 0 when every category with a pass mark meets it, and with 1 when a category is below its pass mark, which you record. Exit code 2 means the run is inconclusive: a case has no answer or no Eval judge verdict, a file cannot be read, or the command had a usage error, and the output names what was not measured. Do not re-run without a person's decision, because a run spends the cap again.
+2. Read the result of `eval:score` from its exit code. The command prints 1 line per case and 1 line per category, with the Eval judge scores. It exits with 0 when every category with a pass mark meets it, with 1 when a category is below its pass mark, which you record, and with 2 when a case has no answer or no Eval judge verdict, a file cannot be read, or the command had a usage error. Do not re-run without a person's decision, because a run spends the cap again.
 
 3. Review and record the full output, the per-category scores and the exit code of `eval:score`. The scores are these 5 measures:
 

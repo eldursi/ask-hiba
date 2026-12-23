@@ -5,7 +5,7 @@
 
 In order to update a dev AWS account from a laptop, a developer or a coding agent deploys the new code, tests it and, when a deploy goes wrong, recovers the account. You use this after the first deploy, when the account already holds the 2 stacks, the ingestion stack, `AskHibaIngestionStack`, and the answering stack, `AskHibaRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
 
-Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and if a check fails, you stop at that step.
+Run every command from the repo root, in one zsh terminal. If a check fails, stop at that step.
 
 ## Rules that protect the account
 
@@ -15,7 +15,7 @@ In order to keep a laptop from touching anything but the dev stacks, you follow 
 - Production deploys run only in GitLab CI. Do not set `GITLAB_CI`.
 - Deploy only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, each with the suffix of your branch copy (see [One copy per branch](#one-copy-per-branch)). The script names them. Never use `--all`. The optional docs stack, which publishes the docs site to dev (see [Publish the docs site to dev](#publish-the-docs-site-to-dev)), is the one exception, and it also goes through the script.
 - Use a dev or sandbox account. Do not index company data in it.
-- The dev account also holds stacks of another project, and the copies of other branches. Deploy or destroy only the stacks of your own copy, whose names start with `AskHiba` and end with your suffix, and never touch the others. The other project's stacks are `IngestionStack`, `AgentStack`, `AuthStack`, `WebStack` and `DocsStack`.
+- The dev account also holds stacks of other projects, and the copies of other branches. Deploy or destroy only the stacks of your own copy, whose names start with `AskHiba` and end with your suffix, and never touch the others.
 - Everything deploys to eu-west-1. The code refuses any other region.
 
 ## One copy per branch
@@ -27,7 +27,7 @@ The script `./scripts/deploy-dev.sh` reads the current git branch and turns it i
 You can override the name:
 
 - `DEPLOYMENT_NAME=<name> ./scripts/deploy-dev.sh ...` names the copy `<name>` instead of the branch. Use it on a detached HEAD, where the script cannot read a branch.
-- `DEPLOYMENT_NAME=none ./scripts/deploy-dev.sh ...` deploys the copy without a suffix, with the names of a dev account from before branch copies. Use it to keep updating such a copy.
+- `DEPLOYMENT_NAME=none ./scripts/deploy-dev.sh ...` deploys the copy without a suffix, with the unsuffixed names.
 
 The script prints `Stacks:` and `Copy:` before the diff, so check the names there. To use the names in the commands of this page, set these variables once per terminal. They give the unsuffixed names when `DEPLOYMENT_NAME=none`.
 
@@ -42,7 +42,7 @@ AUDIT_LOG_GROUP=/ask-hiba/audit-retrieval${SUFFIX:+-$SUFFIX}
 What a copy shares and what it costs:
 
 - Each copy costs money on its own: a Knowledge Base, an S3 Vectors index, Lambda functions, state machines, a dashboard, alarms and the model calls of its questions. Delete a copy when its branch is merged ([Delete a copy](#delete-a-copy)).
-- Each copy has its own settings, its own daily question cap and its own monthly and daily budgets, because each copy sets them in its own `$CTX`. The budgets keep the filter `user:project$ask-hiba`, so the budget of every copy sees all tagged spend of the account, not only its own. The Spend stop of 1 copy can therefore engage because of the spend of another copy. This is a known effect and the filter does not change.
+- Each copy has its own settings, its own daily question cap and its own monthly and daily budgets, because each copy sets them in its own `$CTX`. The budgets keep the filter `user:project$ask-hiba`, so the budget of every copy sees all tagged spend of the account, not only its own. The Spend stop of 1 copy can therefore engage because of the spend of another copy.
 - An account holds 1 AWS-services Cost Anomaly monitor. The first copy creates it. Every other copy needs `--context anomalyMonitorArn=<arn of that monitor>` in its `$CTX`, or its deploy fails with "Limit exceeded" (the pre-deploy check reports this). Do not delete the copy that created the monitor while other copies subscribe to it.
 - Bedrock model invocation logging (context `invocationLogging`) is a setting of the account, not of a copy. Only 1 copy at a time can own it.
 - A copy starts with an empty corpus. Run a sync in each copy that needs documents.
@@ -165,7 +165,7 @@ In order to stop paying for a copy whose branch is merged or abandoned, tear dow
 
 ## When a deploy fails on an export in use
 
-In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read. An example is the SystemStateTable, the DynamoDB table that holds the system state (CDK id `FreshnessTable`), after a key change. The full message is:
+In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read. An example is the system state table, the DynamoDB table that holds the system state (CDK id `FreshnessTable`), after a key change. The full message is:
 
 ```text
 Cannot update export AskHibaIngestionStack:ExportsOutputRef<name> as it is in use by AskHibaRetrievalStack
@@ -175,7 +175,7 @@ CloudFormation refuses the change and rolls `AskHibaIngestionStack` back, so not
 
 The recovery below is for dev only. In the production account, stop and report, as the [deployment guide](deployer-guide.md) describes.
 
-1. Check the Spend stop, the stop that makes HIBA block every question when spend is too high. A replaced SystemStateTable starts without it.
+1. Check the Spend stop, the stop that makes HIBA block every question when spend is too high. A replaced system state table starts without it.
 
    ```bash
    SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
@@ -277,7 +277,7 @@ Any other result means a real fault, and these are the common ones:
 
 - A transport error or a `status=404` means that the URL is wrong or the stack is not ready.
 - A `status=429` means that the daily question cap is spent, so wait for the next UTC day.
-- A `status=403` means that something in front of the API refuses the request, so report it. API Gateway itself has no IP allowlist, so a 403 with no body comes from a proxy in front of it.
+- A `status=403` means that something in front of the API refuses the request, so report it.
 - When `grounded answer is NOT refused` fails with "the endpoint ANSWERED and chose to refuse", the index holds no page that answers the question. For the sample corpus, the Knowledge Base ingestion job, which copies the sample documents into the index, did not complete. [Set up a new dev account](new-dev-account.md) starts that job in the step "Index the sample corpus, then run the quick check". For a source, no sync completed.
 - A `status=502` with a `traceId` on the `response v2 envelope present` line means that the API ran and a step failed. The audit record for that `traceId` names the step in `errorKind` and the cause in `errorDetail`:
 
@@ -379,6 +379,6 @@ In order to read documentation under the API address, the retrieval stack upload
      --query 'Parameters[].[Name,Value]' --output table
    ```
 
-4. Run `node scripts/check-docs.mjs --url <docs-url>` against the returned docs URL. It checks the redirect, every generated file's bytes, response media types, and missing-object handling. Open the URL in a browser and check nested navigation, search, images and fonts. Run the query quick check with the new session header as described above. These requests incur API Gateway and S3 charges.
+4. Run `node scripts/check-docs.mjs --url <docs-url>` against the returned docs URL. It checks the redirect, every generated file's bytes, response media types, and missing-object handling. Open the URL in a browser and check nested navigation, search, images and fonts. Run the [quick check](#quick-check). These requests incur API Gateway and S3 charges.
 
 Re-supply `--context docsSite=true` on subsequent deploys to keep the routes. Omitting it removes the docs integration. In dev, removing the construct empties its bucket. Production retains the bucket for explicit cleanup.

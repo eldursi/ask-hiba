@@ -1,6 +1,6 @@
 # Rebuild the production stacks under the service name
 
-This procedure replaces the legacy production stacks with the service-prefixed stacks. It has downtime and does not migrate conversations, feedback, audit records, question counters or source state. The Owner chooses which retained resources stay and approves the deletion and the new deployment diff. A person handles every source token.
+Production runs the legacy stacks `RagDocsStack`, `RagRetrievalStack` and `RagIngestionStack`. This procedure deletes them and deploys `AskHibaIngestionStack` and `AskHibaRetrievalStack`. It has downtime and does not migrate conversations, feedback, audit records, question counters or source state. The Owner chooses which retained resources stay and approves the deletion and the new deployment diff. A person handles every source token.
 
 Do not start deletion until the new code passes the green checkpoint, the documentation artifact is available, the Backstage configuration change is ready, and the dev deployment checks pass. The production deployment route remains the protected manual GitLab pipeline. The AWS administrator performs deletion with the CloudFormation API; the deploy identity cannot delete stacks.
 
@@ -20,7 +20,7 @@ Do not start deletion until the new code passes the green checkpoint, the docume
 ## Delete and rebuild
 
 1. Start the maintenance window, stop new Backstage requests, set the Spend stop and disable the import schedules. Wait for every sync and Knowledge Base ingestion job to finish. Use the source and sync procedures in [Operations](../operations.md#stop-the-sync). Rebuilding the system state table resets the Daily question cap counters and the Spend stop, so the new deployment needs an explicit readiness check before user access opens.
-2. Disable termination protection, then delete each existing legacy stack in the array's order. Wait for each deletion before starting the next:
+2. Disable termination protection, then delete each existing legacy stack in the array's order. Wait for each deletion before starting the next. The order is not checked against the legacy stack dependencies, so read the stack events if a deletion fails on a dependency:
 
    ```bash
    for OLD_STACK in "${LEGACY_STACKS[@]}"; do
@@ -37,10 +37,10 @@ Do not start deletion until the new code passes the green checkpoint, the docume
 5. Run a full sync of each configured source, wait for indexing to complete, and check one cited answer. Confirm fresh source records and the desired Spend stop setting. Kept orphaned stores are not attached to the new stacks.
 6. Confirm the new SNS email subscription. The topic display name is `ask-hiba-ops-alerts`; its physical topic name is generated. Send the alarm test described in [Release checks](../release-checks.md) and confirm delivery.
 7. Read the 2 SSM URL parameters. Verify docs with `node scripts/check-docs.mjs --url <docs-url>` using the deployed site build, and inspect navigation, search and fonts in a browser.
-8. Update the Backstage plugins, `askHiba` configuration key and query URL value together. Check a new question and a follow-up through `x-ask-hiba-session-id`, then let the Owner open user access after the existing authentication and evaluation requirements are settled.
+8. Update the Backstage plugins, `askHiba` configuration key and query URL value together. Check a new question and a follow-up through `x-ask-hiba-session-id`, then run the live checks in [Release checks](../release-checks.md). We do not know which live checks ran in the legacy production stacks, so treat all of them as checks to run after the rebuild. The Owner opens user access after the existing authentication and evaluation requirements are settled.
 
 ## Recovery and dev rehearsal
 
 Before deletion, cancelling the cutover leaves the running stacks and their data in place. After deletion, redeploying a code revision alone does not restore retained tables, buckets or a Knowledge Base to stack ownership. This repository has no tested resource-import recovery procedure. If the new deployment fails, keep access closed, retain the inventory and stack events, and stop for the Owner's recovery decision. A rebuild of the legacy revision requires its approved CI configuration, source credentials and a full sync, and does not restore deleted feedback or conversations.
 
-For dev rehearsal, use a checkout of the legacy revision and its recorded deployment name to follow [Tear down the dev stacks](../operations.md#tear-down-the-dev-stacks). That procedure handles data-source deletion policies and the vector index. The old helper has no destroy mode. Calculate the legacy suffix with that revision's helper; long branch names use different suffixes under the 16-character limit. Destroy the old docs stack if present. Then return to this code, build the site and deploy through `deploy-dev.sh` with `docsSite=true`. Read both scoped parameters, run the docs verifier, inspect the site in a browser, and check query, feedback and a follow-up with the renamed header.
+For dev rehearsal, use a checkout of the legacy revision and its recorded deployment name to follow [Tear down the dev stacks](../operations.md#tear-down-the-dev-stacks). That procedure handles data-source deletion policies and the vector index. Read the legacy revision's helper to see whether it has a destroy mode; this page does not confirm one. Calculate the legacy suffix with that revision's helper; long branch names use different suffixes under the 16-character limit. Destroy the old docs stack if present. Then return to this code, build the site and deploy through `deploy-dev.sh` with `docsSite=true`. Read both scoped parameters, run the docs verifier, inspect the site in a browser, and check query, feedback and a follow-up with the renamed header.

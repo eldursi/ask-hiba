@@ -109,7 +109,7 @@ p.arrow([(1292, 466), (1308, 466)], "data")
 # Source lock.
 p.box(440, 915, 810, 80, stroke="#C925D1", width=2)
 p.icon("AmazonDynamoDB", 452, 927)
-p.text(520, 935, ["Amazon DynamoDB SystemStateTable, per source: Source lock lock#<source>",
+p.text(520, 935, ["Amazon DynamoDB FreshnessTable, per source: Source lock lock#<source>",
                   "AcquireSourceLock takes it: owner import#<run>, expiry start + 45,000 s; the importer checks it before each state write",
                   "MarkLockDraining sets draining and drainUntil; ReleaseSourceLock deletes it; after RequestSent it stays for IndexSource"],
        size=13, weight="first-bold", gap=19)
