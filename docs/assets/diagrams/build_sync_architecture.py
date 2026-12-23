@@ -182,7 +182,7 @@ arrow([(1189, 566), (1189, 588)], "control")
 for y, src in ((250, "gitlab"), (575, "confluence")):
     execution(1280, y, 270, 275, "IndexSource execution", f"run {src}-<import id>")
     chip(1290, y + 58, 250, 38, ["AcceptIndexRequest (Lambda)", "check request, move lock to index#"])
-    chip(1290, y + 104, 250, 52, ["StartIngestionJob,", "SaveJobIdOnLock; busy: native retry", "3 x 300 s; then WaitJob, GetJob"])
+    chip(1290, y + 104, 250, 52, ["StartIngestionJob,", "SaveJobIdOnLock; busy: native retry", "10 x, to 30 min; then WaitJob, GetJob"])
     chip(1290, y + 162, 250, 52, ["FinaliseResult (Lambda)", "commit Last complete sync and", "release lock in 1 transaction"])
     text(1292, y + 228, ["commits only after a clean job and a", "complete import; else releases the lock"], size=11, color=MUTED, gap=13)
     text(1292, y + 254, ["failure: 1 email; an uncertain start", "keeps the lock until the next import"], size=11, color=MONITOR, gap=13)

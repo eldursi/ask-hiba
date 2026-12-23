@@ -167,6 +167,19 @@ describe('IndexSource', () => {
     expect(states(r).filter((s) => s === state)).toHaveLength(3);
   });
 
+  it('StartIngestionJob renders the capacity retry: 10 attempts, 60 s doubling, MaxDelaySeconds 1800, no jitter', () => {
+    expect(DEF.States.StartIngestionJob!.Retry).toEqual([
+      expect.objectContaining({
+        ErrorEquals: INDEX_CAPACITY_RETRY.errors,
+        MaxAttempts: 10,
+        IntervalSeconds: 60,
+        BackoffRate: 2,
+        MaxDelaySeconds: 1800,
+      }),
+    ]);
+    expect(DEF.States.StartIngestionJob!.Retry![0]).not.toHaveProperty('JitterStrategy');
+  });
+
   it('SaveJobIdOnLock retries only DynamoDB throttling and internal errors', () => {
     expect(DEF.States.SaveJobIdOnLock!.Retry!.map((r) => r.ErrorEquals)).toEqual([DYNAMO_LOCK_RETRY.errors]);
     let throttled = 2;
@@ -259,7 +272,7 @@ describe('IndexSource', () => {
       expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { error: 'startRejected' } });
     });
 
-    it('capacity refusals are retried natively (300 s apart); after the last, finalise decides on a release', () => {
+    it('capacity refusals are retried natively (10 retries, 60 s doubling to 30 min); after the last, finalise decides on a release', () => {
       const r = run(
         aws(failWith('StartIngestionJob', 'BedrockAgent.ConflictException'), 0, {
           status: 'released',

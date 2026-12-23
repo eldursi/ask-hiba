@@ -12,7 +12,7 @@ W, H = 1900, 1150
 p = Poster(W, H)
 p.header("Import Phase: Configured Content into the S3 Corpus",
          "1 ImportSource execution per source; 1 child execution per project or space; 3 endings",
-         "State names as in the synthesized ImportSource definition (ADR-0022, D-265)")
+         "State names as in the synthesized ImportSource definition (ADR-0022)")
 
 # Source systems outside AWS.
 p.text(85, 310, ["Source", "systems"], size=14, weight="bold", anchor="middle", color=MUTED)
@@ -94,7 +94,7 @@ p.chip(1602, 460, 256, 236, ["ImportFailed (Fail), 1 email", "drain 960 s, then 
                              "- AcquireSourceLock error", "- invalid result", "- every project or space unreadable",
                              "- send failed after 3 retries", "MarkLockDraining failed: no release;",
                              "the lock stays to expiry + 960 s"], fill="#FDECEA", stroke=RED)
-p.text(1602, 730, ["1 unreadable project or space keeps", "its documents: partial = true (D-74)"], size=12, color=MUTED, gap=15)
+p.text(1602, 730, ["1 unreadable project or space keeps", "its documents: partial = true"], size=12, color=MUTED, gap=15)
 
 # Data flow.
 p.arrow([(156, 360), (165, 360), (165, 244), (752, 244), (752, 371)], "data", "changes only, rate limited", at=(600, 244))

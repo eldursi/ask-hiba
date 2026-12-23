@@ -79,9 +79,18 @@ describe('sync timing', () => {
     expect(retryWaitSeconds(DYNAMO_LOCK_RETRY)).toBe(30);
   });
 
-  it('the bounded retriers: control Lambdas 14 s, sends 35 s, capacity refusals 900 s', () => {
-    expect([CONTROL_RETRY, SEND_RETRY, INDEX_CAPACITY_RETRY].map(retryWaitSeconds)).toEqual([14, 35, 900]);
+  it('the bounded retriers: control Lambdas 14 s, sends 35 s, capacity refusals 10,860 s', () => {
+    expect([CONTROL_RETRY, SEND_RETRY, INDEX_CAPACITY_RETRY].map(retryWaitSeconds)).toEqual([14, 35, 10_860]);
     expect(CONTROL_RETRY.errors).not.toContain('States.ALL');
+  });
+
+  it('INDEX_CAPACITY_RETRY: 10 attempts, 60 s doubling to at most 30 min, no jitter, inside the 24 h IndexSource timeout', () => {
+    expect(INDEX_CAPACITY_RETRY.maxAttempts).toBe(10);
+    expect(INDEX_CAPACITY_RETRY.interval?.toSeconds()).toBe(60);
+    expect(INDEX_CAPACITY_RETRY.backoffRate).toBe(2);
+    expect(INDEX_CAPACITY_RETRY.maxDelay?.toSeconds()).toBe(1_800);
+    expect(INDEX_CAPACITY_RETRY.jitterStrategy).toBeUndefined();
+    expect(retryWaitSeconds(INDEX_CAPACITY_RETRY)).toBeLessThan(SYNC_TIMING.indexTimeout.toSeconds());
   });
 
   // ADR-0025: the acceptance and finalisation Lambdas throw `TransientAwsError` for a throttled or failed AWS

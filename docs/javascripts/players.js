@@ -1473,7 +1473,7 @@ content-type: application/json
       what: "The index workflow (AWS Step Functions) starts 1 ingestion job for the source's data source. The Knowledge Base reads the changed files from the Corpus bucket, cuts them into chunks with semantic chunking (pieces of up to 512 tokens, split where the meaning changes), and turns each chunk into an embedding. The client token is a SHA-256 hash of the execution name, so a retry cannot start a second paid job.",
       data: 'StartIngestionJob dataSourceId=<id of the data source <kb name>-s3-gitlab-sem>\n  clientToken=SHA-256 of the execution name',
       code: '`infra/constructs/index-machine.ts`; `INDEX_CAPACITY_RETRY`',
-      stops: 'The Knowledge Base runs 1 job at a time. A busy refusal is retried 3 times, 300 seconds apart.',
+      stops: 'The Knowledge Base runs 1 job at a time. A busy refusal is retried up to 10 times, with waits from 60 seconds doubling to 30 minutes.',
     },
     vectors: {
       n: ['kb', 'vec'],

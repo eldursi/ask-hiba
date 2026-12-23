@@ -12,7 +12,7 @@ W, H = 1900, 1150
 p = Poster(W, H)
 p.header("Index Phase: From Index Request to Last Complete Sync",
          "1 shared queue; 1 IndexSource run per index request; 1 active ingestion job per Knowledge Base",
-         "State names as in the synthesized IndexSource definition (ADR-0022, D-265)")
+         "State names as in the synthesized IndexSource definition (ADR-0022)")
 
 # The import phase, outside this picture.
 p.box(14, 410, 142, 70, stroke=EXEC, width=2, dash="8 5")
@@ -39,7 +39,7 @@ p.panel(510, 158, 760, 744, "IndexSource - 1 run per index request", "1 reusable
 for y, src in ((250, "gitlab"), (590, "confluence")):
     p.execution(520, y, 740, 300, "IndexSource run", f"run {src}-<importId>, 1 per index request")
     p.chip(530, y + 58, 220, 55, ["AcceptIndexRequest", "acceptance Lambda: moves", f"lock#{src} import# to index#"])
-    p.chip(765, y + 58, 230, 55, ["StartIngestionJob", "Conflict, Quota, Throttling:", "retried 3 x 300 s"])
+    p.chip(765, y + 58, 230, 55, ["StartIngestionJob", "Conflict, Quota, Throttling:", "retried 10 x, 60 s to 30 min"])
     p.chip(1010, y + 58, 240, 55, ["SaveJobIdOnLock", f"saves indexJobId on lock#{src}", "(DynamoDB updateItem)"])
     p.chip(1010, y + 128, 240, 55, ["WaitJob 60 s, then GetJob", "until COMPLETE, FAILED or", "STOPPED; no poll limit"])
     p.chip(765, y + 128, 230, 55, ["CheckJobAndOutcome", "an ended job goes to", "FinaliseResult, then its outcome"])

@@ -12,7 +12,7 @@ W, H = 1900, 1150
 p = Poster(W, H)
 p.header("Answer Generation: One Question to One Grounded Answer",
          "Backstage plugin, API Gateway, 1 query Lambda run: fixed steps, 1 search, 1 answer check",
-         "Steps in answer path order (src/modules/answer-path/answer-path.ts). No Knowledge Base call on the question path (D-235).",
+         "Steps in answer path order (src/modules/answer-path/answer-path.ts). No Knowledge Base call on the question path.",
          execution_key=False)
 
 # Outside AWS.
@@ -33,7 +33,7 @@ p.text(259, 563, ["AWS Lambda QueryFn", "Node 24, 25 s, 512 MB,", "reserved conc
 p.arrow([(156, 300), (180, 300), (180, 267), (203, 267)], "control", "POST /query", at=(85, 385))
 p.arrow([(227, 289), (227, 396)], "control")
 p.arrow([(227, 518), (227, 548)], "control")
-p.pill(205, 690, 272, "No agent loop (D-142)")
+p.pill(205, 690, 272, "No agent loop")
 p.text(212, 750, ["1 question: 1 search and 1 answer,", "then 1 grounding check. No retry loop."], size=12, color=MUTED, gap=15)
 p.arrow([(227, 594), (227, 650), (500, 650), (500, 276), (523, 276)], "control", "1 run per question", at=(370, 650))
 

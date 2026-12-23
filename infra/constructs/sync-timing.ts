@@ -126,16 +126,21 @@ export const SEND_RETRY: RetryProps = {
   backoffRate: 2,
   jitterStrategy: JitterType.FULL,
 };
-/** StartIngestionJob refusals that prove no job started (the AWS sample waits 300 s). */
+/**
+ * StartIngestionJob refusals that prove no job started. A Knowledge Base runs 1 ingestion job at a time, so the
+ * retry waits for the other source's job: 10 retries, waits of 60 s doubling to at most 30 min (60, 120, 240,
+ * 480, 960, then 1,800 s 5 times), 10,860 s in total, inside the 24 h IndexSource timeout.
+ */
 export const INDEX_CAPACITY_RETRY: RetryProps = {
   errors: [
     'BedrockAgent.ConflictException',
     'BedrockAgent.ServiceQuotaExceededException',
     'BedrockAgent.ThrottlingException',
   ],
-  maxAttempts: 3,
-  interval: Duration.seconds(300),
-  backoffRate: 1,
+  maxAttempts: 10,
+  interval: Duration.seconds(60),
+  backoffRate: 2,
+  maxDelay: Duration.minutes(30),
 };
 /** GetIngestionJob errors that the next 60 s poll retries (ADR-0022): no immediate retry. */
 export const TRANSIENT_INDEX_READ_ERRORS = [

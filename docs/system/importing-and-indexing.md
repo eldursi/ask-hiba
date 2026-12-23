@@ -162,7 +162,7 @@ The queue does not make the 2 sources take turns on the Knowledge Base. Bedrock 
 
 ### How the index run works
 
-In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base, so Bedrock refuses a second concurrent start and IndexSource retries 3 times, 300 s apart. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"ask-hiba sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)). The queue is described in [The index request queue](sync-reference.md#the-index-request-queue).
+In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base, so Bedrock refuses a second concurrent start and IndexSource retries up to 10 times, with waits from 60 s doubling to at most 30 minutes, which is about 3 hours in total. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"ask-hiba sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)). The queue is described in [The index request queue](sync-reference.md#the-index-request-queue).
 
 ??? example "The consumer starts IndexSource, which owns the source lock and runs the ingestion job"
 
@@ -181,7 +181,7 @@ In order to index imported documents and advance the last complete sync, a consu
         IS->>AC: AcceptIndexRequest - check the request, move lock#n from import#id to index#name
         Note over IS,AC: LockLost, RequestRejected or a Lambda error after 3 retries - NotifyIndexFailed, IndexFailed
         IS->>KB: StartIngestionJob - ClientToken SHA-256 of the run name
-        Note over IS,KB: Conflict, ServiceQuotaExceeded or Throttling - native retry 3 times, 300 s apart. Any start error that remains goes to FinaliseResult
+        Note over IS,KB: Conflict, ServiceQuotaExceeded or Throttling - native retry up to 10 times over about 3 hours, 60 s doubling to 30 minutes. Any start error that remains goes to FinaliseResult
         IS->>DDB: SaveJobIdOnLock - save indexJobId on lock#n
         Note over IS,DDB: a failed save - NotifyIndexFailed, IndexFailed, the lock is kept
         loop until terminal - no poll limit
