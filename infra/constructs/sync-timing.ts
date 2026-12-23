@@ -46,7 +46,7 @@ export const IMPORT_LOCK = Duration.seconds(
 /** Index ownership: the IndexSource start + its timeout. */
 export const INDEX_LOCK = SYNC_TIMING.indexTimeout;
 
-/** A steady-state run is under 1 h. The freshness alarm window derives from this (section 6.3). */
+/** The time allowed for 1 healthy run; the freshness alarm window adds it to the longest schedule gap. */
 export const HEALTHY_RUN_HOURS = 4;
 
 // When each ImportSource schedule runs, UTC. 2 runs a day: 1 missed run never ages the index past
