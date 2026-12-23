@@ -1,7 +1,6 @@
 // Architecture test: the /query edge shape, so the REST API and the query Lambda
 // config cannot drift silently.
 import { describe, it, expect } from 'vitest';
-import { API_PROTECTION_MODES } from '../../contracts/query-settings.js';
 import { queryLambda, synthRetrieval as synth } from '../support/synth.js';
 
 describe('architecture: /query REST API edge', () => {
@@ -15,18 +14,20 @@ describe('architecture: /query REST API edge', () => {
     });
   });
 
-  // The API is public by owner decision. This pins that decision: no resource policy,
+  // ADR-0020 defers API authentication. This pins that decision: no resource policy,
   // no IP condition, so a restored allowlist (or a half-removed one) fails here and must come with
-  // a new ADR. The protection modes keep this: `secret-header` is checked in the Lambda, not in a policy.
+  // an ADR change.
   it('synthesizes the REST API with no resource policy', () => {
     const apis = Object.values(synth().findResources('AWS::ApiGateway::RestApi')) as any[];
     expect(apis).toHaveLength(1);
     expect(apis[0].Properties).not.toHaveProperty('Policy');
   });
 
-  // A third mode needs a new ADR. What each mode synthesizes is pinned in api-protection.test.ts.
-  it('has exactly the none and secret-header API protection modes', () => {
-    expect(API_PROTECTION_MODES).toEqual(['none', 'secret-header']);
+  it('creates no API credential resources or query Lambda layers', () => {
+    const template = synth();
+    template.resourceCountIs('AWS::SecretsManager::Secret', 0);
+    template.resourceCountIs('AWS::ApiGateway::Authorizer', 0);
+    expect(queryLambda(template).Properties).not.toHaveProperty('Layers');
   });
 
   // The query Lambda must give up before API Gateway's integration timeout.

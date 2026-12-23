@@ -32,7 +32,6 @@
     "request/disallowed-origin",
     "request/unsupported-media-type",
     "request/malformed",
-    "request/forbidden",
     "request/rate-limited"
   ]
 }

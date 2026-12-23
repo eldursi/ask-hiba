@@ -7,8 +7,8 @@ This folder holds a Bruno collection of 8 requests that call the HIBA API and ch
 | Path | What it holds |
 |---|---|
 | `ask-hiba/` | The collection: open this folder in Bruno, or run `bru run --env dev` inside it |
-| `ask-hiba/collection.bru` | The header every request sends, `x-rag-shared-secret: {{sharedSecret}}` |
-| `ask-hiba/environments/dev.bru` | The dev environment. `baseUrl` and `sharedSecret` stay empty in the file |
+| `ask-hiba/collection.bru` | The API routes, request bodies and response codes |
+| `ask-hiba/environments/dev.bru` | The dev environment. `baseUrl` stays empty in the file |
 | `ask-hiba/environments/template.bru` | The template to copy for another account, such as `prod.bru` |
 | `ask-hiba/*.bru` | 1 file per request, run in `seq` order. The `seq` numbers have no 6 |
 
@@ -16,7 +16,6 @@ This folder holds a Bruno collection of 8 requests that call the HIBA API and ch
 
 - Set `baseUrl` on your own machine to the `QueryApiEndpoint` stack output, with the trailing slash. Do not commit it.
 - Do not commit a copied environment such as `prod.bru`.
-- Set `sharedSecret` only in the Bruno app, as a secret variable. Do not write its value into any file in this repository.
 - Run `Query - grounded question` before the 2 feedback requests: it captures the `traceId` they send.
 - A run spends 4 questions of the daily question cap, and `Feedback - thumbs down` sends 1 email to the alarm inbox.
 

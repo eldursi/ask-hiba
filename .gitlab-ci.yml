@@ -61,7 +61,7 @@ backend:
       - cdk.out-cfn/*/*.template.json
     expire_in: 1 day
 
-# Synthesized CloudFormation template validation (eu-west-1 across default, configured and protected-eval contexts).
+# Synthesized CloudFormation template validation (eu-west-1 across default, configured and eval contexts).
 cfn-lint:
   stage: validate
   image: python:3.14

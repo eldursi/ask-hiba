@@ -8,7 +8,6 @@
 // the caller's IAM credentials (`logs:FilterLogEvents`). With EVAL_OBSERVATIONS_OUT set it writes
 // the observations document for the offline scorer and the AgentCore judges (`pnpm run eval:score`).
 //
-// API mode: this runner works against mode `none` only; in `secret-header` it gets 403.
 //
 // COST: every case is a real /query and counts against the org-wide daily cap (default 40), so a
 // run can consume most of the day; once the cap is gone the remaining cases come back 429, which

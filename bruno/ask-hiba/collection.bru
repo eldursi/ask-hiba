@@ -1,20 +1,12 @@
-headers {
-  x-rag-shared-secret: {{sharedSecret}}
-}
-
 docs {
   ask-hiba query API. Base URL is {{baseUrl}} and ends with a slash.
   1. POST {{baseUrl}}query takes { "text": string }.
   2. POST {{baseUrl}}feedback takes { "traceId": string, "verdict": "up" | "down" } and, optionally, "comment" (at most 2000
      characters) and "category": one of not-factually-correct, outdated, missing-source, other. A category with verdict
      "up", or any other value, is a 400.
-  3. Mode none (default): no auth, the API is public. Mode secret-header: every
-     request must send x-rag-shared-secret. The collection sends it from the environment variable sharedSecret
-     (empty by default, so mode none ignores it). Never commit the real value; set it in the Bruno
-     environment as a secret variable.
+  3. The API accepts requests without credentials.
   4. Each answered query spends 1 question of the org-wide daily cap (see docs/deploy/configuration-reference.md for its default and the production value).
-  5. Status codes: 200 answer or refusal, 400 request/malformed, 403 disallowed browser origin or
-     (mode secret-header) a missing or wrong secret (request/forbidden),
+  5. Status codes: 200 answer or refusal, 400 request/malformed, 403 disallowed browser origin,
      415 wrong content type, 429 cost/over-cap or cost/spend-stop,
      504 answering/timeout, 502 other backend failure.
   6. A refusal is a 200 with refused true. Every answer carries traceId and index.
@@ -22,6 +14,6 @@ docs {
   7. Contract: contracts/query-response.contract.json.
   8. Run "Query - grounded question" first: it captures traceId for the feedback request.
   9. Follow-up questions: an answer can carry sessionId. Send it back in the x-rag-session-id header
-      to continue the conversation. In mode secret-header it is a token signed for the x-rag-user that asked.
+      to continue the conversation.
       "Query - identifier" sends the sessionId captured by "Query - grounded question".
 }

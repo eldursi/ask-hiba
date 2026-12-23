@@ -22,10 +22,7 @@ In order to run the commands in "Check the AWS account", the identity needs the 
 
 In order to settle every value that does not follow from a rule, a person confirms these 11 items before anything else. If an agent prepares the deploy, send these 11 items to the Owner in one message and wait for the answers: an agent must not decide them itself. Each item fills the setting named after it.
 
-1. Decide whether you accept, in writing, that anyone who learns the API address can read every indexed page (`apiProtection`):
-   - If you record a written yes, use `none`, the default.
-   - Otherwise, use `secret-header`. The API then accepts only requests that carry the shared secret, which the Backstage backend plugin sends in the header `x-rag-shared-secret`.
-   - If the company protects its other APIs in another way, such as IAM, a private API or a login, stop and report. This repository has no third mode.
+1. Record, in writing, whether the company accepts that anyone who learns the API address can read every indexed page. API authentication requires a separate ticket. If the company requires authentication before deployment, stop and report.
 2. List each full GitLab project path to import, for example `acme/platform/handbook` (`gitlabProjects`). A group is not enough. The system needs at least one source, GitLab, Confluence or both, and a source you do not use stays unset.
 3. List each Confluence space key to import and note the site name, the part before `.atlassian.net` (`confluenceSpaces`). Skip this item if the company uses GitLab only.
 4. Confirm who creates the GitLab token and the Confluence token and puts them into AWS after the deploy, plus:
@@ -39,7 +36,7 @@ In order to settle every value that does not follow from a rule, a person confir
    - Which tags the runner has, and whether it accepts untagged jobs.
    - Whether the runner is protected, so that it runs only jobs on protected branches.
    - Whether the AWS credentials are protected CI/CD variables or the runner has its own AWS role (and if they are short-lived credentials, who refreshes them before each run of the 2 deploy jobs).
-10. Confirm who runs the Backstage deployment in every mode. After the deploy, the Backstage owner installs the 2 HIBA plugins in Backstage, sets the API URL in Backstage configuration and provides the demo page URL. In `secret-header` mode, the Backstage owner also configures the shared secret in Backstage.
+10. Confirm who runs the Backstage deployment. After the deploy, the Backstage owner installs the 2 HIBA plugins in Backstage, sets the API URL in Backstage configuration and provides the demo page URL.
 11. Confirm which sign-in (for example an IAM Identity Center group) may assume the read-only Owner AWS role created in [3. Verify and go live](hand-over.md#create-the-owners-aws-role).
 
 After the first sync completes, you also draft candidate questions from the indexed documents, approve each case and set pass marks from the first evaluation run, as [Company evaluation set](company-evaluation-set.md) describes. Every other value in this guide follows from a rule.
@@ -190,7 +187,6 @@ You edit only one file, `deployment/production.json`, and never put a token in i
     "numberOfResults": 12,
     "suppressDeprecated": true,
     "opsAlertEmail": "<ALERT_EMAIL>",
-    "apiProtection": "<none or secret-header>",
     "monthlyBudgetUsd": <MONTHLY_BUDGET>
   }
 }

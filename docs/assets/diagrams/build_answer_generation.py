@@ -1,7 +1,7 @@
 """Builds answer-generation.svg: one question on AWS, from the Backstage plugin to the audit record.
 
 Labels follow src/modules/answer-path/answer-path.ts (step order), src/compose.ts, src/implementations/**,
-infra/retrieval-stack.ts, infra/constructs/query-api-construct.ts and infra/api-protection.ts.
+infra/retrieval-stack.ts and infra/constructs/query-api-construct.ts.
 Run: python3 docs/assets/diagrams/build_answer_generation.py (PNG: see poster.py).
 """
 from __future__ import annotations
@@ -26,9 +26,7 @@ p.panel(190, 158, 300, 744, "Entry", "1 API, 1 query Lambda")
 p.icon("AmazonAPIGateway", 205, 245, 44)
 p.text(259, 260, ["Amazon API Gateway", "REST, REGIONAL, stage prod", "POST /query, POST /feedback", "3 req/s, burst 10"],
        size=13, weight="first-bold", gap=16)
-p.chip(205, 400, 272, 118, ["apiProtection (CDK context)", "none (default, ADR-0020): no", "authentication",
-                            "secret-header (ADR-0020): only", "requests with x-rag-shared-secret;",
-                            "Secrets Manager ProxySecret"])
+p.chip(205, 400, 272, 118, ["API access (ADR-0020)", "Public endpoint", "No credential check", "Authentication: separate ticket", "Backstage retains host sign-in"])
 p.icon("AWSLambda", 205, 550, 44)
 p.text(259, 563, ["AWS Lambda QueryFn", "Node 24, 25 s, 512 MB,", "reserved concurrency 20"], size=13, weight="first-bold",
        gap=16)
@@ -41,7 +39,7 @@ p.arrow([(227, 594), (227, 650), (500, 650), (500, 276), (523, 276)], "control",
 
 # The answer path steps.
 p.panel(510, 158, 720, 744, "QueryFn: the steps of 1 question", "Every question takes the same steps")
-A = [(245, 62, ["1  API entry checks", "secret-header mode: x-rag-shared-secret;", "origin, content type, body"]),
+A = [(245, 62, ["1  API entry checks", "origin, content type, body"]),
      (321, 62, ["2  Freshness check", "SystemStateTable: index age from", "Last complete syncs; stale over 48 h"]),
      (397, 62, ["3  Cost guard", "SystemStateTable: Spend stop (strong", "read), then 1 conditional day counter"]),
      (473, 47, ["4  Open the Conversation", "ConversationTable: the last 6 turns"])]

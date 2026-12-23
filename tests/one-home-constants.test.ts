@@ -42,8 +42,6 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   // The header names: home contracts/http-headers.ts (the Backstage plugin, its own workspace, repeats them)
   ['infra/constructs/query-api-construct.ts', "'x-rag-session-id'"],
   ['src/implementations/serving/lambda-handler.ts', "'x-rag-session-id'"],
-  ['src/implementations/serving/lambda-handler.ts', "'x-rag-user'"],
-  ['src/implementations/serving/lambda-handler.ts', "'x-rag-shared-secret'"],
   // The corpus layout and the allowlist file names: home contracts/runtime-constants.ts. Infra writes the IAM
   // patterns and the bundle; ingestion writes the keys and reads the files.
   ['infra/config.ts', "'gitlab/'"],

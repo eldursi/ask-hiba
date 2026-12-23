@@ -62,7 +62,7 @@ The repository root and `frontend/` are independent pnpm install roots, each wit
 | TypeScript | `target ES2022`, `module` and `moduleResolution` `NodeNext`, `strict`, `noUnusedLocals` and `noUnusedParameters` | `tsconfig.json` |
 | Test runner | Vitest | `vitest.config.ts` |
 | Linter and formatter | Biome (`@biomejs/biome`), formatting and linting both workspaces with 1 tool. The root config enables Biome's recommended bug-catching rules and enforces `noRestrictedImports` (banning AWS SDK and CDK imports in the core, the modules and the ingestion core); an architecture test covers the rest of the layering. `frontend/biome.json` extends `../biome.json` and adds `a11y` and React hook rules (`useExhaustiveDependencies`, `useHookAtTopLevel`) | `biome.json`, `frontend/biome.json` |
-| CloudFormation linter | `cfn-lint` targeting `eu-west-1` across `default`, `configured` and `protected-eval` CDK contexts (`W3005` ignored for CDK `DependsOn` + `GetAtt`) | `.cfnlintrc.yaml`, `requirements.txt`, `scripts/lint-cfn.mjs` |
+| CloudFormation linter | `cfn-lint` targeting `eu-west-1` across `default`, `configured` and `eval` CDK contexts (`W3005` ignored for CDK `DependsOn` + `GetAtt`) | `.cfnlintrc.yaml`, `requirements.txt`, `scripts/lint-cfn.mjs` |
 | Infrastructure | AWS CDK v2; the app runs through `tsx`, with no compile step for synth | `cdk.json` |
 | Docs generator | Zensical, classic theme, Mermaid through `pymdownx.superfences`, `theme.font: false` | `mkdocs.yml`, `requirements.txt` |
 | CI | GitLab CI: 6 `validate` jobs, then the manual review and production deploy | `.gitlab-ci.yml`, [CI pipeline](ci-pipeline.md) |
@@ -79,7 +79,7 @@ pnpm run lint:cfn
 zensical build --strict
 ```
 
-`pnpm run check` runs Biome format check, the type check, Biome lint, the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `pnpm run lint:cfn` synthesises the `default`, `configured` and `protected-eval` CDK contexts and runs `cfn-lint` against `eu-west-1`. `zensical build --strict` is the only check of documentation links. Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
+`pnpm run check` runs Biome format check, the type check, Biome lint, the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `pnpm run lint:cfn` synthesises the `default`, `configured` and `eval` CDK contexts and runs `cfn-lint` against `eu-west-1`. `zensical build --strict` is the only check of documentation links. Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
 
 For a change to `ingestion/`, `pnpm run test:coverage:ingestion` prints a line and branch coverage table. The target is 90 %; the config only reports coverage and enforces no threshold.
 

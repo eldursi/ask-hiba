@@ -11,12 +11,5 @@ export interface Config {
      * A value below 1 stops the plugin at start.
      */
     timeoutMs?: number;
-    /**
-     * The value of the RAG API's shared secret (`apiProtection: secret-header`). When set,
-     * the plugin sends it as the `x-rag-shared-secret` header on every call. Set it from the
-     * environment, for example `sharedSecret: ${RAG_SHARED_SECRET}`; never commit the value.
-     * @visibility secret
-     */
-    sharedSecret?: string;
   };
 }

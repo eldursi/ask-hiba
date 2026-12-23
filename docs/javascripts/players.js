@@ -330,7 +330,7 @@
         w: 300,
         h: 62,
         t: 'Backstage backend plugin',
-        s: 'hashes the user id, limits questions per user',
+        s: 'checks sign-in and limits total questions in flight',
         c: 'purple',
       },
       {
@@ -521,7 +521,6 @@
     ],
   };
   const REQ = `POST /query
-x-rag-user: 3f1c…(SHA-256 of the Backstage user)
 x-rag-session-id: <the sessionId of the last answer, on a follow-up>
 content-type: application/json
 
@@ -540,7 +539,7 @@ content-type: application/json
       n: ['be'],
       e: ['ui>be'],
       title: 'The Backstage backend adds identity and limits',
-      what: 'The backend plugin forwards the question. It adds a SHA-256 hash of the user (a one-way fingerprint, so the user name never leaves Backstage) and the session id on a follow-up. It also applies limits: each user can have 1 unanswered question at a time and send a burst of 5, then 10 per minute, and the backend handles at most 18 unanswered questions in total.',
+      what: 'The backend plugin checks the Backstage sign-in and forwards the question and session ID on a follow-up. It handles at most 18 unanswered questions in total per backend process.',
       data: REQ,
       code: '`frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`; `frontend/packages/backstage-plugin-rag-backend/src/limiter.ts` `createQueryLimiter`',
       stops: 'Over a limit: 429. API unreachable: 502. No answer in 35 seconds: 504.',
@@ -550,7 +549,7 @@ content-type: application/json
       e: ['be>apigw'],
       title: 'API Gateway receives the request',
       what: 'API Gateway receives the request on a public REST API, and in the default mode, `none`, it checks nothing. The stage throttles requests to 3 per second with a burst of 10, so a sudden run of requests cannot use up the cost cap.',
-      code: '`infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`; `infra/api-protection.ts` `MODES`',
+      code: '`infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`',
       stops: 'Over the throttle: 429, which the chat shows as "HIBA is busy".',
     },
     entry: {

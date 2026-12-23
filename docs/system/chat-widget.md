@@ -4,7 +4,7 @@ In order to let employees ask HIBA questions from any page of Backstage, the doc
 
 ## The frontend and backend plugins
 
-Backstage loads a plugin in 2 halves, one in the browser and one in its Node.js backend, and we follow that convention with 2 packages. The backend half is needed because the browser must not hold the API URL or, in `secret-header` mode (the API protection mode in which the API accepts only requests that carry a shared secret), the shared secret, and because the questions are limited per user on the server.
+Backstage loads a plugin in 2 halves, one in the browser and one in its Node.js backend. The backend keeps the API URL in server configuration, checks the Backstage sign-in, applies the shared in-flight limit and handles upstream timeouts and cancellation.
 
 - The frontend plugin is the chat itself. It holds the HTTP client, the view-model (the code that turns an API reply into the text the reader sees) and the React components. The view-model tests need no browser.
 - The backend plugin runs inside the Backstage backend. The browser calls it, and it calls the HIBA API.
@@ -20,23 +20,23 @@ The chat code lives in the frontend plugin and needs no extra package, so no fur
 
 ## Why the backend plugin exists
 
-The backend plugin does the work that the browser cannot do or must not do. Most of it applies in the default API protection mode `none`, and 2 things apply only in mode `secret-header`: the shared secret and the binding of each conversation to the user.
+The backend plugin checks the signed-in user credential and forwards requests to the AWS API. API authentication remains a separate ticket.
 
-In both modes, the plugin does 5 things:
+The plugin does 5 things:
 
 1. It calls the API from server to server. In production we list no browser origin as allowed in `allowedOrigins`, so the API accepts no cross-origin call from a browser, and API Gateway, the AWS service in front of the API, has no CORS route. The frontend plugin talks only to its own Backstage backend, and the API URL never reaches the code the browser loads.
 2. It checks the Backstage sign-in. Only a signed-in user gets through. The plugin builds new headers, so nothing the browser sent reaches the API, including its `Origin`, `Cookie` and `Authorization` headers.
-3. It limits questions on `/query`. Each user has a limit on questions in flight and on questions a minute, and all users together have a limit on questions in flight that is below the reserved slots, the number of copies of the query Lambda (the function that answers questions) that we let run at once. Therefore one user with several tabs cannot take all of them, and some slots stay free for other callers. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the values. Over a limit, the plugin answers 429 with `Retry-After: 5`. The counts live in memory, per backend process.
+3. It limits questions in flight on `/query` across all users, leaving some Lambda slots free for other callers. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the values. At capacity, the plugin answers 429 with `Retry-After: 5`. Each backend process keeps its own count.
 4. It retries once when API Gateway reports a throttle. When all reserved slots are busy, API Gateway answers 500 with its own body, and the query Lambda never ran, so nothing counted the question against the Daily question cap. The plugin waits 1 to 2 seconds and tries again. A second throttle answer becomes 503 with `Retry-After: 5`.
 5. It aborts the API call when the browser tab closes. API Gateway does not stop a Lambda that already runs, so the question keeps counting in the plugin's limit on questions in flight across all users for 30 seconds. The plugin also stops waiting at its deadline.
 
-When the API requires a shared secret (mode `secret-header`), the plugin does 2 more things. It adds the secret, which must stay on the Backstage server, because a secret inside the code the browser loads is public. The plugin also sends a hashed user id, and the API trusts it and binds each conversation to that user. [Answering](answering.md#api-protection-modes) explains both modes.
+The AWS API accepts direct requests without credentials, as [API access](answering.md#api-access) describes.
 
 | What | Where |
 |---|---|
 | Sign-in check | `httpAuth.credentials(req, { allow: ['user'] })` in `router.ts` |
 | Deadline | `rag.timeoutMs`, default `DEFAULT_TIMEOUT_MS` |
-| Headers sent | `x-rag-user` (SHA-256 of the user entity ref), `x-rag-session-id` on `/query` only, `x-rag-shared-secret` when `rag.sharedSecret` is set |
+| Headers sent | `content-type: application/json`; `x-rag-session-id` on `/query` follow-ups only |
 | Production origins | `allowedOrigins: []` in `deployment/production.json` |
 
 ## Layout

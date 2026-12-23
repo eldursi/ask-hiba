@@ -4,19 +4,11 @@ import type { HttpAuthService, LoggerService, RootConfigService, UserInfoService
 import { BUSY_TEXT, busy, createQueryLimiter, type QueryLease } from './limiter.js';
 
 // The outgoing headers. Every change to what the plugin sends the API happens in this file.
-/** Sent with the value of `rag.sharedSecret` when it is set: the API's `secret-header` mode checks it. */
-const SHARED_SECRET_HEADER = 'x-rag-shared-secret';
-/**
- * The session id the last answer returned, copied from the browser request on `/query` only and
- * never logged. In API mode `secret-header` the API binds the session to `x-rag-user`, so another
- * user's id starts a new session; in mode `none` whoever holds the id can continue it.
- */
+/** The previous answer's session id, copied from the browser on `/query` only and never logged. */
 const SESSION_HEADER = 'x-rag-session-id';
-/** A SHA-256 of the signed-in Backstage user entity ref: correlation only, never trust. */
-const USER_HEADER = 'x-rag-user';
 
 /** The config reads the router needs; `RootConfigService` satisfies it. */
-export type RagRouterConfig = Pick<RootConfigService, 'getString' | 'getOptionalString' | 'getOptionalNumber'>;
+export type RagRouterConfig = Pick<RootConfigService, 'getString' | 'getOptionalNumber'>;
 
 /** Services and settings for {@link createRouter}. */
 interface RagRouterOptions {
@@ -137,8 +129,6 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       `rag.timeoutMs ${timeoutMs} is not supported (allowed: a whole number from 1 to ${MAX_TIMEOUT_MS} milliseconds)`,
     );
   }
-  // For the API's secret-header mode. A Backstage secret: never logged.
-  const sharedSecret = config.getOptionalString('rag.sharedSecret');
   const limiter = createQueryLimiter();
 
   const forward = async (route: Route, req: express.Request, res: express.Response): Promise<void> => {
@@ -150,8 +140,6 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     res.on('close', () => {
       if (res.writableFinished) return;
       clientGone.abort();
-      // Free the user at once: the chat client aborts the old question when the user asks a new one.
-      lease?.releaseUserOnce();
     });
 
     const credentials = await httpAuth.credentials(req, { allow: ['user'] });
@@ -160,17 +148,16 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     // A fresh header set: the caller's Origin, Cookie and Authorization are never forwarded.
     // The hash keeps names out of API logs.
     const user = createHash('sha256').update(userEntityRef).digest('hex');
-    const headers: Record<string, string> = { 'content-type': 'application/json', [USER_HEADER]: user };
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
     if (route === '/query') {
       const sessionId = req.header(SESSION_HEADER);
       if (sessionId) headers[SESSION_HEADER] = sessionId;
     }
-    if (sharedSecret) headers[SHARED_SECRET_HEADER] = sharedSecret;
 
     // Closed during the sign-in check: nothing was sent, so take no slot.
     if (clientGone.signal.aborted) return;
     if (route === '/query') {
-      const admitted = limiter.admit(user);
+      const admitted = limiter.admit();
       if (!admitted.allowed) {
         logger.info('rag request limited', { user, route, status: admitted.outcome.status });
         res
@@ -188,7 +175,6 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       outcome = await callWithRetry(route, headers, req.body, clientGone.signal);
     } finally {
       if (lease) {
-        lease.releaseUserOnce();
         // Closed or timed out: the Lambda may still run, so keep its place in the total.
         const keepSlotMs = clientGone.signal.aborted || outcome?.type === 'timed-out' ? LAMBDA_MAY_RUN_MS : 0;
         lease.finishTotal(keepSlotMs);
@@ -265,13 +251,12 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       };
     } catch (err) {
       // A client abort is not an upstream failure. Only names and codes are logged: never the
-      // question, the secret or an error message, which can carry a URL.
+      // question or an error message, which can carry a URL.
       if (clientGone.aborted) return { type: 'aborted' };
       const failure = deadline.aborted ? 'timeout' : err instanceof SyntaxError ? 'invalid-body' : 'unreachable';
       const cause = isRecord(err) && isRecord(err.cause) ? err.cause : {};
       const code = cause.code;
       logger.warn('rag upstream call failed', {
-        user: headers[USER_HEADER],
         route,
         failure,
         error: err instanceof Error ? err.name : typeof err,

@@ -8,7 +8,7 @@ In order to show where HIBA stands, we record what runs where, open Owner decisi
 
 Production is not deployed, and the GitLab CI pipeline has not run. `deployment/production.json` holds placeholder values and configures no GitLab project or Confluence space.
 
-The dev account holds both HIBA stacks in `eu-west-1`, with the source mock as the source, both sync schedules disabled (SYNC-12 has not run in the production account) and the API in mode `none`. 3 log groups of earlier, deleted dev stacks also remain (row 4.4 tracks their removal).
+The dev account holds both HIBA stacks in `eu-west-1`, with the source mock as the source, both sync schedules disabled (SYNC-12 has not run in the production account) and the API accepting requests without credentials. 3 log groups of earlier, deleted dev stacks also remain (row 4.4 tracks their removal).
 
 ## Owner decisions and actions
 
@@ -24,7 +24,6 @@ The Owner decides who can call HIBA and who holds its secrets.
 |---|---|---|
 | 2.2 | Token custody: who rotates the GitLab and Confluence tokens, and where the expiry dates are tracked | A gitlab.com token expires, and the sync then fails until someone rotates the token. You will find the limit under [The GitLab token](../sources-and-tokens.md#the-gitlab-token) |
 | 2.3 | Keep Bedrock model invocation logging off | Prompts carry document text, so logging them stores document text and questions |
-| 2.4 | Who receives the Backstage shared secret | Needed only when the API requires the shared secret. The plugin README explains how the secret reaches Backstage |
 | 2.5 | Service accounts for GitLab and Confluence, and a production AWS account for the system, in place of the Owner's personal tokens and dev account | Tokens that belong to a person's account stop working when that account closes. The platform team can create the service accounts |
 | 2.6 | The Owner's AWS role, which reads the audit logs, the feedback table and the corpus bucket, and can unmask masked log data | Only this role reads that data, as [personal data and retention](data-flow-inventory.md) describes. It is created during [3. Verify and go live](../deploy/hand-over.md#create-the-owners-aws-role), and the Owner names the people who can assume it |
 
@@ -75,7 +74,6 @@ Tests cover these facts, but each one needs a deployed system to check it. For e
 
 | # | Check | How to check | Checked on | Result |
 |---|---|---|---|---|
-| 7.1 | When the API requires the shared secret, a signed session id (the id of one conversation) that belongs to another user does not continue that conversation. It starts a new conversation | Send user A's `sessionId` with user B's `x-rag-user`. Expect status 200 and an audit record with `sessionOwnerMismatch: true` | | Not run: dev was tested without the shared secret. Unit tests cover it |
 | 7.2 | A sync reads the list of allowed projects and spaces that is packaged with the importer | Start one sync with a real token. Expect the importer Lambda log to show the projects in `allowed-projects.json`, and the spaces in `allowed-spaces.json` when Confluence is on | | The package and the environment were checked. No sync with a real token has run |
 
 ### The review of the Non-answer check
@@ -87,9 +85,8 @@ Run [Review the Non-answer check](../operations.md#review-the-non-answer-check) 
 In order to know what remains before production, we list the tests that have not run yet.
 
 - Nothing has run in the production account. [To do in the production account](../deploy/todo.md) lists the tests and measurements that need it: the first deploy and pipeline run, the first real syncs, the plugins in the company Backstage, the company evaluation set, the spot check, the follow-up test, the removal drill, the Spend stop drill and the first bill. (OPS-15, OPS-19, EVAL-9, CODE-8, SYNC-1, CHAT-5, CHAT-9, COST-4, COST-5, EVAL-13, SEC-3)
-- Access mode `secret-header` has not run in a deployed account, and neither has the per-user binding of a follow-up in that mode. The Owner kept mode `none` for the production account, so this matters only if the API ever switches to `secret-header`. (SEC-2)
 - Personal data masking in answers has not run live.
-- In the Bruno collection, the thumbs-down request has not run live. The wrong-shared-secret request has not run either; it matters only if the API ever switches to `secret-header`.
+- In the Bruno collection, the thumbs-down request has not run live.
 - No failed Map run and no timed-out task of the sync has been observed live. The importer duration alarm is read from the code and not yet seen live. The probe for an expired source lock (R6) has not run on the current sync design.
 - The metadata limit is not measured against a real corpus, and throughput is not measured. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the inferred 3 to 4 questions a second.
 - We did not compare the Bedrock Knowledge Base with another retrieval product, such as a Managed Knowledge Base.
@@ -129,8 +126,8 @@ In order to manage risk before access opens in the production account, the Owner
 
 | Level | Risk | What we do about it, or what closes it | Where it is decided |
 |---|---|---|---|
-| High | A successful CDK deploy shows that the infrastructure exists. It does not show that the imported content is correct, that the shared-secret check works, that the index is fresh or that the answers are good. | Run the checks before access opens. | [Release checks](../release-checks.md#before-access-opens) |
-| High | The API runs in the default mode `none`, with no authentication and no IP allowlist, and the Backstage plugin checks the sign-in, not access to each page. | Index only employee-readable content. | [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
+| High | A successful CDK deploy shows that the infrastructure exists. It does not show that the imported content is correct, that the index is fresh or that the answers are good. | Run the checks before access opens. | [Release checks](../release-checks.md#before-access-opens) |
+| High | The API accepts requests without authentication and has no IP allowlist, and the Backstage plugin checks the sign-in, not access to each page. | Index only employee-readable content. | [ADR-0020](../adr/0020-api-authentication-is-deferred.md) |
 | High | The cost tag and the budget can be inactive at first. The `project` cost tag is active in dev, and whether it is active in the production account is not known. Model token rates are estimates until the first real bill. | Activate the tag and verify it, and keep the daily cap and the Spend stop. Cost Explorer evidence of tagged model spend in the production account closes the estimate. Rows 4.1 and 4.2 hold the Owner's actions. | [Cost](cost.md) |
 | Medium | Source onboarding can bring stale, withdrawn or mis-scoped content. | Start with few sources, and exercise a pause, a deletion and a re-index. | |
 | Medium | The Backstage plugin has not run in the company Backstage. | Install the exact tarball, test that a signed-out request is denied, test the backend, and record the egress. | |
@@ -261,11 +258,11 @@ Each item names the claim, the page it is on and what would settle it.
 - Steps 1 to 3 of the table restore and their permissions have not run on a deployed stack ([Recover a table](../operations.md#recover-a-table)). A dev restore of `SystemStateTable` with PITR on settles it.
 - The full sequence to replace the Knowledge Base in dev has not run since the step that sets the data sources to `RETAIN` was added ([Replace the Knowledge Base in dev](../operations.md#replace-the-knowledge-base-in-dev)). Running it in dev settles it.
 - After a Spend stop reset, the check prints `null` (`None` with text output). This comes from the AWS CLI output code, not from a run ([Spend stop](../operations.md#spend-stop)). Running the check after a reset in dev settles it.
-- Live replay from `IndexSourceDlq` ([Replay an index request](../operations.md#replay-an-index-request)) has not run on a deployed stack. Running it in a dev test settles it. Live shared-secret rotation ([Rotate the shared secret](../operations.md#rotate-the-shared-secret)) has not run either; it matters only if the API ever switches to `secret-header`.
+- Live replay from `IndexSourceDlq` ([Replay an index request](../operations.md#replay-an-index-request)) has not run on a deployed stack. Running it in a dev test settles it.
 
 ### Query the API directly
 
-- The request `Feedback - thumbs down` has not run against a deployed API ([Run the collection in the Bruno app](../call-the-api-by-hand.md#run-the-collection-in-the-bruno-app)). Running the collection against dev settles it. The request `Query - wrong shared secret` has not run either; it matters only if the API ever switches to `secret-header`, where running the collection in that mode settles it.
+- The request `Feedback - thumbs down` has not run against a deployed API ([Run the collection in the Bruno app](../call-the-api-by-hand.md#run-the-collection-in-the-bruno-app)). Running the collection against dev settles it.
 
 ### Probe recipes
 

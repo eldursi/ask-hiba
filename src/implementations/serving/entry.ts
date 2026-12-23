@@ -11,9 +11,8 @@ import {
 
 const app = createProductionApp();
 const browserPolicy = { trustedOrigins: app.trustedOrigins };
-// In secret-header mode both routes require the shared secret header; in mode `none` sharedSecret is undefined.
-const queryHandler = makeQueryHandler(app.answerPath, app.auditLog, browserPolicy, app.sharedSecret);
-const feedbackHandler = makeFeedbackHandler(app.feedback, browserPolicy, app.sharedSecret);
+const queryHandler = makeQueryHandler(app.answerPath, app.auditLog, browserPolicy);
+const feedbackHandler = makeFeedbackHandler(app.feedback, browserPolicy);
 
 export const handler = (event: ApiGatewayProxyEvent, context: LambdaInvocationContext) =>
   event.resource === '/feedback' ? feedbackHandler(event) : queryHandler(event, context);

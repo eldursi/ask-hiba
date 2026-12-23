@@ -108,17 +108,15 @@ No single block raises an alarm, but `ObservabilityRefusalsAlarm` fires when man
 
 ### A follow-up question
 
-The audit record of a question asked in a conversation shows whether the question started a new conversation, whether the conversation belonged to another user, and a hash of the session id. Each conversation is stored as one item in `ConversationTable`, and the hash (`sessionHash`) is the SHA-256 of the session id, so the record never holds the raw id. To find every question of one conversation:
+The audit record of a question asked in a conversation shows whether the question started a new conversation, and a hash of the session id. Each conversation is stored as one item in `ConversationTable`, and the hash (`sessionHash`) is the SHA-256 of the session id, so the record never holds the raw id. To find every question of one conversation:
 
 1. Take the `sessionId` that the user's browser received.
-2. In mode `secret-header`, keep only the part before the `~`.
-3. Hash it: `printf '%s' '<session id>' | shasum -a 256`.
-4. Search `/rag/audit-retrieval` for that hash.
+2. Hash it: `printf '%s' '<session id>' | shasum -a 256`.
+3. Search `/rag/audit-retrieval` for that hash.
 
 The record then says what happened to the question and its answer:
 
-- A restarted conversation (`sessionRestarted: true`) means the question did not continue the earlier conversation, because the id expired or does not belong to the User.
-- An owner mismatch (`sessionOwnerMismatch: true`) means the session id was signed for another user or under an old shared secret. The reader sees no message ([failure mode Q7.14](system/failure-modes-question-path.md#q714-a-session-id-from-another-user-does-not-open)).
+- A restarted conversation (`sessionRestarted: true`) means the question did not continue the earlier conversation, because the id is malformed, expired or unknown.
 - A failed save (`sessionSaveFailed: true`) means the answer was served but the question and answer were not saved, so the next follow-up lacks it ([failure mode Q7.17](system/failure-modes-question-path.md#q717-the-conversation-store-or-the-follow-up-rewrite-fails)).
 
 ### The index status read and the retriever
@@ -472,50 +470,6 @@ aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
   --key '{"pk":{"S":"lock#gitlab"}}' --consistent-read
 ```
 
-## Rotate the shared secret
-
-In order to replace the shared secret that Backstage sends in `x-rag-shared-secret`, write a new bare string value to `ProxySecret` in `RagRetrievalStack` and update `rag.sharedSecret` in Backstage. This applies only in API protection mode `secret-header` ([API protection modes](system/answering.md#api-protection-modes)).
-
-Before rotating the secret, confirm mode `secret-header` is deployed, set Region `eu-west-1`, and coordinate with the Backstage owner. This procedure needs `cloudformation:DescribeStackResources` and `secretsmanager:PutSecretValue` on `ProxySecret`. Plan rotation as a short chat outage: warm Lambda environments keep the old secret until AWS recycles them, so users see 403 `request/forbidden` and open conversations restart during the overlap window. Live rotation in `secret-header` mode has not been tested on a deployed stack.
-
-1. Look up `ProxySecret`, generate a new bare secret (no JSON wrapper, no trailing newline) in a private temporary file outside the repository, and upload it:
-
-   ```bash
-   SECRET_ARN=$(aws cloudformation describe-stack-resources --stack-name "$RETRIEVAL_STACK" \
-     --query "StackResources[?ResourceType=='AWS::SecretsManager::Secret' && contains(LogicalResourceId,'ProxySecret')].PhysicalResourceId" --output text)
-   umask 077
-   SECRET_FILE=$(mktemp "${TMPDIR:-/tmp}/rag-shared-secret.XXXXXXXX")
-   openssl rand -hex 32 | tr -d '\n' > "$SECRET_FILE"
-   aws secretsmanager put-secret-value --secret-id "$SECRET_ARN" --secret-string "file://$SECRET_FILE"
-   ```
-
-   Expect `put-secret-value` to print a new `VersionId`.
-
-2. Pass the new value from `$SECRET_FILE` to the Backstage owner over your secret channel, then remove the temporary file (`rm -P "$SECRET_FILE"` on macOS, or `shred -u "$SECRET_FILE"` on Linux/CloudShell).
-3. The Backstage owner sets `rag.sharedSecret` to the new value and restarts the Backstage backend.
-4. Confirm recovery after warm Lambda environments recycle. A failed secret read is not cached, so the next request reads the secret again: ask a question in Backstage and expect a cited answer (HTTP 200), and confirm `/rag/audit-retrieval` shows no new `request/forbidden` records. Do not use `pnpm run quick-check` for this check, because it sends no `x-rag-shared-secret` header and always gets 403 in mode `secret-header`.
-
-??? example "Rotation, step by step"
-
-    ```mermaid
-    %%{init: {"sequence": {"wrap": true, "width": 120, "actorMargin": 20, "noteMargin": 6, "messageMargin": 22}}}%%
-    sequenceDiagram
-      participant Op as Authorised role
-      participant SM as Secrets Manager
-      participant BS as Backstage
-      participant W as Warm Lambda
-      participant C as Cold Lambda
-      Op->>SM: put-secret-value (new value)
-      Note over W: keeps the old value until it recycles
-      Op->>BS: set rag.sharedSecret, restart the backend
-      BS->>W: request with the new value
-      W-->>BS: 403 request/forbidden
-      BS->>C: request with the new value
-      C->>SM: read the secret at cold start
-      C-->>BS: 200
-      Note over BS,C: an open conversation starts a new conversation (session id signed under the old secret)
-    ```
-
 ## Quick check
 
 After a deploy, we run the quick check as [Quick check](deploy-dev-from-a-laptop.md#quick-check) describes.
@@ -647,7 +601,7 @@ The deletion removes some resources with each stack and retains others:
 
 | Stack | Deleted with the stack | Retained (`RETAIN`) |
 |---|---|---|
-| `RagRetrievalStack` | The API, the query Lambda, the guardrails, the Pipe, the secret `ProxySecret` and the alarms | `ConversationTable`, `FeedbackTable`, the log group `/rag/audit-retrieval`, and with `invocationLogging=on` the log group `/rag/bedrock-invocations` and its KMS key |
+| `RagRetrievalStack` | The API, the query Lambda, the guardrails, the Pipe and the alarms | `ConversationTable`, `FeedbackTable`, the log group `/rag/audit-retrieval`, and with `invocationLogging=on` the log group `/rag/bedrock-invocations` and its KMS key |
 | `RagIngestionStack` | The sync machines, the schedules, the Lambdas, the queues, the `OpsAlerts` topic, the alarms and the log groups of the Lambdas | The corpus bucket, SystemStateTable (CDK id `FreshnessTable`), the secrets `GitlabToken` and `ConfluenceToken`, the vector bucket, the vector index, the Knowledge Base with its data sources and its role |
 | `RagDocsStack` (only when context `docsStack=true` deployed it) | The distribution | The docs bucket |
 

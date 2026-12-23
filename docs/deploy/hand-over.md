@@ -77,8 +77,6 @@ rm -P cf.json                              # macOS; use `shred -u` on Linux and 
 
 Replace `svc@you.co` with the email of the Confluence service account. Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends an email, "RAG sync: import failed", which is expected at this point.
 
-In `secret-header` mode, the API also needs the shared secret in Backstage. The Backstage owner sets it in the step "Give the API URL to the Backstage owner" below. Nobody prints the value.
-
 ### Activate the cost tag
 
 The budgets count only spend tagged `project=ask-hiba`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account (item 7 in Prepare) does this step there. In a standalone account, an AWS admin does it. Do it before Users get access.
@@ -165,7 +163,7 @@ Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later ste
    echo "${RAG_BASE_URL%/}"
    ```
 
-2. The Backstage owner installs both plugins and sets `rag.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe. In mode `secret-header`, the Backstage owner also follows its section "The API's secret-header mode", which gives Backstage the shared secret.
+2. The Backstage owner installs both plugins and sets `rag.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe.
 3. The Backstage owner runs section 4, "Quick check", of that guide.
 
 The Backstage owner reports the result that section 4 of the guide describes. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
@@ -242,7 +240,7 @@ In order to confirm that the deployed system works, you run the checks below and
 
 To check that a question gets a cited answer from the indexed pages, ask a question that an indexed page answers, with the `curl` call of [IAM-1](../release-checks.md#iam-1-a-question-answers-with-a-citation). The `index` of the reply shows `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 
-If the API runs in mode `none`, run the quick check with the question that worked. It also checks that a question outside the indexed documentation is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
+Run the quick check with the question that worked. It also checks that a question outside the indexed documentation is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
 
   ```bash
   RAG_BASE_URL="$RAG_BASE_URL" RAG_QUICK_CHECK_GROUNDED_Q="<the question that worked>" pnpm run quick-check
@@ -250,7 +248,7 @@ If the API runs in mode `none`, run the quick check with the question that worke
 
   The check exits 0. It prints how many questions of the Daily question cap it used; report its summary.
 
-In mode `none` you can also run the Bruno collection against production, as [Query the API directly](../call-the-api-by-hand.md#against-production) describes. It is optional.
+You can also run the Bruno collection against production, as [Query the API directly](../call-the-api-by-hand.md#against-production) describes. It is optional.
 
 ### Check the alarms and the alert email
 
@@ -289,7 +287,7 @@ The [release checks](../release-checks.md) cover the security and protection det
 
 ### Build the company evaluation set
 
-The Evaluation set measures answer quality, and the Evaluation reports its score without blocking anything. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes. In mode `secret-header` the live run cannot send the secret, so complete the setup and record the live run as outstanding.
+The Evaluation set measures answer quality, and the Evaluation reports its score without blocking anything. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes.
 
 <a id="report-and-hand-over"></a>
 <a id="report-to-the-owner"></a>
@@ -305,5 +303,5 @@ In order to decide when to open HIBA to Users, confirm each item below is record
 | The API URL, without the last `/` | Give the API URL to the Backstage owner | Configured in Backstage by the Backstage owner |
 | The URL of the Backstage demo page and who can open it | Find the Backstage page for the demo | Cited answer confirmed in Backstage |
 | The output of every release check, and evidence for every point of "Before access opens" (with any point lacking evidence flagged as blocking access) | Run the release checks and the access checklist | Every required point has evidence; access stays closed while any point lacks evidence |
-| The candidates file and the per-category lines of the first evaluation run (or the `secret-header` note) | Build the company evaluation set | Evaluation baseline recorded |
+| The candidates file and the per-category lines of the first evaluation run | Build the company evaluation set | Evaluation baseline recorded |
 | Who holds each source token, and when it expires, as [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes | Prepare the sources and their tokens, Put the tokens into their secrets | Expiry tracked |

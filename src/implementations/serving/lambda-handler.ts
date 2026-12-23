@@ -1,12 +1,6 @@
-// API Gateway REST -> handler implementation. It owns transport only: the shared secret, the origin,
+// API Gateway REST -> handler implementation. It owns transport only: the origin,
 // the content type, the JSON decode and CORS. It hands the decoded body and the header facts to the
 // transport-agnostic modules (query-handler.ts, feedback-handler.ts), which validate every field.
-//
-// Access: in mode `none` the API is public and unauthenticated, with no IP
-// allowlist. In mode `secret-header` the edge accepts a request only when `x-rag-shared-secret`
-// equals the deployed secret. The Lambda event types are a minimal local interface, so no
-// dependency is needed for a few fields.
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { auditRejected, handleQuery } from '../../modules/serving/query-handler.js';
 import { handleFeedback } from '../../modules/serving/feedback-handler.js';
 import type { AnswerPath } from '../../modules/answer-path/answer-path.js';
@@ -14,7 +8,7 @@ import type { AuditLog } from '../../modules/interfaces/audit-log.js';
 import type { Feedback } from '../../modules/interfaces/feedback.js';
 import { err, ok, type Result } from '../../core/result/result.js';
 import { AUDIT_DELIVERY_FAILED } from '../../../contracts/runtime-constants.js';
-import { SESSION_HEADER, SHARED_SECRET_HEADER, USER_HEADER } from '../../../contracts/http-headers.js';
+import { SESSION_HEADER } from '../../../contracts/http-headers.js';
 
 // Minimal shape of the API Gateway REST proxy event (only the fields we read).
 export interface ApiGatewayProxyEvent {
@@ -47,22 +41,8 @@ export const REQUEST_ERROR_KINDS = [
   'request/disallowed-origin',
   'request/unsupported-media-type',
   'request/malformed',
-  'request/forbidden',
 ] as const;
 type RequestErrorKind = (typeof REQUEST_ERROR_KINDS)[number];
-
-// secret-header mode: the source of the expected `SHARED_SECRET_HEADER` value (read once per cold
-// start by the wiring file).
-type SharedSecret = () => Promise<string>;
-
-// Constant-time comparison. Hashing first gives both sides the same length, so neither the
-// comparison nor a length check leaks how much of the secret a guess got right.
-const hasSharedSecret = async (event: ApiGatewayProxyEvent, sharedSecret: SharedSecret): Promise<boolean> => {
-  const given = header(event, SHARED_SECRET_HEADER);
-  if (!given) return false;
-  const digest = (v: string) => createHash('sha256').update(v, 'utf8').digest();
-  return timingSafeEqual(digest(given), digest(await sharedSecret()));
-};
 
 // The hard Lambda timeout is 25 s. Keep 4 s for serialisation and the required audit write after
 // cancellation, rather than letting the runtime stop the process mid-request.
@@ -102,19 +82,14 @@ interface EdgeRejection {
   readonly kind: RequestErrorKind;
 }
 
-// The checks both routes run, in order: the shared secret first (so an anonymous caller cannot spend
-// the org-wide cap), then the browser origin, then the content type, then the body parse.
+// Both routes check the browser origin, then the content type, then parse the body.
 // CORS only stops an untrusted page from reading a response, not from starting paid work, so a
 // browser Origin is rejected before routing. A request without Origin is kept for the Backstage
 // backend plugin and other non-browser callers.
 const apiEntryChecks = async (
   event: ApiGatewayProxyEvent,
   browserPolicy: BrowserRequestPolicy,
-  sharedSecret: SharedSecret | undefined,
 ): Promise<Result<object, EdgeRejection>> => {
-  if (sharedSecret && !(await hasSharedSecret(event, sharedSecret))) {
-    return err({ status: 403, error: 'forbidden', note: 'missing or wrong shared secret', kind: 'request/forbidden' });
-  }
   const origin = header(event, 'origin');
   if (origin && !browserPolicy.trustedOrigins.includes(origin)) {
     return err({
@@ -144,13 +119,12 @@ export const makeQueryHandler = (
   answerPath: AnswerPath,
   auditLog: AuditLog,
   browserPolicy: BrowserRequestPolicy,
-  sharedSecret?: SharedSecret, // set only in secret-header mode
 ): ((event: ApiGatewayProxyEvent, context: LambdaInvocationContext) => Promise<ApiGatewayProxyResult>) => {
   const reportedAuditLog = reportingDeliveryFailure(auditLog);
   return async (event, context) => {
     const sourceIp = event.requestContext?.identity?.sourceIp;
     const origin = header(event, 'origin');
-    const body = await apiEntryChecks(event, browserPolicy, sharedSecret);
+    const body = await apiEntryChecks(event, browserPolicy);
     if (!body.ok) {
       // A rejected request is still audited, best effort: a 400 stays a 400.
       const { status, error, note, kind } = body.error;
@@ -159,18 +133,13 @@ export const makeQueryHandler = (
     }
 
     // The session id is carried, not checked: its format is the Conversation's (`SESSION_ID`), and a value it
-    // cannot continue starts a new session, never a 4xx. In secret-header mode the session is bound
-    // to the caller (`session-binding.ts`).
+    // cannot continue starts a new session, never a 4xx.
     const sessionId = header(event, SESSION_HEADER)?.trim();
-    const binding = sharedSecret
-      ? { owner: header(event, USER_HEADER)?.trim() ?? '', secret: await sharedSecret() }
-      : undefined;
 
     // handleQuery validates the text and audits a rejected one.
     const response = await handleQuery(answerPath, reportedAuditLog, body.value, {
       sourceIp,
       ...(sessionId ? { sessionId } : {}),
-      ...(binding ? { binding } : {}),
       traceId: event.requestContext?.requestId, // handler mints one if API Gateway did not supply it
       deadlineMs: Math.max(1, context.getRemainingTimeInMillis() - QUERY_DEADLINE_AUDIT_RESERVE_MS),
     });
@@ -183,11 +152,10 @@ export const makeQueryHandler = (
 export const makeFeedbackHandler = (
   feedback: Feedback,
   browserPolicy: BrowserRequestPolicy,
-  sharedSecret?: SharedSecret, // set only in secret-header mode
 ): ((event: ApiGatewayProxyEvent) => Promise<ApiGatewayProxyResult>) => {
   return async (event) => {
     const origin = header(event, 'origin');
-    const body = await apiEntryChecks(event, browserPolicy, sharedSecret);
+    const body = await apiEntryChecks(event, browserPolicy);
     if (!body.ok)
       return json(body.error.status, { error: body.error.error, kind: body.error.kind }, origin, browserPolicy);
     const response = await handleFeedback(feedback, body.value);

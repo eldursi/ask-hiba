@@ -11,6 +11,5 @@ Scoring details, commands, IAM rights and candidate drafting → `README.md`. Co
 ## Gotchas
 
 - **Live cost & cap:** `pnpm run eval:live` spends real model calls and 1 Daily question cap unit per case; HTTP 429 (`request/rate-limited`) indicates cap, Spend stop or throttle, not a quality regression.
-- **API protection:** `live-runner.mjs` and `../infra/lambdas/eval-runner` send no shared-secret header (403 in `secret-header` mode); target a `none` deployment.
 - **Inconclusive exit 2:** Any unreadable/invalid response body (including HTTP 200), missing required fields (`answer`, `refused`, `citations[].sourceUri`), or Eval judge error exits 2, excludes that case and suppresses the overall pass rate.
 - **Non-blocking CI:** `eval-gate` proves the scorer exits 1 on the below-pass-mark fixture and reports live observations without blocking deploys. Read the overall rate until the Owner approves a company set.

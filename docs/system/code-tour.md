@@ -20,7 +20,7 @@ The chat widget in Backstage sends the text of the question, and a follow-up als
 
 ### 2. Backstage backend
 
-The backend plugin forwards the body, adds a SHA-256 hash of the signed-in user, forwards the session id on a follow-up, and adds `x-rag-shared-secret` when configured. It also enforces the Backstage backend per-user and total in-flight limits. To see those values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path).
+The backend plugin checks the Backstage sign-in, forwards the body and session ID on a follow-up, and enforces the shared in-flight limit. To see its value, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path).
 
 When the API gives no answer before the plugin's deadline, the plugin returns 504. When the API is unreachable, it returns 502, and a caller over a limit gets 429.
 
@@ -30,7 +30,7 @@ When the API gives no answer before the plugin's deadline, the plugin returns 50
 
 ### 3. API Gateway
 
-The API is a public REST API with a stage throttle that returns 429 above its rate. Access protection (`none` or `secret-header`) is enforced at API entry in the query Lambda rather than by an API Gateway authoriser. To read about both modes, see [API protection modes](answering.md#api-protection-modes).
+The API is a public REST API with a stage throttle that returns 429 above its rate. It requires no credential, as [API access](answering.md#api-access) describes.
 
 ??? example "Step through API Gateway"
 
@@ -38,7 +38,7 @@ The API is a public REST API with a stage throttle that returns 429 above its ra
 
 ### 4. API entry
 
-The API entry Lambda checks the shared secret first when the mode is `secret-header`, and then the browser origin, the content type and the body. A question has a length limit.
+The API entry Lambda checks the browser origin, the content type and the body. A question has a length limit.
 
 The API entry Lambda also writes an audit record for a rejected request. If that write fails, the response stays the same.
 
@@ -48,7 +48,7 @@ The API entry Lambda also writes an audit record for a rejected request. If that
 
 ### 5. Serving
 
-Serving, the module that turns a request into a response, runs the answer path under a deadline and then builds 2 views of one outcome: the HTTP response and the audit record. In mode `secret-header` it also checks the signature of the caller's session id, and signs the returned id for the same user.
+Serving, the module that turns a request into a response, runs the answer path under a deadline and then builds 2 views of one outcome: the HTTP response and the audit record.
 
 ??? example "Step through serving"
 
@@ -98,7 +98,7 @@ The Answer policy resolves the citations, runs the Grounding check (the only gro
 
 ### 10. Audit
 
-The audit step writes the audit record with its steps and the latency. A question in a conversation adds a hash of the session id, and never the id itself. It also adds a flag when the conversation restarted, and a flag when, in mode `secret-header`, the caller sent a session id that was not signed for it. It can also add a flag when the search fell back from hybrid search to vector search only, a flag for a failed session save, and the error text of a failed read of the index age.
+The audit step writes the audit record with its steps and the latency. A question in a conversation adds a hash of the session id, and never the id itself. It also adds a flag when the conversation restarted. It can also add a flag when the search fell back from hybrid search to vector search only, a flag for a failed session save, and the error text of a failed read of the index age.
 
 ??? example "Step through the audit"
 
@@ -109,15 +109,15 @@ The audit step writes the audit record with its steps and the latency. A questio
 | Layer | Code | Names |
 |---|---|---|
 | 1. Browser | `frontend/packages/backstage-plugin-rag/src/chat/client.ts` `RagClient.query`; `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` `addTurn`; `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` `toAnswerView` | The body is `{text}`. The header `x-rag-session-id` carries the `sessionId` of the last answer. |
-| 2. Backstage backend | `frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`; `frontend/packages/backstage-plugin-rag-backend/src/limiter.ts` `createQueryLimiter` | Headers `x-rag-user` and `x-rag-session-id`; the secret is set in `rag.sharedSecret`; the route is `/query`; the timeout is `DEFAULT_TIMEOUT_MS`. |
-| 3. API Gateway | `infra/api-protection.ts` `MODES`; `infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` | Modes `none` (default) and `secret-header` ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)); the secret header is `x-rag-shared-secret`. |
+| 2. Backstage backend | `frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`; `frontend/packages/backstage-plugin-rag-backend/src/limiter.ts` `createQueryLimiter` | Header `x-rag-session-id`; route `/query`; timeout `DEFAULT_TIMEOUT_MS`. |
+| 3. API Gateway | `infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` | Public API ([ADR-0020](../adr/0020-api-authentication-is-deferred.md)). |
 | 4. API entry | `src/implementations/serving/entry.ts` `handler`; `src/implementations/serving/lambda-handler.ts` `makeQueryHandler`; `src/modules/serving/query-handler.ts` `MAX_QUERY_CHARS` | |
-| 5. Serving | `src/modules/serving/query-handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION`; `src/modules/serving/session-binding.ts` `openSession`, `signSession` | |
+| 5. Serving | `src/modules/serving/query-handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION` | |
 | 6. Answer path | `src/modules/answer-path/answer-path.ts` `AnswerPath.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.readIndex` | |
 | 7. Cost guard | `src/implementations/dynamo/dynamo-cost-guard.ts` `DynamoCostGuard.authorizeAnswer` | The Spend stop is the item `pk=spend-stop`; the count is the item `pk=count#<date>`; the cap is the context `dailyCap`. |
 | 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved question and answer) | `ConverseGeneration` is the one production implementation; the S3 Vectors call is `QueryVectors`; the passage count is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` and `passagesToModel`. |
 | 9. Answer policy | `src/modules/answering/answer-policy.ts` `AnswerPolicy.finalise` | The class is `AnswerPolicy`. |
-| 10. Audit | `src/modules/serving/query-handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery` | Fields `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `sessionOwnerMismatch`, `hybridFallback` and `sessionSaveFailed`. |
+| 10. Audit | `src/modules/serving/query-handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery` | Fields `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `hybridFallback` and `sessionSaveFailed`. |
 | Wiring | `src/compose.ts` `createProductionApp` | The rule is rule 3 in `AGENTS.md`. |
 
 ## From a sample document to a cited answer

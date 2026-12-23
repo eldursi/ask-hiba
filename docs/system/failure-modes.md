@@ -83,8 +83,6 @@ To find which status and error name a failure returns, look up the stop in this 
 
 | Where it stops (row) | Trigger | HTTP | `kind` |
 |---|---|---|---|
-| Backstage backend ([Q2.4](failure-modes-question-path.md#q24-the-backstage-backend-refuses-a-question)) | The user already has 1 question in flight | 429 | `request/rate-limited` |
-| Backstage backend ([Q2.4](failure-modes-question-path.md#q24-the-backstage-backend-refuses-a-question)) | The user's per-minute question limit is used up | 429 | `request/rate-limited` |
 | Backstage backend ([Q2.4](failure-modes-question-path.md#q24-the-backstage-backend-refuses-a-question)) | 18 questions in flight in total | 429 | `request/rate-limited` |
 | Backstage backend ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | A second gateway 500 after 1 retry (Lambda throttled) | 503 | `request/rate-limited` |
 | Backstage backend | The API cannot be reached | 502 | `serving/unexpected` |
@@ -93,7 +91,6 @@ To find which status and error name a failure returns, look up the stop in this 
 | API Gateway ([Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess)) | Stage throttle | 429 | `request/rate-limited` |
 | API Gateway ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | Lambda throttled, called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) |
 | API Gateway ([Q3.7](failure-modes-question-path.md#q3-api-entry)) | A setting is wrong at cold start, which reads as busy | 502 `{"message"}` | `busy` (client) |
-| API entry ([Q3.0](failure-modes-question-path.md#q3-api-entry)) | Mode `secret-header`: missing or wrong `x-rag-shared-secret` | 403 | `request/forbidden` |
 | API entry ([Q3.1](failure-modes-question-path.md#q3-api-entry)) | Untrusted browser `Origin` | 403 | `request/disallowed-origin` |
 | API entry ([Q3.2](failure-modes-question-path.md#q3-api-entry)) | Content type is not JSON | 415 | `request/unsupported-media-type` |
 | API entry ([Q3.3 to Q3.4](failure-modes-question-path.md#q3-api-entry)) | Bad JSON, empty or over-long text | 400 | `request/malformed` |
@@ -142,7 +139,7 @@ The severity of a gap is one of 3 levels:
 
 ## Security
 
-In order to show who can read or misuse HIBA without being an employee, we list the known exposures below. Several are accepted risks of API mode `none`, and mode `secret-header` closes some of them. To see how both modes work, read the [API protection ADR](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
+In order to show who can read or misuse HIBA without being an employee, we list the known exposures below. The [API access ADR](../adr/0020-api-authentication-is-deferred.md) records that API authentication requires a separate ticket.
 
 ### S1 The API is public and unauthenticated
 
@@ -150,7 +147,7 @@ Anyone who learns the URL can read the indexed corpus through answers and citati
 
 ### S2 Anyone can use up the organisation's daily allowance
 
-Requests from any caller, up to the deployed `dailyCap` (Q5.1), block every employee until 00:00 UTC. In mode `secret-header`, the API entry rejects a request without the shared secret before the cost guard, so a burst without the header gets 403 `request/forbidden` and the counter does not move.
+Requests from any caller, up to the deployed `dailyCap` (Q5.1), block every employee until 00:00 UTC.
 
 ### S3 The `Origin` check is not access control
 
@@ -169,9 +166,9 @@ A model can still follow a planted sentence (inferred).
 
 A page that the Confluence service account can read is indexed, even when most employees cannot read it, and its restricted text then reaches every User. The [corpus readability rule](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) records this.
 
-### S6 In mode `none`, the feedback endpoint takes any valid trace id and verdict
+### S6 The feedback endpoint takes any valid trace id and verdict
 
-A valid `POST /feedback` request has a nonblank trace id of up to 256 characters and a verdict of `up` or `down`, and a made-up trace id passes. In mode `secret-header`, the edge also needs the shared secret. Spam can add false reports to the Feedback that Evaluation set cases come from. Each thumbs-down also sends 1 email with no cap, so spam can fill the ops mailbox. This is an accepted risk.
+A valid `POST /feedback` request has a nonblank trace id of up to 256 characters and a verdict of `up` or `down`, and a made-up trace id passes. Spam can add false reports to the Feedback that Evaluation set cases come from. Each thumbs-down also sends 1 email with no cap, so spam can fill the ops mailbox. This is an accepted risk.
 
 ### S7 A principal calls an importer directly
 
@@ -185,9 +182,9 @@ The data-flow inventory records it ([Audit fields](data-flow-inventory.md#7-audi
 
 Conditions on the source account and the source ARN (`aws:SourceAccount` and `aws:SourceArn`) in the policy of the budget topic `BudgetAlarmTopic` prevent it, and so does the message validation of the Budget watcher.
 
-### S10 In mode `none`, a session id is a bearer key
+### S10 A session id is a bearer key
 
-Anyone who holds an unexpired session id can continue that conversation in mode `none`. [Session readers](data-flow-inventory.md#14-session-readers) gives the detail.
+Anyone who holds an unexpired session id can continue that conversation. [Session readers](data-flow-inventory.md#14-session-readers) gives the detail.
 
 ### S11 Context `invocationLogging=on` logs unmasked prompts
 
@@ -195,8 +192,8 @@ The invocation log holds full prompts and answers before the guardrail masks the
 
 | Row | Reported by | Probe | Gap |
 |---|---|---|---|
-| S1 | Nothing: an accepted risk | `curl` the endpoint from outside the company network without `Origin`. In mode `secret-header`, expect 403 `request/forbidden`. | Design, High: accepted risk. Mode `secret-header` (`apiProtection: secret-header`) reduces it when enabled; the default mode `none` keeps it. |
-| S2 | `ObservabilityCapReachedAlarm` (Q5.1) | R1 (100-question burst) | Design, High: mode `secret-header` reduces it when enabled; the default mode `none` keeps it |
+| S1 | Nothing: direct API access requires no credential | `curl` the endpoint from outside the company network without `Origin`. | Design, High: API authentication requires a separate ticket. |
+| S2 | `ObservabilityCapReachedAlarm` (Q5.1) | R1 (100-question burst) | Design, High: any caller can consume the shared daily cap |
 | S3 | Nothing | R9 | Documented |
 | S4 | Nothing | Commit a test page with an instruction sentence, then ask a question that retrieves it | Design, Medium: the 20 prompt-injection Evaluation set cases are not written yet |
 | S5 | Nothing | Restrict a test page for a group but not for the service account, run R5, and ask about it | Design, Medium: a process control on the service account's access |
@@ -231,10 +228,6 @@ Answering stays off until a person with DynamoDB write rights clears the Spend s
 
 A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation has no index-mode property, so production review refuses an index that is not `ENHANCED`, and a first deploy only warns because a new vector bucket defaults to `ENHANCED`. The [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) gives the fix.
 
-### O7 An Owner rotates the shared secret in mode `secret-header`
-
-A rotation writes a new secret value, but each warm Lambda keeps the value it read at cold start. Users get 403 `request/forbidden` until every warm Lambda instance ends and Backstage holds the new value, and open conversations restart (Q7.14). [Rotate the shared secret](../operations.md#rotate-the-shared-secret) gives the steps and explains how long the window lasts.
-
 ### O8 The feedback email Pipe fails
 
 The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to the `OpsAlerts` topic) cannot publish to the ops topic when the role or the topic policy blocks it, or when the template produces invalid JSON. The record then goes to the dead-letter queue `FeedbackNotifyDlq` ([the alarm](../RUNBOOK.md#a-thumbs-down-email-is-lost) gives the retry rules). The Owner misses 1 thumbs-down email, while users see nothing and the report stays in the feedback table.
@@ -246,5 +239,4 @@ The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to t
 | O3 | Server errors with no alarm | See the text | R13 after R2 shows that `QueryApiApi5xxAlarm` and `QueryApiQueryFnErrorsAlarm` stay OK, while `ObservabilityCapReachedAlarm` goes into alarm | Alarm missing, Medium: an alarm for the other error kinds, such as `generation/backend-unavailable` and `cost/backend-unavailable`. The code marks the thresholds as not verified. |
 | O5 | 429 `cost/spend-stop` until a person with DynamoDB write rights clears it | `CostControlSpendStopSetAlarm` for a Budget watcher stop only | R3 | Low |
 | O6 | Every hybrid search fails with a `CLASSIC` index | `pnpm run deploy:review` fails on an index that is not `ENHANCED` | `aws s3vectors get-index` with `--debug` (or the SDK) in a new account, to read the raw body | Low: the new-account check belongs to the production go-live |
-| O7 | 403 `request/forbidden`, and restarted conversations | Nothing | Rotate in dev, then ask through Backstage | Design, Low: plan a rotation as a short outage |
 | O8 | Nothing | `FeedbackNotifyDlqAlarm` on 1 message in 5 min | Give a thumbs-down in dev, then read the Pipe error log and the queue | Low: what to check or do first is in the [alarm table](../RUNBOOK.md#a-thumbs-down-email-is-lost) |

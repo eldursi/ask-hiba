@@ -123,16 +123,15 @@ We run the query API, the importers, the sync helpers and a few opt-in, dev-only
 
 The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`, and no `GET` method. The stage throttle allows a steady rate and a burst that stay below the reserved Lambda concurrency. To see the values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path). The dev source mock adds a separate HTTP API in dev only.
 
-CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, which allows the session id header, and the Lambda enforces the same origin list on its own. Wildcard origins are rejected. To see the 2 protection modes and the accepted risk, read [API protection modes](answering.md#api-protection-modes).
+CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, which allows the session id header, and the Lambda enforces the same origin list on its own. Wildcard origins are rejected. To understand unauthenticated API access, read [API access](answering.md#api-access).
 
 | Item | Value |
 |---|---|
 | Construct | `QueryApi/QueryApi` |
 | REST API name and stage | `rag-query-api`, stage `prod` |
 | Session header allowed on OPTIONS | `x-rag-session-id` |
-| Secret header | `x-rag-shared-secret` |
 | Source mock API | `SourceMock/Api` |
-| Decision | [the API protection ADR](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
+| Decision | [the API access ADR](../adr/0020-api-authentication-is-deferred.md) |
 
 ## Amazon CloudWatch Logs
 
@@ -211,14 +210,13 @@ To see the whole sync from schedule to finished index, read [The ingestion path,
 
 ## AWS Secrets Manager
 
-Secrets Manager holds the source tokens and, in the `secret-header` protection mode, the shared API secret. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, even for a source with nothing configured, and the Owner fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
+Secrets Manager holds the source tokens. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, even for a source with nothing configured, and the Owner fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
 
-The shared secret exists in the retrieval stack only in mode `secret-header`, and CDK generates its value. The query Lambda reads it once per cold start through the Parameters and Secrets Lambda Extension, so after a rotation, warm Lambdas keep the old value until they recycle. The application uses no SSM Parameter Store: the Spend stop lives in DynamoDB.
+The application uses no SSM Parameter Store: the Spend stop lives in DynamoDB.
 
 | Item | Where |
 |---|---|
 | `GitlabToken`, `ConfluenceToken` | Ingestion stack; rotation in [Sources and tokens](../sources-and-tokens.md) |
-| `ProxySecret` | `RagRetrievalStack` |
 
 ## AWS Budgets and Cost Anomaly Detection
 
@@ -280,7 +278,7 @@ The system talks to 2 source systems, and to Backstage as the host of the chat.
 |---|---|---|
 | GitLab (gitlab.com, or self-managed through `gitlabBaseUrl`) | Twice-daily import of employee-readable Markdown into `gitlab/`. The client uses the built-in `fetch` | An access token in the secret `GitlabToken`; the Lambda reads `GITLAB_TOKEN_SECRET_ARN`. Scope and role are in [Sources and tokens](../sources-and-tokens.md) |
 | Atlassian Confluence Cloud | Twice-daily import of the configured spaces: pages as rendered HTML into `confluence/` | The secret `ConfluenceToken`; the Lambda reads `CONFLUENCE_SECRET_ARN`. The format is in [Put the tokens into their secrets](../deploy/hand-over.md#put-the-tokens-into-their-secrets) |
-| Backstage | Hosts the 2 plugins: the frontend widget and the backend plugin that forwards to the API ([Chat widget](chat-widget.md)) | Host `app-config.yaml`: `rag.apiBaseUrl` (the `QueryApiEndpoint` output, required), `rag.timeoutMs` (optional, 35000), `rag.sharedSecret` (optional, for mode `secret-header`); see the plugin README |
+| Backstage | Hosts the 2 plugins: the frontend widget and the backend plugin that forwards to the API ([Chat widget](chat-widget.md)) | Host `app-config.yaml`: `rag.apiBaseUrl` (the `QueryApiEndpoint` output, required), `rag.timeoutMs` (optional, 35000); see the plugin README |
 
 ## Sharing the AWS account
 

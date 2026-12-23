@@ -50,9 +50,7 @@ export const REQUEST_TIMEOUT_MS = 35_000;
 // status that needs no explanation (a 2xx, or a 4xx the caller checks itself).
 export const diagnose = (status, kind) => {
   if (status === 0) return 'no response - network, DNS, or the request timed out';
-  // Mode `none` only: in `secret-header` a client without the header gets 403.
-  if (status === 403)
-    return 'the API refused the request (access denied; API mode `secret-header` refuses a client without the header)';
+  if (status === 403) return 'the API refused the request (access denied)';
   if (status === 429) {
     if (kind === 'cost/over-cap') return 'the org-wide DAILY CAP is exhausted (cost/over-cap)';
     if (kind === 'cost/spend-stop') return 'the Spend stop is engaged (cost/spend-stop)';

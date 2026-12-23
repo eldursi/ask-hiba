@@ -27,13 +27,6 @@ describe('architecture: the query Lambda env contract satisfies the wiring file'
     expect(() => createProductionApp(env)).not.toThrow();
   });
 
-  // Secret-header mode adds API_PROTECTION and API_PROTECTION_SECRET_ARN. Both
-  // halves must agree on the names, or the Lambda fails at cold start (or, worse, serves openly).
-  it('composes the production app in secret-header mode, with the shared secret wired', () => {
-    const env = asDeployedEnv(queryLambdaEnv({ apiProtection: 'secret-header' }));
-    expect(createProductionApp(env).sharedSecret).toBeTypeOf('function');
-  });
-
   // The dev default deliberately omits modelArn, and that is FINE - `parseProductionConfig`
   // refuses to build a deploy without it. Pinned so nobody "fixes" the omission by giving
   // MODEL_ARN a default: a fallback value would hide a missing production setting. The guarantee lives in the deploy gate, not in a fallback value.
@@ -130,22 +123,8 @@ describe('architecture: the deployed ownership expiries are IMPORT_LOCK and INDE
 // Two directions: every contract key is deployable, and compose reads nothing unlisted.
 describe('architecture: the query Lambda env contract file', () => {
   const CONTRACT_KEYS = [...QUERY_ENV_NAMES].sort();
-  // CDK's paramsAndSecrets option writes these; they are not application settings.
-  const EXTENSION_KEYS = [
-    'PARAMETERS_SECRETS_EXTENSION_CACHE_ENABLED',
-    'PARAMETERS_SECRETS_EXTENSION_CACHE_SIZE',
-    'PARAMETERS_SECRETS_EXTENSION_HTTP_PORT',
-    'PARAMETERS_SECRETS_EXTENSION_LOG_LEVEL',
-    'PARAMETERS_SECRETS_EXTENSION_MAX_CONNECTIONS',
-    'SECRETS_MANAGER_TIMEOUT_MILLIS',
-    'SECRETS_MANAGER_TTL',
-    'SSM_PARAMETER_STORE_TIMEOUT_MILLIS',
-    'SSM_PARAMETER_STORE_TTL',
-  ];
-
   it('the synthesised env keys, across the deploy modes, equal the contract keys', () => {
     const everyOptionOn = {
-      apiProtection: 'secret-header',
       rerankerModelArn: 'arn:aws:bedrock:eu-central-1::foundation-model/test-reranker',
       nonAnswerCheckModelArn: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.anthropic.judge',
       nonAnswerCheck: 'on',
@@ -153,12 +132,12 @@ describe('architecture: the query Lambda env contract file', () => {
       generationMaxTokens: '800',
     };
     const deployed = new Set([...Object.keys(queryLambdaEnv()), ...Object.keys(queryLambdaEnv(everyOptionOn))]);
-    expect([...deployed].filter((name) => !EXTENSION_KEYS.includes(name)).sort()).toEqual(CONTRACT_KEYS);
+    expect([...deployed].sort()).toEqual(CONTRACT_KEYS);
   });
 
   it('compose reads no variable outside the contract', () => {
     const read = new Set<string>();
-    const vars = asDeployedEnv(queryLambdaEnv({ apiProtection: 'secret-header' }));
+    const vars = asDeployedEnv(queryLambdaEnv());
     const env = new Proxy(vars, {
       get: (target, name) => {
         if (typeof name === 'string') read.add(name);

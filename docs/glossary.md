@@ -491,7 +491,7 @@ In order to give employees one place to ask, the chat runs inside Backstage as a
 <a id="backstage-backend"></a>
 ??? note "Backstage backend: the server part of the Backstage plugin"
 
-    It forwards each Question and adds the shared secret header when configured.
+    It forwards each Question and the session ID on a follow-up.
 
 ## Cost limits
 

@@ -69,7 +69,7 @@ Each numbered note in the table links to detail in [Notes on the inventory](#not
 | CloudWatch logs (operational) | One log group per Lambda and state machine: query, importers, cleanup, consumer, acceptance, finalise Lambdas, Budget watcher, the 2 sync machines (level ERROR), the Pipe `FeedbackNotify` (level ERROR, without the record: no `traceId`, comment or IP), the Knowledge Base ingestion log | 30 days, `DESTROY` | The function or service itself | Humans with CloudWatch Logs read access |
 | Scheduled evaluation results | Only with `--context evalSchedule` (dev): log group `RunnerLogs` (`RagRetrievalStack`, eu-west-1). Each run logs one `eval-run` line with every Evaluation set Question's answer text, citation snippets and audit record | 30 days, `DESTROY` | The eval runner Lambda | Humans with CloudWatch Logs read access |
 | Dead-letter queues | 3 SQS queues that hold messages that could not be processed, none with corpus or feedback text (note 20) | 14 days each (`retentionPeriod`) | EventBridge Scheduler, SQS and the Pipe `FeedbackNotify`, each after its retries (note 20) | Owner |
-| Secrets | Secrets Manager: `GitlabToken`, `ConfluenceToken`, and `ProxySecret` in `secret-header` mode | Until replaced; `removalPolicy` follows the stack | Owner by `put-secret-value`; CDK for the first `ProxySecret` value | Importer Lambdas; the query Lambda for `ProxySecret` |
+| Secrets | Secrets Manager: `GitlabToken`, `ConfluenceToken` | Until replaced; `removalPolicy` follows the stack | Owner by `put-secret-value` | Importer Lambdas |
 
 ## Notes on the inventory
 
@@ -99,12 +99,11 @@ The current object stays until the SHA-checked sync deletes it (a removal marker
 
 ### 7. Audit fields
 
-We treat the whole audit log group as personal data, because a User can type personal data into a question, and in mode `none` anyone with the URL can call the API.
+We treat the whole audit log group as personal data, because a User can type personal data into a question, and anyone with the URL can call the API.
 
 - About the question, the record holds a timestamp, the source IP, the Question text, the outcome, the status, the Trace
   id, the cited URIs, the retrieved keys, the steps, the latency in ms and the context usage percent.
-- About the conversation, a question in a conversation adds a SHA-256 hash of the session id, a flag for a restarted conversation and a flag
-  for an owner mismatch, which means that a user other than the one who started the conversation sent its id. We never store the raw id. The record also holds 2 more flags with no text: whether the retrieval fell back from hybrid (keyword plus vector) search to vector-only search, and whether the session save failed.
+- About the conversation, a question in a conversation adds a SHA-256 hash of the session id, a flag for a restarted conversation. We never store the raw id. The record also holds 2 more flags with no text: whether the retrieval fell back from hybrid (keyword plus vector) search to vector-only search, and whether the session save failed.
 - About errors, the record holds the name of the error and a note that says why API Gateway refused the request. The error detail
   field holds the internal failure text that the response withholds: the raw AWS error message, which can name an account
   id, a role ARN or a Knowledge Base id. A separate status-read failure field holds the raw AWS error message when the
@@ -142,9 +141,9 @@ The button in the widget only makes the widget stop using the conversation. It d
 
 ### 14. Session readers
 
-In mode `secret-header` the conversation belongs to one signed-in User. The User gets a signed session id, not the raw id, and a signed session id that another User sends starts a new conversation. In mode `none` the identity header can be forged, so whoever holds the id can continue the conversation. The backend plugin never logs the session value. These rules apply to the `ConversationTable` session id.
+Anyone holding a conversation session ID can continue that conversation. The backend plugin never logs the session value. These rules apply to the `ConversationTable` session ID.
 
-For the decision on the API protection modes, read [The API is public unless a shared secret header protects it](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
+For the API access decision, read [API authentication is deferred](../adr/0020-api-authentication-is-deferred.md).
 
 ### 15. Conversation questions and answers
 
@@ -178,7 +177,7 @@ A dead-letter queue is a queue that holds messages that could not be processed. 
 
 ### Who asked
 
-No record holds the identity of a single user. The `x-rag-user` header from the Backstage plugin is a SHA-256 hash of the user entity ref, and the hash cannot be turned back into the user name. In mode `secret-header` the query Lambda reads `x-rag-user` to sign the session id, and it stores neither the header nor the signed session id.
+The AWS query path receives no user identity. Backstage request logs use a hash of the signed-in user entity ref for local correlation. Query audit records store a session hash rather than the session ID.
 
 ## Deletion, access and review of sources
 

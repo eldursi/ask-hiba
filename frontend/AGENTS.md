@@ -10,7 +10,7 @@ Own pnpm workspace (`pnpm-workspace.yaml`) holding the 2 Backstage plugins. Pack
 - **Test typechecking:** Package `typecheck` checks tests via `tsconfig.test.json`.
 - **Theme styling:** Style components with `makeStyles` and the Material UI v4 theme in `src/components/`; do not add CSS files, CSS custom properties or hard-coded colours. `Notice` (`noticeColors`) draws the warning and error boxes, and `test/Notice.test.tsx` checks their contrast; `citationNumberColors` (`CitationList`) does the same for the source numbers in `test/CitationList.test.tsx`.
 - **Backstage versions:** `pnpm-workspace.yaml` pins every `@backstage/*` package to its Backstage 1.51.0 release version; keep a new `@backstage/*` dependency in that list.
-- **Copy scope:** Keep UI copy and comments scoped to GitLab, Confluence and the supported API access modes (omit Jira and IP allowlists).
+- **Copy scope:** Keep UI copy and comments scoped to GitLab, Confluence and the Backstage host sign-in and public API access (omit Jira and IP allowlists).
 
 ## Gotchas
 

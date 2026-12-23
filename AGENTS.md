@@ -25,7 +25,7 @@ Internal question-answering over configured GitLab Markdown and Confluence pages
 5. **1 answer check.** Route every answer through the single linear path ending in `AnswerPolicy.finalise` (passing source, query and answer together). Add an agentic loop only with evidence and a new ADR.
 6. **Cost.** Enforce 1 org-wide cost cap (`user:project$ask-hiba` budget filter, `dailyCap` → `DAILY_CAP` in `contracts/query-settings.ts`); cost-reducing options win ties.
 7. **Corpus.** Index only employee-readable configured `gitlabProjects` and `confluenceSpaces` via `ingestion/core/scope-run.ts` (SHA-checked writes and deletions; no per-document ACL or Jira source).
-8. **Access.** Support only the 2 `apiProtection` modes (`infra/api-protection.ts`): `none` (default, ADR-0020) and `secret-header` (`x-rag-shared-secret`, follow-ups bound to `x-rag-user`); no IP allowlist. Refuse answered requests if the audit write fails; log rejected requests best effort.
+8. **Access.** API authentication is deferred (ADR-0020). Keep Backstage host sign-in and the plugin credential check; apply no per-user limits. The API has no authorizer or resource policy. Refuse answered requests if the audit write fails; log rejected requests best effort.
 9. **Tests are author-owned.** Make code meet the tests. Update `*.architecture.test.ts` assertions only with an ADR (edits touching only imports or comments while preserving the asserted rule need no ADR).
 10. **Fact-check.** Ground every claim in command output, an ADR or official docs; record unverified claims in `docs/system/status-and-risks.md`. On an empty grep, verify the pattern and file set before concluding absence.
 11. **Libraries.** Add a dependency only when it removes more code than it adds and the Owner approves (ADR-0014).
@@ -54,7 +54,7 @@ Invoke scripts as `pnpm run <name>` (pnpm built-ins such as `pnpm deploy` shadow
 Green checkpoint — run all 3 sequentially (not parallel-safe):
 ```bash
 pnpm run check            # read the vitest test count; "no tests" means run pnpm install --frozen-lockfile
-pnpm run lint:cfn         # cfn-lint over default, configured and protected-eval templates (eu-west-1)
+pnpm run lint:cfn         # cfn-lint over default, configured and eval templates (eu-west-1)
 zensical build --strict   # docs/ internal links (tests/docs-site-links.test.ts checks nav/home/non-docs links; tests/doc-cited-paths.test.ts checks cited paths)
 ```
 Frontend changes: `cd frontend && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check` (or `pnpm run check:all` from root once both workspaces and `requirements.txt` are installed).

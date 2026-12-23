@@ -2,7 +2,6 @@
 // an out-of-corpus question is refused, a request with empty text is rejected, and POST /feedback
 // accepts a verdict on the grounded answer's trace id. Node stdlib only.
 // Usage:  RAG_BASE_URL="https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/" node scripts/quick-check.mjs
-// This script works against API mode `none` only; in `secret-header` mode it gets 403.
 // The API is public in that mode. Exits non-zero when ANY check fails, and runs every check before it
 // exits: the faults after a deploy arrive together, so the summary counts all of them.
 // The base-URL check, the request timeout and the status diagnosis are shared with the live eval

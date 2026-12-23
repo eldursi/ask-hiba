@@ -21,7 +21,7 @@ This setup edits no file in the repository: we set the values below as environme
 | AWS profile | `AWS_PROFILE` | The profile for the new account. | The person with AWS admin rights. |
 | `anomalyMonitorArn` (optional) | `--context anomalyMonitorArn=...` | The ARN of the account's existing AWS-services Cost Anomaly monitor. | Only when the pre-deploy checks in Step 6 FAIL on the anomaly check; its `fix:` line prints the value. The stack subscribes `OpsAlerts` to that monitor and creates none. |
 
-The first deploy of a new account sets no source (`gitlabProjects`, `confluenceSpaces`) and sets only `groundingThreshold=0.6`, as Step 6 shows. We run production deploys only in GitLab CI, so this setup never sets `env=prod`. The setting `apiProtection` stays at its default `none` during this setup, because the quick check sends no secret header.
+The first deploy of a new account sets no source (`gitlabProjects`, `confluenceSpaces`) and sets only `groundingThreshold=0.6`, as Step 6 shows. We run production deploys only in GitLab CI, so this setup never sets `env=prod`.
 
 Do not set `invocationLogging=on` before you check that no other workload in the dev account uses model invocation logging. An account and Region hold only 1 model invocation logging configuration, so the deploy replaces any existing one and overwrites the logging setting of another workload in the account, and nothing reports it. The setting also logs prompts and answers unmasked.
 
@@ -213,6 +213,5 @@ If the account, the Region, the stack list or the diff is not what you expect, s
 ## Once the dev account works
 
 - Install the 2 Backstage plugins by following the plugin README, and give Backstage the API address that the retrieval stack prints. The README is `frontend/packages/backstage-plugin-rag/README.md`, and the setting is `rag.apiBaseUrl`, which takes the `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
-- Add the secret header only when the person with AWS admin rights asks for it. The steps, the way the quick check returns HTTP 403 once the header is required, and the rotation of the secret are under "Rotate the shared secret" in the [operations procedures](operations.md#rotate-the-shared-secret).
 - The Owner chooses which employee-readable sources to connect. Tokens go into Secrets Manager only, through a file, never as a command argument, as [Sources and tokens](sources-and-tokens.md#put-a-token-into-its-secret) describes, and [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings) has the deploy settings.
 - Opening access is a separate decision. To see the checks that come before access opens, read the [release checks](release-checks.md).

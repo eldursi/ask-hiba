@@ -1,10 +1,10 @@
 // The Backstage plugins are their own workspace and must stay self-contained (`pnpm run pack:check`), so they
 // repeat the header names and the error kinds instead of importing contracts/. A rename in contracts/ would
-// turn every request into a 403 or an unknown kind with every other test green. This reads both plugin
+// break session forwarding or produce an unknown kind with every other test green. This reads both plugin
 // sources as text, like tests/wire-contract-frontend.test.ts, and compares each literal with its home.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SESSION_HEADER, SHARED_SECRET_HEADER, USER_HEADER } from '../contracts/http-headers.js';
+import { SESSION_HEADER } from '../contracts/http-headers.js';
 import contract from '../contracts/query-response.contract.json' with { type: 'json' };
 import { repoPath } from './support/repo.js';
 import { queryLambda, synthRetrieval } from './support/synth.js';
@@ -17,11 +17,7 @@ const literalOf = (src: string, name: string): string | undefined =>
   new RegExp(`const ${name}\\s*=\\s*'([^']+)'`).exec(src)?.[1];
 
 describe('the Backstage plugins use the header names of contracts/http-headers.ts', () => {
-  it.each([
-    ['SHARED_SECRET_HEADER', SHARED_SECRET_HEADER],
-    ['SESSION_HEADER', SESSION_HEADER],
-    ['USER_HEADER', USER_HEADER],
-  ])('router.ts %s', (name, home) => {
+  it.each([['SESSION_HEADER', SESSION_HEADER]])('router.ts %s', (name, home) => {
     expect(literalOf(router, name), `router.ts no longer declares const ${name} as a string literal`).toBe(home);
   });
 

@@ -24,7 +24,6 @@ const RESOURCES: QueryResources = {
   auditLogStream: 'query',
   vectorIndexArn: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/b/index/i',
   embeddingModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0',
-  apiProtectionSecretArn: 'arn:aws:secretsmanager:eu-west-1:111122223333:secret:x',
 };
 
 const MODEL = 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.anthropic.test';
@@ -50,7 +49,6 @@ const VALID: Partial<Record<QuerySettingKey, [string, unknown]>> = {
     'arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0',
     'arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0',
   ],
-  apiProtection: ['secret-header', 'secret-header'],
   groundingThreshold: ['1', 1],
   guardrailTier: ['standard', 'standard'],
 };
@@ -67,7 +65,6 @@ const BAD: Partial<Record<QuerySettingKey, string[]>> = {
   passagesToModel: ['0', '1.5', 'abc'],
   generationTemperature: ['-0.1', '1.1', 'abc', '   ', '\t\n'],
   generationMaxTokens: ['63', '4097', '5000', '1.5'],
-  apiProtection: ['iam'],
   groundingThreshold: ['0', '1.1'],
   guardrailTier: ['premium'],
 };
@@ -133,7 +130,6 @@ describe('query settings: 1 row per setting', () => {
       generationTemperature: 0.2,
       generationMaxTokens: 800,
       allowedOrigins: [],
-      apiProtection: 'none',
       groundingThreshold: 0.7,
       guardrailTier: 'classic',
     });
@@ -145,15 +141,13 @@ describe('query settings: 1 row per setting', () => {
       GENERATION_TEMPERATURE: '0.2',
       GENERATION_MAX_TOKENS: '800',
     });
-    // The default mode and an empty origin list write no variable.
-    expect(env).not.toHaveProperty('API_PROTECTION');
+    // An empty origin list writes no variable.
     expect(env).not.toHaveProperty('TRUSTED_ORIGINS');
     // An unset optional switch writes nothing; cold start applies its default.
     expect(env).not.toHaveProperty('NON_ANSWER_CHECK');
     expect(readQuerySettings(env)).toMatchObject({
       nonAnswerCheck: true,
       suppressDeprecated: true,
-      apiProtection: 'none',
       allowedOrigins: [],
     });
   });

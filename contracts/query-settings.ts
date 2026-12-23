@@ -154,9 +154,6 @@ const origins: Codec<readonly string[]> = {
   encode: csv.encode,
 };
 
-// API protection modes. infra/api-protection.ts maps each mode to its resources.
-export const API_PROTECTION_MODES = ['none', 'secret-header'] as const;
-export type ApiProtectionMode = (typeof API_PROTECTION_MODES)[number];
 // Guardrail safeguard tier. `classic` stays the default until the owner calibrates the
 // grounding threshold on Standard; `standard` is opt-in through context.
 const GUARDRAIL_TIERS = ['classic', 'standard'] as const;
@@ -336,20 +333,6 @@ export const QUERY_SETTINGS = {
     env: 'EMBEDDING_MODEL_ARN',
     presence: 'required',
     readBy: 'hybridRetriever (the embedding model the KB uses, from IngestionStack)',
-  }),
-  apiProtection: row(oneOf(API_PROTECTION_MODES), {
-    env: 'API_PROTECTION',
-    context: 'apiProtection',
-    presence: 'optional',
-    default: 'none',
-    coldStartDefault: 'none',
-    omitDefault: true,
-    readBy: 'compose and QueryApiConstruct',
-  }),
-  apiProtectionSecretArn: row(text, {
-    env: 'API_PROTECTION_SECRET_ARN',
-    presence: 'optional',
-    readBy: 'extensionSecret (required in secret-header mode)',
   }),
   // Synth-only settings of the query API: they shape the guardrails, not the Lambda env.
   // Contextual-grounding threshold. Provisional until an Evaluation calibrates it.

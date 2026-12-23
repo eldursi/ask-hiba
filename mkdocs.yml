@@ -130,7 +130,7 @@ nav:
           - 0012 Ports, adapters and real seams: adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md
           - 0014 A library must remove more code than it adds: adr/0014-a-library-must-remove-more-code-than-it-adds.md
           - 0016 2 stacks on S3 Vectors: adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md
-          - 0020 Public API or shared secret header: adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md
+          - 0020 API authentication is deferred: adr/0020-api-authentication-is-deferred.md
           - 0021 Semantic chunking: adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md
           - 0022 Queued index request after each import: adr/0022-each-source-import-ends-with-a-queued-index-request.md
           - 0024 3 DynamoDB tables: adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md

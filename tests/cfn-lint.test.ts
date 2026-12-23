@@ -28,9 +28,9 @@ describe('CloudFormation linter configuration and CI job', () => {
     expect(lines.some((l) => /^cfn-lint==\d+\.\d+\.\d+$/.test(l))).toBe(true);
   });
 
-  it('scripts/lint-cfn.mjs covers default, configured, and protected-eval contexts', () => {
+  it('scripts/lint-cfn.mjs covers default, configured, and eval contexts', () => {
     const names = (CFN_CONTEXTS as { name: string }[]).map((c) => c.name);
-    expect(names).toEqual(['default', 'configured', 'protected-eval']);
+    expect(names).toEqual(['default', 'configured', 'eval']);
   });
 
   it('.gitlab-ci.yml defines a cfn-lint validate job on python consuming backend templates', () => {

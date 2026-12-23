@@ -316,62 +316,6 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   });
 });
 
-// secret-header mode: the API accepts a request only when x-rag-shared-secret equals
-// the deployed secret. A missing or wrong header is a 403 BEFORE the cost guard, so an anonymous
-// caller cannot spend the org-wide cap, and it is audited best effort like other edge rejects.
-describe('secret-header API protection', () => {
-  const SECRET = 's3cret-value-from-secrets-manager';
-  const sharedSecret = async () => SECRET;
-  const question = JSON.stringify({ text: 'how do services depend on each other?' });
-
-  const guarded = (audit = new FakeAuditLog()) => {
-    return makeQueryHandler(createFakeAnswerPath({}), audit, { trustedOrigins: [] }, sharedSecret);
-  };
-
-  it.each([
-    ['without the header', {}],
-    ['with a wrong header', { 'x-rag-shared-secret': 'guess' }],
-    ['with an empty header', { 'x-rag-shared-secret': '' }],
-    // Only the `x-rag-shared-secret` name counts: the secret under another name is refused.
-    ['with the right secret under another header name', { 'x-rag-proxy-secret': SECRET }],
-  ])('rejects a query %s with 403 request/forbidden, audited, before the cost guard', async (_name, headers) => {
-    const spent = vi.spyOn(FakeCostGuard.prototype, 'authorizeAnswer');
-    try {
-      const audit = new FakeAuditLog();
-      const res = await guarded(audit)(event(question, headers), LAMBDA_CONTEXT);
-      expect(res.statusCode).toBe(403);
-      expect(JSON.parse(res.body).kind).toBe('request/forbidden');
-      expect(spent).not.toHaveBeenCalled();
-      expect(audit.events).toHaveLength(1);
-      expect(audit.events[0]).toMatchObject({ outcome: 'rejected', note: 'missing or wrong shared secret' });
-    } finally {
-      spent.mockRestore();
-    }
-  });
-
-  it('answers a query that carries the right header (any case)', async () => {
-    const spent = vi.spyOn(FakeCostGuard.prototype, 'authorizeAnswer');
-    try {
-      const res = await guarded()(event(question, { 'X-Rag-Shared-Secret': SECRET }), LAMBDA_CONTEXT);
-      expect(res.statusCode).toBe(200);
-      expect(spent).toHaveBeenCalled();
-    } finally {
-      spent.mockRestore();
-    }
-  });
-
-  it('rejects feedback without the right header and writes nothing', async () => {
-    const feedback = new FakeFeedback();
-    const handler = makeFeedbackHandler(feedback, { trustedOrigins: [] }, sharedSecret);
-    const body = JSON.stringify({ traceId: 'trace-1', verdict: 'up' });
-    const res = await handler(event(body, { 'x-rag-shared-secret': 'guess' }));
-    expect(res.statusCode).toBe(403);
-    expect(JSON.parse(res.body).kind).toBe('request/forbidden');
-    expect(feedback.recorded).toHaveLength(0);
-    expect((await handler(event(body, { 'x-rag-shared-secret': SECRET }))).statusCode).toBe(200);
-  });
-});
-
 // The caller continues a conversation with the `x-rag-session-id` header. The
 // edge only carries it to the AnswerPath; a bad value is never a 4xx or a 5xx.
 describe('x-rag-session-id, the conversation header', () => {
@@ -401,53 +345,27 @@ describe('x-rag-session-id, the conversation header', () => {
   });
 });
 
-// In mode `secret-header` only the Backstage plugin can call the API, so
-// its `x-rag-user` names the signed-in user and the edge binds the session to it. In mode `none`
-// anyone can send any `x-rag-user`, so there is no binding: per-user session privacy is impossible.
-describe('the session is bound to x-rag-user in mode secret-header', () => {
-  const SECRET = 'the-shared-secret';
-
-  // A fake pipeline whose every turn ends in the Bedrock session 'sess-1'.
-  const sessionAnswerPath = () => {
+describe('the session header needs no caller identity', () => {
+  it('returns a session ID and carries it back to the answer path without auth headers', async () => {
     const answerPath = createFakeAnswerPath();
     const original = answerPath.run.bind(answerPath);
     const run = vi.spyOn(answerPath, 'run').mockImplementation(async (question, signal) => ({
       ...(await original(question, signal)),
       session: { id: 'sess-1', restarted: false },
     }));
-    return { answerPath, run };
-  };
-
-  const ask = (handler: ReturnType<typeof makeQueryHandler>, headers: Record<string, string>) => {
-    return handler(event(JSON.stringify({ text: 'and for production?' }), headers), LAMBDA_CONTEXT);
-  };
-
-  it("continues the owner's session and starts a new one for another user's token (200, counted in the audit record)", async () => {
-    const { answerPath, run } = sessionAnswerPath();
     const audit = new FakeAuditLog();
-    const handler = makeQueryHandler(answerPath, audit, NO_ORIGINS, async () => SECRET);
-    const auth = { 'x-rag-shared-secret': SECRET };
-
-    const first = await ask(handler, { ...auth, 'x-rag-user': 'alice-hash' });
-    const token = JSON.parse(first.body).sessionId as string;
-    expect(token).not.toBe('sess-1');
-
-    await ask(handler, { ...auth, 'x-rag-user': 'alice-hash', 'x-rag-session-id': token });
-    expect(run.mock.calls[1]?.[0].sessionId).toBe('sess-1');
-
-    const stolen = await ask(handler, { ...auth, 'x-rag-user': 'bob-hash', 'x-rag-session-id': token });
-    expect(stolen.statusCode).toBe(200);
-    expect(run.mock.calls[2]?.[0].sessionId).toBeUndefined();
-    expect(audit.events[2]).toMatchObject({ sessionOwnerMismatch: true, sessionRestarted: true });
-  });
-
-  it('in mode none the raw Bedrock id goes back and comes in unbound (accepted risk)', async () => {
-    const { answerPath, run } = sessionAnswerPath();
-    const handler = makeQueryHandler(answerPath, new FakeAuditLog(), NO_ORIGINS);
-
-    const first = await ask(handler, { 'x-rag-user': 'alice-hash' });
-    expect(JSON.parse(first.body).sessionId).toBe('sess-1');
-    await ask(handler, { 'x-rag-user': 'bob-hash', 'x-rag-session-id': 'sess-1' });
-    expect(run.mock.calls[1]?.[0].sessionId).toBe('sess-1');
+    const handler = makeQueryHandler(answerPath, audit, NO_ORIGINS);
+    const first = await handler(event(JSON.stringify({ text: 'q' })), LAMBDA_CONTEXT);
+    const sessionId = JSON.parse(first.body).sessionId as string;
+    expect(first.statusCode).toBe(200);
+    expect(sessionId).toBe('sess-1');
+    const second = await handler(
+      event(JSON.stringify({ text: 'and then?' }), { 'x-rag-session-id': sessionId }),
+      LAMBDA_CONTEXT,
+    );
+    expect(second.statusCode).toBe(200);
+    expect(run.mock.calls[1]?.[0].sessionId).toBe(sessionId);
+    expect(audit.events[1]?.sessionHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(audit.events)).not.toContain(sessionId);
   });
 });

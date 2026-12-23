@@ -82,7 +82,7 @@ The org-wide daily question cap is spent: an audit record has `errorKind = cost/
 1. Search `/rag/audit-retrieval` for the senders by `sourceIp`, using the query in [Audit record queries](operations.md#audit-record-queries).
 2. Raise `dailyCap` only after a cost review, as [Daily question cap](operations.md#daily-question-cap) describes.
 
-In order to stop anonymous traffic, we can switch the API to mode `secret-header`, as [API protection modes](system/answering.md#api-protection-modes) describes. The alarm returns to `OK` with no `cost/over-cap` record (after 00:00 UTC, or after a higher `dailyCap` is deployed), and a test `/query` returns HTTP 200.
+The alarm returns to `OK` with no `cost/over-cap` record (after 00:00 UTC, or after a higher `dailyCap` is deployed), and a test `/query` returns HTTP 200. API authentication remains a separate ticket, as [API access](system/answering.md#api-access) describes.
 
 ### Every question fails with a permanent error
 
@@ -91,7 +91,7 @@ Every question fails with 502 `generation/permanent` or `retrieval/permanent`, f
 1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Fix `modelArn`, or redeploy both stacks so that `VECTOR_INDEX_ARN` names the index.
 
-After the fix, a test `/query` (or `pnpm run quick-check` in mode `none`) returns HTTP 200 with citations, no new `generation/permanent` or `retrieval/permanent` records appear in `/rag/audit-retrieval`, and the alarm returns to `OK`.
+After the fix, a test `/query` (or `pnpm run quick-check`) returns HTTP 200 with citations, no new `generation/permanent` or `retrieval/permanent` records appear in `/rag/audit-retrieval`, and the alarm returns to `OK`.
 
 ### The Grounding check fails
 
@@ -160,7 +160,7 @@ All reserved query Lambda instances were busy. API Gateway then returns HTTP 500
 1. Search `/rag/audit-retrieval` for the senders by `sourceIp` ([Audit record queries](operations.md#audit-record-queries)).
 2. If it is real demand, report it, because more concurrency is a code change.
 
-The stage burst does not stop a sudden parallel burst; the Backstage backend retries that 500 once and then returns 503. To stop one heavy sender, switch the API to mode `secret-header` ([API protection modes](system/answering.md#api-protection-modes)). Confirm recovery by checking that Lambda `Throttles` stays at 0 for 1 full 5-minute period and both `QueryApiApi5xxAlarm` and this alarm return to `OK`.
+The stage burst does not stop a sudden parallel burst; the Backstage backend retries that 500 once and then returns 503. Confirm recovery by checking that Lambda `Throttles` stays at 0 for 1 full 5-minute period and both `QueryApiApi5xxAlarm` and this alarm return to `OK`.
 
 ### Answers are slow
 
@@ -184,7 +184,7 @@ No alarm covers this failure. The Backstage backend writes the warning "rag upst
 | `timeout` | The API did not answer within `rag.timeoutMs` (default 35 seconds). | The chat itself stops waiting after 35 seconds, so this value normally appears only when `rag.timeoutMs` is set lower. Check that setting, then follow [Answers are slow](#answers-are-slow). |
 | `invalid-body` | Something answered, but the body is not JSON, for example an HTML page from a proxy. | Check that `rag.apiBaseUrl` is the API address, and whether a proxy answers in its place. |
 
-The line holds a hash of the user and never the question or the shared secret. When the API itself returns an error as JSON, the backend does not write this line: it writes "rag request forwarded" with the `status`. A user who closes the chat or stops a question does not cause this line either.
+The line holds the route and failure type, and never the question or the user identity. When the API itself returns an error as JSON, the backend does not write this line: it writes "rag request forwarded" with the `status`. A user who closes the chat or stops a question does not cause this line either.
 
 After the fix, a question asked in Backstage gets an answer, and the log shows "rag request forwarded" with `status` 200 and no new "rag upstream call failed" lines.
 

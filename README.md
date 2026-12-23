@@ -10,7 +10,7 @@ The [overview illustrations](assets/ask-hiba-overview-illustrations/README.md) s
 
 ## Who can call HIBA
 
-The query API runs in mode `none` by default, with no sign-in, which the owner accepted; the [API protection ADR](docs/adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) gives the risk and the shared secret option.
+The query API accepts requests without credentials. The [API authentication ADR](docs/adr/0020-api-authentication-is-deferred.md) describes the access risks and the separate authentication ticket.
 
 ## Repository layout
 

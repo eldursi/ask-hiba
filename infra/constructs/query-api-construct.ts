@@ -1,9 +1,9 @@
 // QueryApiConstruct: the /query edge - 2 Bedrock guardrails (built by query-guardrails.ts), the query
-// Lambda (the composed app), and an API Gateway REST API. In the default mode `none` the API has no authentication: Backstage is the
+// Lambda (the composed app), and an API Gateway REST API. The API has no authentication: Backstage is the
 // intended route, not an enforced boundary. Built once, by RagRetrievalStack.
 import { Duration } from 'aws-cdk-lib';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
-import { Runtime, Tracing, ParamsAndSecretsLayerVersion, ParamsAndSecretsVersions } from 'aws-cdk-lib/aws-lambda';
+import { Runtime, Tracing } from 'aws-cdk-lib/aws-lambda';
 import {
   RestApi,
   CfnRestApi,
@@ -24,7 +24,6 @@ import { SESSION_HEADER } from '../../contracts/http-headers.js';
 import { dirname, join } from 'node:path';
 import { opsLogGroup } from './log-retention.js';
 import { opsAlarm } from './ops-alarm.js';
-import { apiProtection } from '../api-protection.js';
 import { EU_INFERENCE_REGIONS } from '../config.js';
 import { scopedName } from '../deployment-name.js';
 import { createQueryGuardrails } from './query-guardrails.js';
@@ -112,10 +111,6 @@ export class QueryApiConstruct extends Construct {
     // measured on dev: quota L-E5AE38E3 "Maximum integration timeout in milliseconds" = 29000,
     // and POST /query and POST /feedback have timeoutInMillis 29000). So 25 s stays below it.
     const queryTimeout = Duration.seconds(25);
-    // API protection (modes in infra/api-protection.ts). Resolved before the Lambda because
-    // `secret-header` adds a secret the Lambda reads at cold start.
-    const protection = apiProtection(settings.apiProtection, this);
-    const sharedSecret = protection.sharedSecret;
     const queryFn = new NodejsFunction(this, 'QueryFn', {
       runtime: Runtime.NODEJS_24_X,
       tracing: Tracing.ACTIVE,
@@ -131,11 +126,6 @@ export class QueryApiConstruct extends Construct {
         externalModules: [],
       },
       logGroup: opsLogGroup(this, 'QueryFnLogs'), // bounded retention
-      // secret-header only: the AWS Parameters and Secrets Lambda Extension serves the secret on
-      // localhost, so the bundle needs no Secrets Manager SDK client (src/implementations/secrets).
-      ...(sharedSecret
-        ? { paramsAndSecrets: ParamsAndSecretsLayerVersion.fromVersion(ParamsAndSecretsVersions.V1_0_103) }
-        : {}),
       environment: toQueryLambdaEnv(settings, {
         systemStateTableName: systemStateTable.tableName,
         freshnessRequiredSources: freshnessSources,
@@ -146,7 +136,6 @@ export class QueryApiConstruct extends Construct {
         auditLogStream: 'query',
         vectorIndexArn,
         embeddingModelArn,
-        apiProtectionSecretArn: sharedSecret?.secretArn,
       }),
     });
 
@@ -177,7 +166,6 @@ export class QueryApiConstruct extends Construct {
         resources: [props.conversationTable.tableArn],
       }),
     );
-    sharedSecret?.grantRead(queryFn); // GetSecretValue on the shared secret only (secret-header mode)
 
     // Bedrock grants: ApplyGuardrail (grounding, and the in-call
     // guardrail on Converse), and model invocation (Converse, the query embedding, the non-answer check). The eu.
@@ -218,12 +206,7 @@ export class QueryApiConstruct extends Construct {
       }),
     );
 
-    // REST API, with no authorizer. Cost and abuse are bounded by the stage throttle
-    // below, the Lambda reserved concurrency and the daily cost cap. In mode `none` confidentiality is
-    // not bounded at all - anyone with the URL can read the indexed corpus through answers and
-    // citations. In mode `secret-header` the query Lambda refuses a request without the proxy's
-    // header before any paid work. Neither mode sets a resource policy, so API Gateway itself
-    // admits every request.
+    // Public REST API. Authentication is deferred; shared limits bound cost and load.
     const api = new RestApi(this, 'QueryApi', {
       // CloudWatch keys API metrics on ApiName, so the name stays: a rename changes its metrics.
       restApiName: scopedName(this, 'rag-query-api'),

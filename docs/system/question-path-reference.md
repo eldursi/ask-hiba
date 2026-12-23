@@ -7,11 +7,11 @@ To follow the same path as one story, with each actor named in turn, read [Answe
 In order to reject a bad request before any lookup or model call, the query Lambda, the AWS Lambda function behind the API, checks each request in a fixed order. To find the HTTP status and error kind of each rejection, read [What each failure returns](failure-modes.md#what-each-failure-returns).
 
 1. The browser posts the question text, and a follow-up also sends the session id of the last answer in a header. When the request fails or the reply cannot be read, the chat client returns the failure as a result for the chat to show, instead of raising an error.
-2. API Gateway passes the request to the query Lambda. When the API runs in the shared secret mode, the API entry checks the shared secret first. It then rejects a browser origin that is not in the trusted list, which a context setting defines, and it lets a request with no origin, such as one from the Backstage backend, pass.
+2. API Gateway passes the request to the query Lambda. The API entry rejects a browser origin that is not in the trusted list, which a context setting defines, and it lets a request with no origin, such as one from the Backstage backend, pass.
 3. The Lambda entry sends feedback requests to the feedback handler and everything else to the query handler.
 4. The API entry checks the content type, and it rejects any type other than JSON, which it accepts with optional parameters and in any letter case. It then decodes the body, which can be base64, and rejects a body that is not a JSON object. The query handler rejects missing text, and text over 4,000 characters. Each rejection goes to the audit log on a best-effort basis as a rejected outcome, so audit pressure cannot turn a 400 into a 500.
 5. The query handler makes or echoes a trace id, starts the latency clock and runs the answer path under the request deadline, which the Lambda handler always sets.
-6. In the shared secret mode, the query handler opens the caller's signed session id, and a session id signed for another user starts a new conversation with status 200. In the default mode the session id goes to generation as it is. In both modes an unknown or expired id starts a new conversation.
+6. The Conversation reads the session ID when present. An unknown, malformed or expired ID starts a new conversation.
 
 ??? example "The request is checked"
 
@@ -25,19 +25,15 @@ In order to reject a bad request before any lookup or model call, the query Lamb
         participant A as CloudWatch audit log
 
         U->>BP: POST /query with text and, for a follow-up, x-rag-session-id
-        BP->>BP: check the Backstage sign-in, build new headers with the x-rag-user hash
-        alt 1 question already in flight for this user, 18 in flight in total, or no question allowance left (burst 5, refills 10 a minute)
+        BP->>BP: check the Backstage sign-in and build new headers
+        alt 18 questions in flight in total
             BP-->>U: 429 with Retry-After
         else admitted
-            BP->>GW: POST /query, plus x-rag-shared-secret in secret-header mode
+            BP->>GW: POST /query
         end
         GW->>L: proxy event
-        L->>L: secret-header mode only - check x-rag-shared-secret
         L->>L: check the origin and the content type, decode the JSON body - handleQuery then checks the text
-        alt missing or wrong shared secret
-            L->>A: auditRejected - best effort
-            L-->>U: 403 request/forbidden
-        else browser origin not allowed
+        alt browser origin not allowed
             L->>A: auditRejected - best effort
             L-->>U: 403 request/disallowed-origin
         else content type is not application/json
@@ -70,9 +66,6 @@ In order to treat every question the same way, the answer path runs the fixed 6 
         participant DF as DynamoDB SystemStateTable - source records
         participant DC as DynamoDB SystemStateTable - spend-stop and count
 
-        opt secret-header mode and a session token sent -
-            L->>L: openSession - a session id signed for another User starts a new Conversation
-        end
         L->>R: run with the request deadline
         R->>DF: Index age - strongly consistent read of the last complete syncs
         alt status read fails or has unprocessed keys
@@ -147,7 +140,7 @@ No Bedrock feature checks citations on this answer path, so our code does it. To
 
 #### Follow-ups
 
-A follow-up question continues a conversation, and the session id links the questions and answers. When the API requires the shared secret, the session id is signed with a keyed hash (an HMAC), so only the same signed-in user can use it, while in the default mode the session id is the raw id. The audit record keeps only a SHA-256 hash of the session id, and "New conversation" in the chat drops the id.
+A follow-up question continues a conversation using the session ID returned with the last answer. Anyone holding that ID can continue the conversation. The audit record keeps only a SHA-256 hash of the session ID, and "New conversation" in the chat drops the ID.
 
 In order to keep the conversation, the conversation table in the answering stack holds one item per conversation, keyed by the session id, with the last questions and answers of the conversation window, which a setting (`conversationWindowTurns`) sets to between 1 and 20. The conversation store reads and writes by key only, with `GetItem` and `PutItem`. Each save sets the expiry a fixed time after the question and answer, and to see that time, read [Personal data and retention](data-flow-inventory.md). A read treats an expired, missing or invalid expiry as no history, so the conversation restarts with a new id, and DynamoDB deletes the item later.
 
@@ -258,7 +251,7 @@ Each hop on the route of a question has its own limit, and the daily cap applies
 
     ```mermaid
     flowchart TD
-      U["Employee in Backstage"] --> B["Backstage backend<br/>1 question in flight per user<br/>10 a minute, burst 5<br/>18 in flight in total<br/>35 s deadline"]
+      U["Employee in Backstage"] --> B["Backstage backend<br/>18 in flight in total<br/>35 s deadline"]
       B --> G["API Gateway stage<br/>3 requests/s, burst 10<br/>29 s integration timeout"]
       G --> L["Query Lambda<br/>20 reserved slots<br/>25 s timeout<br/>text up to 4,000 characters"]
       L --> F["Index age read (DynamoDB)"]
@@ -281,7 +274,7 @@ The monthly budget is not a step in the request, and it acts later: when the act
 
 ## Resources on the question path
 
-In order to answer a question, the query Lambda calls the models, the guardrails, the vector index, the Rerank model, the shared secret and the tables. API Gateway passes each request to the query Lambda, and the query Lambda reads its settings from its environment, which the CDK app writes at synth from the one contract file of query settings.
+In order to answer a question, the query Lambda calls the models, the guardrails, the vector index, the Rerank model and the tables. API Gateway passes each request to the query Lambda, and the query Lambda reads its settings from its environment, which the CDK app writes at synth from the one contract file of query settings.
 
 ??? example "A question (`RagRetrievalStack`)"
 
@@ -290,12 +283,11 @@ In order to answer a question, the query Lambda calls the models, the guardrails
     flowchart TD
         BS["Backstage - frontend plugin and backend plugin<br/>outside AWS"]
         subgraph ret["RagRetrievalStack"]
-            APIGW["API Gateway REST, REGIONAL<br/>POST /query, POST /feedback<br/>no authorizer, apiProtection none by default"]
+            APIGW["API Gateway REST, REGIONAL<br/>POST /query, POST /feedback<br/>no authorizer"]
             QFN["Lambda QueryFn<br/>Node 24, reserved concurrency"]
             BR["Bedrock - Converse with the application inference profile,<br/>a CDK copy of modelArn tagged project,<br/>Non-answer check"]
             GRIO["Bedrock InputOutputGuardrail, in the Converse call -<br/>prompt attack and content filters on the question,<br/>PII mask on the answer: 6 types,<br/>not names, emails, phones or usernames"]
             GR["Bedrock grounding Guardrail -<br/>contextual grounding only, ApplyGuardrail"]
-            SEC["Secrets Manager ProxySecret<br/>secret-header mode only"]
             CONV[("DynamoDB ConversationTable<br/>last questions and answers, logical expiry")]
             FB[("DynamoDB FeedbackTable")]
             AUD["CloudWatch Logs<br/>/rag/audit-retrieval"]
@@ -307,13 +299,12 @@ In order to answer a question, the query Lambda calls the models, the guardrails
         end
         RRK["Bedrock Rerank, eu-central-1<br/>rerankerModelArn"]
 
-        BS -->|"POST /query, POST /feedback<br/>(shared secret header in mode secret-header)"| APIGW --> QFN
+        BS -->|"POST /query, POST /feedback"| APIGW --> QFN
         QFN -->|"QueryVectors, hybrid"| VI
         QFN -->|"embed the question"| EMB
         QFN -->|"Converse"| BR
         QFN -->|"in the Converse call"| GRIO
         QFN -->|"ApplyGuardrail"| GR
-        QFN -.->|"read once per<br/>cold start"| SEC
         QFN -.->|"optional"| RRK
         QFN -->|"GetItem, PutItem -<br/>earlier questions and answers"| CONV
         QFN -->|"read source records<br/>and Spend stop, update count"| STATE
@@ -336,7 +327,7 @@ In order to answer a question, the query Lambda calls the models, the guardrails
         ENVC -->|"toQueryLambdaEnv<br/>writes env at synth"| QFN
     ```
 
-??? example "The query Lambda reads the vector index, the embedding model, Rerank and the secret"
+??? example "The query Lambda reads the vector index, the embedding model, and Rerank"
 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -348,7 +339,6 @@ In order to answer a question, the query Lambda calls the models, the guardrails
 
         subgraph ret["RagRetrievalStack - answers"]
             QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency"]
-            SEC["Secrets Manager ProxySecret - secret-header mode only"]
         end
 
         subgraph central["eu-central-1"]
@@ -358,5 +348,4 @@ In order to answer a question, the query Lambda calls the models, the guardrails
         QFN -->|"embed the<br/>question"| EMB
         QFN -->|"QueryVectors -<br/>hybrid"| VB
         QFN -.->|"Rerank"| RRK
-        QFN -.->|"read once per<br/>cold start"| SEC
     ```

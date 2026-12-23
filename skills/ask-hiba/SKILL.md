@@ -9,7 +9,6 @@ HIBA answers questions from indexed internal documentation. Each answer comes wi
 
 Base URL: the environment variable `ASK_THE_DOCS_URL`, the API's base URL ending in `/prod/`
 (`https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/`). The Owner gives you the value; it is not in the repo. Every question spends 1 of a shared daily allowance, so ask each question once.
-This skill works only when the API runs with `apiProtection` `none` (no credentials); in `secret-header` mode it gets 403.
 
 ## Steps
 
@@ -32,7 +31,7 @@ This skill works only when the API runs with `apiProtection` `none` (no credenti
    | --- | --- | --- |
    | 200 | An answer or a refusal | Go to step 3 |
    | 400 | `text` is missing, empty or over 4,000 characters, or the body is not JSON | Fix the question, then ask again |
-   | 403 | The API needs a shared secret (`secret-header` mode) | Tell the user this skill cannot call it, and stop |
+   | 403 | The endpoint refused access | Tell the user this skill cannot call it, and stop |
    | 429, `kind` `request/rate-limited` | The service is busy | Wait 5 seconds and ask once more |
    | 429, `kind` `cost/over-cap` or `cost/spend-stop` | Daily question limit reached, or spending stopped | Show the `error` text to the user and stop |
    | 502, 504 | Service error or timeout | Ask once more; if it fails again, show the `error` and the `traceId` |

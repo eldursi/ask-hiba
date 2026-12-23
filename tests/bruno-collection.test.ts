@@ -59,13 +59,6 @@ describe('bruno collection', () => {
     }
   });
 
-  it('sends the shared secret header from an environment variable that is empty by default', () => {
-    const collection = readFileSync(join(DIR, 'collection.bru'), 'utf8');
-    expect(collection).toContain('x-rag-shared-secret: {{sharedSecret}}');
-    const env = readFileSync(join(DIR, 'environments', 'dev.bru'), 'utf8');
-    expect(env).toMatch(/^\s*sharedSecret:\s*$/m);
-  });
-
   it('commits no live URL: the dev base URL is empty and the template shows the shape with a trailing slash', () => {
     const dev = readFileSync(join(DIR, 'environments', 'dev.bru'), 'utf8');
     expect(dev).toMatch(/^\s*baseUrl:[ \t]*$/m);

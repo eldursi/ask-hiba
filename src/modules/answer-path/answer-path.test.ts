@@ -4,7 +4,7 @@ import { TEST_DEADLINE_MS } from '../../../tests/support/query-test-values.js';
 import { describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { AnswerPath, type AnswerPathDeps } from './answer-path.js';
 import { handleQuery, type QueryResponse } from '../serving/query-handler.js';
-import { sessionHash, type SessionBinding } from '../serving/session-binding.js';
+import { sessionHash } from '../serving/session-hash.js';
 import { AnswerPolicy } from '../answering/answer-policy.js';
 import { FakeAnswerGeneration } from '../../implementations/fake/fake-answer-generation.js';
 
@@ -437,100 +437,6 @@ describe('Answer path - conversations', () => {
     expect((await askIn(answerPath, audit, 'first question')).status).toBe(200);
     expect((await askIn(answerPath, audit, 'a follow-up', 'sess-1')).status).toBe(200);
     expect((await askIn(answerPath, audit, 'another follow-up', 'sess-1')).status).toBe(429);
-  });
-});
-
-// In mode `secret-header` the session is bound to the signed-in user. The
-// edge passes a SessionBinding: the caller (`x-rag-user`, set by the trusted Backstage plugin) and
-// the shared secret. The caller then gets a signed session token, not Bedrock's raw id, and a token
-// signed for someone else starts a new session instead of continuing theirs.
-describe('Answer path - a session bound to its owner', () => {
-  const SECRET = 'shared-secret-value';
-  const alice: SessionBinding = { owner: 'hash-of-alice', secret: SECRET };
-  const bob: SessionBinding = { owner: 'hash-of-bob', secret: SECRET };
-
-  // Generation records the session id it was asked in; the Conversation mints the id and the store keeps it.
-  const engine = () => {
-    const asked: (string | undefined)[] = [];
-    const generation: AnswerGeneration = {
-      async generate(question) {
-        asked.push(question.sessionId);
-        return ok(FakeAnswerGeneration.defaultDraft());
-      },
-    };
-    const store = new FakeConversationStore();
-    return { generation, asked, store, conversation: new Conversation(store, 6) };
-  };
-
-  const turn = async (answerPath: AnswerPath, audit: FakeAuditLog, binding: SessionBinding, sessionId?: string) => {
-    const res = await handleQuery(
-      answerPath,
-      audit,
-      { text: 'q' },
-      { deadlineMs: TEST_DEADLINE_MS, ...(sessionId ? { sessionId } : {}), binding },
-    );
-    return 'sessionId' in res.body ? res.body.sessionId : undefined;
-  };
-
-  it('the owner gets a signed token, not the raw id, and the token continues the same Bedrock session', async () => {
-    const { generation, asked, store, conversation } = engine();
-    const answerPath = new AnswerPath(deps({ generation, conversation }));
-    const audit = new FakeAuditLog();
-
-    const token = await turn(answerPath, audit, alice);
-    const rawId = store.saved[0]!.sessionId;
-    expect(token).toBeDefined();
-    expect(token).not.toBe(rawId);
-    expect(await turn(answerPath, audit, alice, token)).toBe(token);
-    expect(asked).toEqual([undefined, rawId]);
-    expect(audit.events[1]).toMatchObject({ sessionRestarted: false });
-    expect(audit.events[1]?.sessionOwnerMismatch).toBeUndefined();
-  });
-
-  it("another user's token starts a new session: 200, never a 4xx, and the mismatch is in the audit record", async () => {
-    const { generation, asked, conversation } = engine();
-    const answerPath = new AnswerPath(deps({ generation, conversation }));
-    const audit = new FakeAuditLog();
-    const alicesToken = await turn(answerPath, audit, alice);
-
-    const res = await handleQuery(
-      answerPath,
-      audit,
-      { text: 'q' },
-      { deadlineMs: TEST_DEADLINE_MS, ...(alicesToken ? { sessionId: alicesToken } : {}), binding: bob },
-    );
-    expect(res.status).toBe(200);
-    expect(asked[1]).toBeUndefined();
-    expect(audit.events[1]).toMatchObject({ sessionOwnerMismatch: true, sessionRestarted: true });
-    // Bob gets his own token for the new session, which is not Alice's.
-    expect('sessionId' in res.body && res.body.sessionId).not.toBe(alicesToken);
-  });
-
-  it("a raw session id does not continue anyone's session", async () => {
-    const { generation, asked, conversation } = engine();
-    const audit = new FakeAuditLog();
-    await turn(new AnswerPath(deps({ generation, conversation })), audit, alice, 'sess-1');
-    expect(asked).toEqual([undefined]);
-    expect(audit.events[0]).toMatchObject({ sessionOwnerMismatch: true, sessionRestarted: true });
-  });
-
-  it('a token signed with another secret (a replaced shared secret) starts a new session', async () => {
-    const { generation, asked, conversation } = engine();
-    const answerPath = new AnswerPath(deps({ generation, conversation }));
-    const oldToken = await turn(answerPath, new FakeAuditLog(), { owner: alice.owner, secret: 'old-secret' });
-    await turn(answerPath, new FakeAuditLog(), alice, oldToken);
-    expect(asked).toEqual([undefined, undefined]);
-  });
-
-  it('the audit record keeps neither the raw id nor the token, only the SHA-256 of the id', async () => {
-    const { generation, store, conversation } = engine();
-    const audit = new FakeAuditLog();
-    const token = await turn(new AnswerPath(deps({ generation, conversation })), audit, alice);
-    const rawId = store.saved[0]!.sessionId;
-    const record = JSON.stringify(audit.events[0]);
-    expect(record).not.toContain(rawId);
-    expect(record).not.toContain(String(token));
-    expect(audit.events[0]?.sessionHash).toBe(sessionHash(rawId));
   });
 });
 

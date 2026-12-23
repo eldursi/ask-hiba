@@ -10,7 +10,7 @@ import type { QueryOutcome, AnswerPath } from '../answer-path/answer-path.js';
 import type { AuditLog, QueryAuditEvent } from '../interfaces/audit-log.js';
 import type { IndexStatus } from '../interfaces/freshness-check.js';
 import { withRequestDeadline } from './request-deadline.js';
-import { openSession, signSession, sessionHash, type SessionBinding } from './session-binding.js';
+import { sessionHash } from './session-hash.js';
 
 // Upper bound on a question (chars) on the unauthenticated endpoint: an unbounded body would flow
 // into a paid model call. Generous for real questions, well under the API Gateway 10 MB limit.
@@ -26,12 +26,8 @@ interface QueryFacts {
   // Set by the Lambda edge. It leaves time for the required audit write before the hard
   // Lambda timeout.
   readonly deadlineMs: number;
-  // The conversation to continue: the `x-rag-session-id` header, trimmed. With a SessionBinding
-  // (mode `secret-header`) it must be a token signed for this caller; otherwise the Conversation
-  // decides whether it can continue it.
+  // The conversation to continue: the trimmed `x-rag-session-id` header.
   readonly sessionId?: string;
-  // Set only in mode `secret-header`: the session is then bound to the caller.
-  readonly binding?: SessionBinding;
 }
 
 // A validated /query request: the question text plus the transport facts.
@@ -56,7 +52,7 @@ interface AnswerBody extends ResponseDiagnostics {
   // How old and how complete the index behind this answer or Refusal is.
   readonly index: IndexStatus;
   // The session this turn ended in. The caller sends it back as `x-rag-session-id` to ask a
-  // follow-up. In mode `secret-header` it is a token signed for the caller, not the raw id.
+  // follow-up.
   readonly sessionId?: string;
 }
 export interface ErrorBody extends ResponseDiagnostics {
@@ -120,17 +116,15 @@ interface RoutedQuery {
   // How this turn's session reaches the caller and the audit record. Absent when the
   // turn ended in no session.
   readonly conversation?: ConversationTurn;
-  // The caller's session token was not signed for it, so the turn started a new session.
-  readonly sessionOwnerMismatch: boolean;
 }
 
 interface ConversationTurn {
-  readonly token: string; // what the response returns: the raw id, or a token signed for the caller
+  readonly id: string; // the session ID returned to the caller
   readonly hash: string; // what the audit record keeps (`sessionHash`)
   readonly restarted: boolean;
 }
 
-// A request refused before the answer path: by the edge (bad secret, origin, content type or JSON)
+// A request refused before the answer path: by the edge (origin, content type or JSON)
 // or by `handleQuery` (missing or over-long text). It has no traceId.
 interface RejectedQuery {
   readonly kind: 'rejected';
@@ -184,7 +178,7 @@ const toResponse = (served: RoutedQuery): QueryResponse => {
         refused: answer.refused,
         contextUsagePercent: contextUsagePercent(outcome),
         index,
-        ...(served.conversation ? { sessionId: served.conversation.token } : {}),
+        ...(served.conversation ? { sessionId: served.conversation.id } : {}),
       },
     }),
     err: (error) => errorResponse(diagnostics, error, index),
@@ -220,10 +214,9 @@ const toAuditRecord = (served: ServedQuery): QueryAuditEvent => {
     contextUsagePercent: answer ? contextUsagePercent(outcome) : undefined,
     latencyMs,
     retrievedSources: outcome.retrievedSources,
-    // A hash of the session id, never the raw id or token.
+    // A hash of the session id, never the raw ID.
     sessionHash: conversation?.hash,
     sessionRestarted: conversation?.restarted,
-    sessionOwnerMismatch: served.sessionOwnerMismatch ? true : undefined,
     hybridFallback: outcome.retrieval?.vectorOnly,
     sessionSaveFailed: outcome.sessionSaveFailed,
     indexReadError: outcome.indexReadError,
@@ -279,10 +272,7 @@ export const handleQuery = async (
     return { status: 400, body: { error, kind: 'request/malformed' } };
   }
   const req: QueryRequest = { ...facts, text: text.value };
-  const { binding } = req;
-  // A token not signed for this caller is not continued: the turn starts a new session (the answer continues without it).
-  const sessionId = req.sessionId && binding ? openSession(req.sessionId, binding) : req.sessionId;
-  const sessionOwnerMismatch = req.sessionId !== undefined && req.sessionId !== '' && sessionId === undefined;
+  const sessionId = req.sessionId;
   const question: Question = { text: req.text, sourceIp: req.sourceIp, ...(sessionId ? { sessionId } : {}) };
   const traceId = req.traceId ?? randomUUID();
   const start = Date.now();
@@ -298,9 +288,9 @@ export const handleQuery = async (
   const { session } = outcome;
   const conversation: ConversationTurn | undefined = session
     ? {
-        token: binding ? signSession(session.id, binding) : session.id,
+        id: session.id,
         hash: sessionHash(session.id),
-        restarted: session.restarted || sessionOwnerMismatch,
+        restarted: session.restarted,
       }
     : undefined;
   const served: RoutedQuery = {
@@ -310,7 +300,6 @@ export const handleQuery = async (
     latencyMs: Date.now() - start,
     outcome,
     ...(conversation ? { conversation } : {}),
-    sessionOwnerMismatch,
   };
   const logged = await writeAudit(auditLog, served);
   if (!logged.ok) return errorResponse(diagnosticsOf(served), logged.error, outcome.index);

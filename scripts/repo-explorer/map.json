@@ -23,9 +23,9 @@
   {
     "path": "contracts/http-headers.ts",
     "type": "file",
-    "summary": "Names the 3 request headers of the query API.",
-    "details": "The query Lambda reads the headers, the API CORS rules allow the session header, and the Backstage backend plugin sends them. The shared secret header shows that the caller is the Backstage backend plugin. The session header carries the conversation id, and the user header names the signed-in user.",
-    "key": ["SHARED_SECRET_HEADER", "SESSION_HEADER", "USER_HEADER"]
+    "summary": "Names the conversation session header.",
+    "details": "The query Lambda reads the session header, the API CORS rules allow it and the Backstage backend plugin forwards it.",
+    "key": ["SESSION_HEADER"]
   },
   {
     "path": "contracts/ingestion-state.contract.json",
@@ -110,7 +110,7 @@
     "path": "src/compose.test.ts",
     "type": "file",
     "summary": "Tests production wiring and the test-support fake query wiring.",
-    "details": "The tests check that the test-support fake answer path runs with no AWS, that production wiring builds from a full environment with no network call and that a missing or bad setting fails at cold start. They also cover the non-answer check model choice, the API protection modes, the reranker choice and the retrieval wiring.",
+    "details": "The tests check that the test-support fake answer path runs with no AWS, that production wiring builds from a full environment with no network call and that a missing or bad setting fails at cold start. They also cover the non-answer check model choice, API access, the reranker choice and the retrieval wiring.",
     "key": []
   },
   {
@@ -539,27 +539,6 @@
     "key": ["hybridRetriever", "toPassage", "objectKey"]
   },
   {
-    "path": "src/implementations/secrets/",
-    "type": "folder",
-    "summary": "Reading the shared secret in secret-header mode.",
-    "details": "It holds one file that reads a Secrets Manager secret through the Lambda extension.",
-    "key": []
-  },
-  {
-    "path": "src/implementations/secrets/extension-secret.test.ts",
-    "type": "file",
-    "summary": "Tests the secret reader.",
-    "details": "The tests check one request to the extension per cold start with the session token, and that an empty secret or an extension error refuses the request and is retried on the next one.",
-    "key": []
-  },
-  {
-    "path": "src/implementations/secrets/extension-secret.ts",
-    "type": "file",
-    "summary": "Reads one secret through the AWS Parameters and Secrets Lambda Extension.",
-    "details": "The extension serves the secret on localhost, so no Secrets Manager client is bundled. The first successful read is kept for the life of the environment, and a failed read is not kept. compose.ts uses it only in secret-header mode.",
-    "key": ["extensionSecret"]
-  },
-  {
     "path": "src/implementations/serving/",
     "type": "folder",
     "summary": "The HTTP entry of the query Lambda for API Gateway.",
@@ -576,16 +555,16 @@
   {
     "path": "src/implementations/serving/lambda-handler.test.ts",
     "type": "file",
-    "summary": "Tests the API Gateway handlers with fakes.",
-    "details": "The tests cover answers, trace ids, bad JSON and bodies, content type, browser origins, audit-delivery-failed logging, feedback, secret-header protection, the session header and session binding to the user.",
+    "summary": "Checks the API transport and request validation.",
+    "details": "Covers answers, trace IDs, JSON bodies, content type, origins, audit delivery, feedback and session headers.",
     "key": []
   },
   {
     "path": "src/implementations/serving/lambda-handler.ts",
     "type": "file",
-    "summary": "Turns an API Gateway request into a call to the query or feedback handler.",
-    "details": "It runs the entry checks in order: the shared secret in secret-header mode, the browser origin, the content type and the JSON parse. It always sets a request deadline that leaves 4 seconds for the audit write, and the browser policy is required, builds the session binding from the user header and adds CORS headers. It logs audit-delivery-failed when an audit write fails.",
-    "key": ["makeQueryHandler", "makeFeedbackHandler", "REQUEST_ERROR_KINDS"]
+    "summary": "Handles API Gateway query and feedback requests.",
+    "details": "Checks browser origins, content type and JSON bodies; forwards the session ID and reserves audit time before the deadline.",
+    "key": ["makeQueryHandler", "makeFeedbackHandler"]
   },
   {
     "path": "src/implementations/test-support/",
@@ -786,9 +765,9 @@
   {
     "path": "src/modules/serving/query-handler.ts",
     "type": "file",
-    "summary": "Handles one /query request: runs the answer path and builds the response and the audit record from the one outcome.",
-    "details": "It validates the question (up to 4,000 characters), signs and opens session tokens in secret-header mode and always runs the answer path under a deadline. It maps each error to a status and a caller-safe message, and keeps the raw cause only in the audit record. A request that reached the answer path is refused if its audit write fails, while a request rejected at the edge is audited best effort.",
-    "key": ["handleQuery", "auditRejected", "MAX_QUERY_CHARS", "QueryFacts", "QueryResponse"]
+    "summary": "Runs the answer path and builds its response and audit record.",
+    "details": "Validates the question, applies the deadline and maps errors to caller-safe responses. Answers require audit delivery; rejected questions are audited best effort.",
+    "key": ["handleQuery", "auditRejected"]
   },
   {
     "path": "src/modules/serving/request-deadline.ts",
@@ -798,11 +777,11 @@
     "key": ["withRequestDeadline", "currentRequestAbortSignal"]
   },
   {
-    "path": "src/modules/serving/session-binding.ts",
+    "path": "src/modules/serving/session-hash.ts",
     "type": "file",
-    "summary": "Ties a conversation session to the user who started it.",
-    "details": "In secret-header mode the caller gets a signed token (the session id plus an HMAC, a keyed hash) and not the raw id. openSession returns the id only for a token signed for the same user under the same secret. sessionHash gives the value the audit record uses to group the questions and answers of a session.",
-    "key": ["signSession", "openSession", "sessionHash", "SessionBinding"]
+    "summary": "Hashes conversation session IDs for audit records.",
+    "details": "The session hash groups conversation turns without storing the raw session ID in the audit log.",
+    "key": ["sessionHash"]
   },
   {
     "path": ".gitignore",
@@ -927,7 +906,7 @@
     "path": "bruno/ask-hiba/",
     "type": "folder",
     "summary": "The Bruno collection for the query and feedback API.",
-    "details": "Holds 8 requests, a collection file with shared headers and 2 environment files. The requests check statuses and bodies for answers, refusals, bad input, a wrong secret and feedback.",
+    "details": "Holds 7 requests, a collection file and 2 environment files. The requests check statuses and bodies for answers, refusals, bad input and feedback.",
     "key": []
   },
   {
@@ -940,29 +919,29 @@
   {
     "path": "bruno/ask-hiba/collection.bru",
     "type": "file",
-    "summary": "Collection-level settings: the shared-secret header sent with every request and the API notes.",
-    "details": "Sends x-rag-shared-secret from the sharedSecret variable, which stays empty in the default open mode. The docs block describes the POST /query and POST /feedback bodies.",
+    "summary": "Describes the saved API requests.",
+    "details": "Lists query and feedback routes, request bodies and response codes.",
     "key": []
   },
   {
     "path": "bruno/ask-hiba/environments/",
     "type": "folder",
-    "summary": "Bruno environment files holding the base URL and the shared secret.",
+    "summary": "Bruno environment files holding the API base URL.",
     "details": "Contains a dev environment and a template. Never commit a real secret here.",
     "key": []
   },
   {
     "path": "bruno/ask-hiba/environments/dev.bru",
     "type": "file",
-    "summary": "Bruno environment for the dev API with an empty base URL and shared secret.",
-    "details": "The user fills baseUrl and sharedSecret locally for the dev stack. Requests read these variables.",
+    "summary": "Holds the local dev API URL.",
+    "details": "The user sets baseUrl locally before running requests.",
     "key": []
   },
   {
     "path": "bruno/ask-hiba/environments/template.bru",
     "type": "file",
-    "summary": "Template Bruno environment that shows the shape of the base URL and shared secret variables.",
-    "details": "Copy it to make a new environment. The base URL is a placeholder of the form https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/ and the shared secret is empty.",
+    "summary": "Template Bruno environment that shows the shape of the API base URL variable.",
+    "details": "Copy it to make a new environment. The base URL is a placeholder of the form https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/.",
     "key": []
   },
   {
@@ -998,13 +977,6 @@
     "type": "file",
     "summary": "Sends a thumbs-up verdict for the saved trace id to /feedback.",
     "details": "Posts traceId and verdict up, and asserts status 200. It writes a feedback record without sending an email.",
-    "key": []
-  },
-  {
-    "path": "bruno/ask-hiba/Query - wrong shared secret.bru",
-    "type": "file",
-    "summary": "Sends a wrong shared secret and expects the API to refuse it.",
-    "details": "Meaningful only in secret-header mode, where the API accepts only the right x-rag-shared-secret. The script skips the check when no shared secret is set.",
     "key": []
   },
   {
@@ -1078,25 +1050,6 @@
     "key": []
   },
   {
-    "path": "infra/api-protection.test.ts",
-    "type": "file",
-    "summary": "Checks what each apiProtection mode creates: an open API in none, a shared secret and wiring in secret-header.",
-    "details": "The none mode has no resource policy and no secret. The secret-header mode creates 1 secret, gives the query Lambda read access to it only and adds no authorizer. An unknown mode fails synth.",
-    "key": [
-      "synthesizes the open API",
-      "fails synth on an unknown mode",
-      "creates one shared secret the Owner sets",
-      "grants read access to that secret only"
-    ]
-  },
-  {
-    "path": "infra/api-protection.ts",
-    "type": "file",
-    "summary": "Defines the 2 access modes of the query API: none (default) and secret-header.",
-    "details": "In none mode the API has no authentication. In secret-header mode it creates a Secrets Manager secret and the query Lambda accepts only requests with the matching x-rag-shared-secret header. An unknown mode fails synth.",
-    "key": ["apiProtection", "ApiProtection"]
-  },
-  {
     "path": "infra/app.ts",
     "type": "file",
     "summary": "CDK entry point that builds the stacks.",
@@ -1121,10 +1074,9 @@
     "path": "infra/deployment-config.test.ts",
     "type": "file",
     "summary": "Pins the production deployment configuration contract and its validation.",
-    "details": "It checks that only the explicit production stack pair is allowed and that apiProtection, generation settings, source import, index age warning, refusal alarm settings, conversation window, budgets and model ARNs are validated and emitted as CDK context. A config without embeddingModelArn is refused.",
+    "details": "It checks that only the explicit production stack pair is allowed and that generation settings, source import, index age warning, refusal alarm settings, conversation window, budgets and model ARNs are validated and emitted as CDK context. A config without embeddingModelArn is refused.",
     "key": [
       "permits only the explicit production stack pair",
-      "validates apiProtection",
       "validates generation settings",
       "validates sourceImport as JSON"
     ]
@@ -1650,7 +1602,7 @@
     "path": "scripts/quick-check.mjs",
     "type": "file",
     "summary": "7-check smoke test of a deployed /query API.",
-    "details": "Checks that a grounded question gets a cited answer, an out-of-corpus question is refused and empty text is rejected, plus other checks. It runs all checks before it exits, and works only in mode none. Set RAG_BASE_URL and run pnpm run quick-check.",
+    "details": "Checks that a grounded question gets a cited answer, an out-of-corpus question is refused and empty text is rejected, plus other checks. It runs all checks before it exits. Set RAG_BASE_URL and run pnpm run quick-check.",
     "key": []
   },
   {
@@ -1755,7 +1707,7 @@
     "path": "skills/ask-hiba/SKILL.md",
     "type": "file",
     "summary": "Skill that tells a coding agent how to ask the internal docs API and read the cited answer.",
-    "details": "Gives the curl call to POST /query, a table of what each HTTP status means and how to present the answer and its sources. The API address comes from the environment variable ASK_THE_DOCS_URL. It works only when the API runs in mode none.",
+    "details": "Gives the curl call to POST /query, a table of what each HTTP status means and how to present the answer and its sources. The API address comes from the environment variable ASK_THE_DOCS_URL. It works without API credentials.",
     "key": []
   },
   {
@@ -2656,15 +2608,15 @@
     "path": "frontend/packages/backstage-plugin-rag-backend/",
     "type": "folder",
     "summary": "The Backstage server plugin: checks the sign-in, limits questions and forwards them to the query API.",
-    "details": "Backstage loads it in its backend. It receives POST requests from the browser plugin and calls the query API with a hashed user id.",
+    "details": "Backstage loads it in its backend. It receives POST requests from the browser plugin and calls the query API with the session ID on a follow-up.",
     "key": []
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/config.d.ts",
     "type": "file",
-    "summary": "Types of the rag settings that Backstage config accepts.",
-    "details": "Describes apiBaseUrl, timeoutMs and the secret sharedSecret. Backstage reads it as the config schema and keeps the secret out of the browser.",
-    "key": ["Config"]
+    "summary": "Declares backend plugin configuration.",
+    "details": "Lists the required API base URL and optional upstream timeout.",
+    "key": []
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/package.json",
@@ -2697,16 +2649,16 @@
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
     "type": "file",
-    "summary": "Routes POST /query and /feedback and forwards them to the query API.",
-    "details": "It accepts only signed-in users, adds a hashed user id and the optional shared secret, limits questions per user and in total, retries one API Gateway throttle and maps failures to the API's error kinds.",
-    "key": ["createRouter", "RagRouterOptions", "RagRouterConfig"]
+    "summary": "Forwards signed-in requests to the AWS API.",
+    "details": "Checks the Backstage user credential, forwards the session ID, enforces shared capacity and handles retries and upstream failures.",
+    "key": ["createRouter"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/src/limiter.ts",
     "type": "file",
-    "summary": "The limits on /query: 1 in flight per user, 18 in total and a rate with burst.",
-    "details": "In-memory for 1 backend process. The router admits a question here before it calls the API and releases the user and the total place separately.",
-    "key": ["createQueryLimiter"]
+    "summary": "Limits query requests in flight per backend process.",
+    "details": "Admits up to 18 requests and keeps aborted or timed-out slots until the Lambda can finish.",
+    "key": ["createQueryLimiter", "busy"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/test/",
@@ -2725,15 +2677,15 @@
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/test/limiter.test.ts",
     "type": "file",
-    "summary": "Tests the limiter directly.",
-    "details": "Checks 1 in flight per user, the total of 18, the burst of 5 with refill, and that the total place stays held after the user is released.",
+    "summary": "Checks shared capacity and slot release.",
+    "details": "Covers capacity, repeated requests, delayed release and idempotency.",
     "key": []
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/test/router.test.ts",
     "type": "file",
-    "summary": "Tests the router: forwarding, sign-in, errors, retries, timeout, secret, logging and limits.",
-    "details": "Test names cover session header forwarding, 401 and 403 refusals, pass-through of API errors, one retry on a gateway 500, 502 and 504 plugin errors, the hashed user, and the 1 in flight, burst 5 and total 18 limits.",
+    "summary": "Tests the router: forwarding, sign-in, errors, retries, timeout, logging and limits.",
+    "details": "Test names cover session header forwarding, 401 and 403 refusals, pass-through of API errors, one retry on a gateway 500, 502 and 504 plugin errors, local user-hash logging, concurrent requests from 1 user and the total 18 limit.",
     "key": []
   },
   {
@@ -2767,15 +2719,15 @@
   {
     "path": "frontend/packages/backstage-plugin-rag/README.md",
     "type": "file",
-    "summary": "Install guide for both Backstage plugins.",
-    "details": "Explains how to build the 2 tarballs or copy the source, which host files to edit, the optional secret-header mode, a quick check and troubleshooting. The Backstage owner and Owner follow it.",
+    "summary": "Explains installation of both Backstage plugins.",
+    "details": "Covers packaging, host configuration, sign-in, shared capacity, checks and troubleshooting.",
     "key": []
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/app-config.rag.example.yaml",
     "type": "file",
     "summary": "Example Backstage config for the rag settings.",
-    "details": "Shows the API URL placeholder and the optional shared secret to merge into the host config. It is not runnable as is.",
+    "details": "Shows the API URL placeholder and the optional timeout to merge into the host config. It is not runnable as is.",
     "key": []
   },
   {
@@ -3496,14 +3448,9 @@
   {
     "path": "tests/architecture/query-api.architecture.test.ts",
     "type": "file",
-    "summary": "Pins the shape of the /query REST API: no GET, no resource policy, a regional endpoint and the 2 protection modes.",
-    "details": "It also checks that context overrides for allowed origins and the daily cap work, that bad values fail before synth and that the query Lambda times out before API Gateway does.",
-    "key": [
-      "serves no GET method",
-      "has exactly the none and secret-header modes",
-      "rejects wildcard origins",
-      "query Lambda times out before API Gateway"
-    ]
+    "summary": "Pins the shape of the /query REST API: no GET, no resource policy, a regional endpoint and no credential requirement.",
+    "details": "Checks the public REST API, absence of auth resources, request timeout, memory and transport settings.",
+    "key": []
   },
   {
     "path": "tests/architecture/query-response-contract.architecture.test.ts",
@@ -3632,7 +3579,7 @@
     "path": "tests/bruno-collection.test.ts",
     "type": "file",
     "summary": "Keeps the Bruno API request collection in step with the serving handler.",
-    "details": "Every request must target a real route, every JSON body must parse and every public route needs a request. The collection must commit no live URL and must send the shared secret from an empty environment variable.",
+    "details": "Every request must target a real route, every JSON body must parse and every public route needs a request. The collection must commit no live URL.",
     "key": [
       "names every public route of the serving handler",
       "has valid JSON in every body",
@@ -4267,11 +4214,11 @@
     "key": ["Decision", "Context", "Consequences"]
   },
   {
-    "path": "docs/adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md",
+    "path": "docs/adr/0020-api-authentication-is-deferred.md",
     "type": "file",
-    "summary": "ADR-0020: The API is public unless a shared secret header protects it.",
-    "details": "The API has no resource policy, authorizer, WAF or IP allowlist. Mode none, the default, has no authentication; mode secret-header needs a shared secret header and binds follow-up sessions to a user header.",
-    "key": ["Decision", "Context", "Consequences"]
+    "summary": "Records that API authentication requires a separate ticket.",
+    "details": "The AWS API requires no credential. Backstage keeps host sign-in; sessions use IDs and audit logs store their hashes.",
+    "key": []
   },
   {
     "path": "docs/adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md",
@@ -4725,7 +4672,7 @@
     "path": "docs/operations.md",
     "type": "file",
     "summary": "The procedures we run on the deployed system.",
-    "details": "Covers diagnosing a user report, the Spend stop, stopping the sync, the daily cap, withdrawn content, resetting a scope, a sync by hand, rotating the shared secret, deploys, rollback, recovery, the weekly report and teardown.",
+    "details": "Covers diagnosing a user report, the Spend stop, stopping the sync, the daily cap, withdrawn content, resetting a scope, a sync by hand, deploys, rollback, recovery, the weekly report and teardown.",
     "key": []
   },
   {
@@ -4934,8 +4881,8 @@
   {
     "path": "docs/system/answering.md",
     "type": "file",
-    "summary": "How the query Lambda answers a question, in the order it happens, what the reader sees and the API protection modes.",
-    "details": "It embeds the Ask a question player and describes the API protection modes.",
+    "summary": "How the query Lambda answers a question, in the order it happens, what the reader sees and API access.",
+    "details": "It embeds the Ask a question player and describes API access.",
     "key": []
   },
   {
@@ -5712,7 +5659,7 @@
     "path": "scripts/lint-cfn.mjs",
     "type": "file",
     "summary": "Synthesizes the 3 CDK contexts and runs cfn-lint over their CloudFormation templates.",
-    "details": "Synthesizes default, configured, and protected-eval stacks into cdk.out-cfn/ and runs cfn-lint (or --synth-only in CI before the python:3.14 cfn-lint job).",
+    "details": "Synthesizes default, configured, and eval stacks into cdk.out-cfn/ and runs cfn-lint (or --synth-only in CI before the python:3.14 cfn-lint job).",
     "key": []
   },
   {
@@ -5741,6 +5688,13 @@
     "type": "file",
     "summary": "Verifies createProductionApp retrieval and reranker sizing through recorded SDK calls.",
     "details": "Checks QueryVectors topK and Rerank numberOfResults wired by src/compose.ts using a recording fake client with no AWS calls.",
+    "key": []
+  },
+  {
+    "path": "src/modules/serving/session-hash.test.ts",
+    "type": "file",
+    "summary": "Checks session ID hashing for audit records.",
+    "details": "Pins a known SHA-256 hash and verifies that different IDs produce different audit values.",
     "key": []
   }
 ]

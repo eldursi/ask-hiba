@@ -38,13 +38,8 @@ export interface QueryAuditEvent {
   // conversation turn by turn. Never the raw id or the caller's header: whoever holds a raw id
   // could continue the conversation.
   readonly sessionHash?: string;
-  // True when the caller sent a session it could not continue (malformed, expired, unknown, or not
-  // its own) and this turn started a new session. Absent when no session came back.
+  // True when the caller sent a session it could not continue (malformed, expired or unknown) and this turn started a new session. Absent when no session came back.
   readonly sessionRestarted?: boolean;
-  // True when, in mode `secret-header`, the caller sent a session token that was not signed
-  // for it (another user's token, a tampered token, a raw id, or one signed under a replaced shared
-  // secret). The turn started a new session. Absent otherwise.
-  readonly sessionOwnerMismatch?: boolean;
   // True when the hybrid request fell back to vector-only because the full-text field was not
   // ready. Absent when generation never ran.
   readonly hybridFallback?: boolean;

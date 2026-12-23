@@ -63,7 +63,6 @@ export const RAG_BACKEND_ERROR_KINDS = [
   'request/disallowed-origin',
   'request/unsupported-media-type',
   'request/malformed',
-  'request/forbidden',
   'request/rate-limited',
 ] as const;
 

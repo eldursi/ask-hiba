@@ -55,13 +55,13 @@ A second generation path is one new class and a switch in the wiring file, and `
 
 ### The wiring file
 
-Only one file, the wiring file, names the concrete implementations. It wires the query Lambda and returns the answer path, the audit log and the feedback object, plus the trusted browser origins and, in mode `secret-header`, the shared secret. The same file declares the shape of that object, and it reads the environment through one settings reader, so a missing required variable fails at cold start and names the variable. The tests build their own answer path on fakes, without the Non-answer check, so the main query path runs with no AWS.
+Only one file, the wiring file, names the concrete implementations. It wires the query Lambda and returns the answer path, the audit log and the feedback object, plus the trusted browser origins. The same file declares the shape of that object, and it reads the environment through one settings reader, so a missing required variable fails at cold start and names the variable. The tests build their own answer path on fakes, without the Non-answer check, so the main query path runs with no AWS.
 
 The feedback email has no code in `src/`. Instead, an EventBridge Pipe reads the feedback table's stream and sends the email.
 
 | What | Exact name |
 |---|---|
-| Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ answerPath, auditLog, feedback, trustedOrigins }`, plus `sharedSecret` in mode `secret-header`, and declares `ProductionApp` |
+| Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ answerPath, auditLog, feedback, trustedOrigins }`, and declares `ProductionApp` |
 | Settings reader | `readQuerySettings` (`contracts/query-settings.ts`) |
 | Fake wiring for tests | `createFakeAnswerPath` in `tests/support/fake-answer-path.ts` |
 | Feedback Pipe | `FeedbackNotify` |
@@ -133,7 +133,7 @@ We keep the core (`core/`) in the middle, the interfaces (the types in `src/modu
 graph TD
     subgraph edge["API entry - src/implementations/serving"]
         ENTRY["entry.ts - Lambda handler"]
-        LH["lambda-handler.ts - shared secret, origin, content type, JSON decode, auditRejected"]
+        LH["lambda-handler.ts - origin, content type, JSON decode, auditRejected"]
     end
 
     subgraph compose["Wiring file"]
@@ -144,7 +144,7 @@ graph TD
     subgraph modules["Application - src/modules, no AWS"]
         SRV["serving/query-handler.ts - checks the body, toResponse, toAuditRecord"]
         FBH["serving/feedback-handler.ts - /feedback, checks the body"]
-        SB["serving/session-binding.ts - binds a session id to x-rag-user"]
+        SB["serving/session-hash.ts - hashes session IDs for audit"]
         RTR["answer-path/answer-path.ts - answer path, QueryOutcome"]
         POL["answering/answer-policy.ts - finalise"]
         CNV["conversation/conversation.ts - open, record after the Answer policy"]
@@ -172,7 +172,7 @@ The application calls 8 of the query Lambda's 9 interfaces directly. The 9th, `R
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 graph LR
     subgraph edge["API entry - src/implementations/serving"]
-        LH["lambda-handler.ts - shared secret, origin, content type, JSON decode, auditRejected"]
+        LH["lambda-handler.ts - origin, content type, JSON decode, auditRejected"]
     end
 
     subgraph modules["Application - src/modules, no AWS"]
@@ -284,7 +284,6 @@ graph LR
         A9["dynamo/dynamo-feedback.ts"]
         AH["s3vectors/hybrid-retrieval.ts - hybridRetriever"]
         ACS["dynamo/dynamo-conversation-store.ts - ConversationTable"]
-        ASEC["secrets/extension-secret.ts - secret-header mode only"]
     end
 
     CMP --> A0
@@ -296,7 +295,6 @@ graph LR
     CMP --> A6
     CMP --> A8
     CMP --> A9
-    CMP --> ASEC
     CFK --> F1
     CFK --> F2
     CFK --> F3
@@ -345,7 +343,7 @@ In order to find the code behind a glossary term, look up the term in the table 
 | Importer call | The `CallImporter` state, which runs inside the separate execution that the Map state `ImportProjectsOrSpaces` starts for each project or space |
 | Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
 | Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` |
-| Session id | `sessionId` in the response, header `x-rag-session-id`; signing in `src/modules/serving/session-binding.ts`; audit field `sessionHash` |
+| Session id | `sessionId` in the response, header `x-rag-session-id`; audit hashing in `src/modules/serving/session-hash.ts`; audit field `sessionHash` |
 | Guardrail | `InputOutputGuardrail`, sent in the `Converse` call by `ConverseGeneration` |
 | Audit record | Log group `/rag/audit-retrieval`; `toAuditRecord`; types `Step` and `RetrievedSource`; fields `steps`, `retrievedSources`, `indexReadError` |
 | Trace id | `traceId` in the `/query` response and in `POST /feedback` |
@@ -361,9 +359,9 @@ The system can change without a redesign at the interfaces (a new implementation
 
 ### Query Lambda settings
 
-The query Lambda reads every setting through one reader, which lists each variable with its context key, parser and default, and the stack writes them to the Lambda environment from the same list. There are 28 variables: 15 have their own context key, 5 follow from other context, and 8 are fixed by the stack. Missing configuration fails at cold start and the code does not fall back to a guessed value, which is why the model ARN has no default. Every context parser rejects an invalid value and accepts only the documented conversions, such as a number or a boolean given as a string, and an architecture test checks that the Lambda reads no variable that the infrastructure cannot set.
+The query Lambda reads every setting through one reader, which lists each variable with its context key, parser and default, and the stack writes them to the Lambda environment from the same list. There are 26 variables: 14 have their own context key, 5 follow from other context, and 7 are fixed by the stack. Missing configuration fails at cold start and the code does not fall back to a guessed value, which is why the model ARN has no default. Every context parser rejects an invalid value and accepts only the documented conversions, such as a number or a boolean given as a string, and an architecture test checks that the Lambda reads no variable that the infrastructure cannot set.
 
-At cold start, 15 variables are required. Synth runs without `MODEL_ARN`, but a cold start fails. The other 13 are optional: an empty `FRESHNESS_REQUIRED_SOURCES` means no source, `API_PROTECTION` is `none` by default, and `API_PROTECTION_SECRET_ARN` is required in mode `secret-header`.
+At cold start, 15 variables are required. Synth runs without `MODEL_ARN`, but a cold start fails. The other 11 are optional: an empty `FRESHNESS_REQUIRED_SOURCES` means no source.
 
 The `groundingThreshold` and `guardrailTier` context keys have no variable of their own: they change a guardrail, and the stack passes the new guardrail version. The embedding model setting also replaces the Knowledge Base, because the embedding model cannot change in place.
 

@@ -1,5 +1,5 @@
 // Pins the production deployment contract: models are configuration, no IP allowlist
-//, generation settings, API protection and the index-age warning.
+//, generation settings and the index-age warning.
 import { describe, expect, it } from 'vitest';
 import {
   assertDeployableProductionConfig,
@@ -63,16 +63,6 @@ describe('production deployment configuration', () => {
       'opsAlertEmail=ops@example.test',
     ]);
     expect(() => assertDeployableProductionConfig(config)).not.toThrow();
-  });
-
-  // apiProtection is optional reviewed context; unset means none, an unknown value is refused.
-  it('validates apiProtection and emits it only when present', () => {
-    const withMode = (m: unknown) => ({ ...valid, context: { ...valid.context, apiProtection: m } });
-    expect(contextArguments(parseDeploymentConfig(withMode('none')))).toContain('apiProtection=none');
-    expect(contextArguments(parseDeploymentConfig(withMode('secret-header')))).toContain('apiProtection=secret-header');
-    expect(contextArguments(parseDeploymentConfig(valid)).join(' ')).not.toContain('apiProtection');
-    expect(() => parseDeploymentConfig(withMode('iam'))).toThrow(/apiProtection.*allowed: none/);
-    expect(() => parseDeploymentConfig(withMode(''))).toThrow(/apiProtection/);
   });
 
   // Generation settings are optional reviewed context; when present they are validated and emitted.

@@ -14,7 +14,7 @@ The guide covers 2 private packages. Neither package is on a package registry. T
 | `@internal/plugin-rag` | frontend plugin | A floating "HIBA" widget on every page. |
 | `@internal/plugin-rag-backend` | backend plugin | Receives the question at `/api/rag`, checks the Backstage sign-in, and calls the HIBA API. |
 
-The browser never calls the HIBA API itself. Instead, the backend plugin forwards the question and adds a hashed user id (a scrambled id that hides the real name) in the `x-rag-user` header. On `/query` it also forwards the `x-rag-session-id` header, which keeps a follow-up question in the same conversation. The plugin never logs that header, and it never forwards `Origin`, `Cookie` or `Authorization`.
+The browser never calls the HIBA API itself. Instead, the backend plugin checks the Backstage sign-in and forwards the question. On `/query` it also forwards the `x-rag-session-id` header, which keeps a follow-up question in the same conversation. The plugin never logs that header, and it never forwards `Origin`, `Cookie` or `Authorization`.
 
 Backstage is the intended route to the API, but the API does not enforce it as a barrier (ADR-0020).
 
@@ -108,34 +108,11 @@ rag:
   # Optional. Milliseconds to wait for the HIBA API. Default 35000 (`DEFAULT_TIMEOUT_MS` in src/router.ts).
   # A fraction, a value below 1 or a value above 2147483647 stops the backend at start.
   # timeoutMs: 35000
-  # Only when the API runs in secret-header mode (see below). A Backstage secret.
-  # sharedSecret: ${RAG_SHARED_SECRET}
 ```
 
 The backend reads `rag.apiBaseUrl`. The browser never sees it.
 
-### The API's secret-header mode (optional)
-
-We can deploy the HIBA API with `apiProtection: secret-header` (ADR-0020). In this mode the API refuses a request that lacks the header `x-rag-shared-secret`, and it answers 403 `request/forbidden`. Do these 2 steps:
-
-1. In AWS, set the secret. `RagRetrievalStack` creates it, and its logical ID contains `ProxySecret`.
-   You can keep the random value that CDK generated. Or you can set your own value through a file.
-   Never pass the value as a command argument: `aws secretsmanager put-secret-value --secret-id <secret ARN> --secret-string file://<file>`.
-   `docs/operations.md` ("Rotate the shared secret") has the command that reads the secret ARN.
-   Do not print the generated value on screen. Give Backstage the same secret through its
-   environment. Let your deployment system read it from Secrets Manager and set `RAG_SHARED_SECRET`.
-   For example, use a CI job that pipes `aws secretsmanager get-secret-value --secret-id <secret ARN> --query SecretString --output text`
-   straight into the Backstage secret store, never into a terminal or a log.
-   The file must hold only the value, with no newline at the end. Delete the file afterwards.
-2. In Backstage, give the backend the same value as `rag.sharedSecret`. Read it from the environment
-   (`sharedSecret: ${RAG_SHARED_SECRET}`). `config.d.ts` marks it `visibility: secret`. The plugin then
-   sends the header on every call. Never commit the value.
-
-The query Lambda (the AWS function that answers questions) reads the secret once each time it starts from cold. So a running (warm) Lambda keeps the old value after you change the secret. Expect 403 errors until both sides hold the same value.
-
-AWS states no exact maximum life for a warm Lambda, but Lambda ends each one "every few hours", even under constant use (AWS docs: Understanding the Lambda execution environment lifecycle, https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html). So plan a change of the secret as a short outage of the chat.
-
-With mode `none`, the API needs no shared secret from Backstage, so Backstage stores no HIBA secret. (The source tokens for GitLab and Confluence live in Secrets Manager on the AWS side.) Keep `backend.auth.dangerouslyDisableDefaultAuthPolicy` at `false`. The file `app-config.rag.example.yaml` in the frontend tarball shows the same keys.
+Keep `backend.auth.dangerouslyDisableDefaultAuthPolicy` at `false`. The plugin uses the Backstage host sign-in. The file `app-config.rag.example.yaml` in the frontend tarball shows the configuration keys.
 
 ## 4. Quick check
 
@@ -161,6 +138,5 @@ With no source connected, the API answers from the sample corpus once it is inde
 | 504, "HIBA did not answer in time" | No answer within `rag.timeoutMs`. | Try again. Raise `rag.timeoutMs` only if it repeats. |
 | 429, "Daily limit reached" | The Daily question cap is reached. | Wait for the next UTC day, or ask the Owner. |
 | 429, "Paused: spending limit" | The Owner, or the Budget watcher at 100 % of the monthly budget, set the Spend stop. It stays on until the Owner clears it. | Ask the Owner. |
-| 429 with `Retry-After: 5`, title "HIBA is busy", then "You already have a question in progress", "You asked many questions in a short time" or "HIBA is busy. Try again in a few seconds." (kind `request/rate-limited`) | The backend plugin limits `/query`: 1 question in flight per user, 10 per minute per user (burst 5), 18 in flight in total. The counts live in memory in each backend process, so with R replicas a user can have R questions in flight. | Wait 5 seconds and ask again. `/feedback` is not limited. |
+| 429 with `Retry-After: 5`, title "HIBA is busy" (kind `request/rate-limited`) | The backend plugin allows 18 questions in flight in total per backend process. | Wait 5 seconds and ask again. `/feedback` is not limited. |
 | 503 with `Retry-After: 5`, title "HIBA is busy" (kind `request/rate-limited`) | The API Gateway answered twice with its own 500 for a throttled query Lambda (all 20 instances busy). The backend plugin retried once after 1 to 2 s. | Wait 5 seconds and ask again. If it repeats, tell the Owner: the `QueryApiQueryFnThrottlesAlarm` shows it. |
-| 403, "Access refused", API kind `request/forbidden` | The API runs in secret-header mode and the backend sent no secret or a different one. | Set `rag.sharedSecret` to the current `ProxySecret` value. |

@@ -18,7 +18,6 @@ import type { Feedback } from './modules/interfaces/feedback.js';
 import { CloudWatchAuditLog } from './implementations/cloudwatch/cloudwatch-audit-log.js';
 import { makeCloudWatchLogsClient } from './implementations/cloudwatch/client.js';
 import { deadlineAwareClient } from './implementations/request-deadline.js';
-import { extensionSecret } from './implementations/secrets/extension-secret.js';
 import { readQuerySettings } from '../contracts/query-settings.js';
 
 // The production app. Building the SDK clients makes no network call; calls happen only when a
@@ -27,9 +26,6 @@ interface ProductionApp {
   readonly answerPath: AnswerPath;
   readonly auditLog: AuditLog;
   readonly feedback: Feedback; // the /feedback store
-  // secret-header mode only: the expected x-rag-shared-secret value, read once per cold start.
-  // Undefined in mode `none`, where the edge checks no header.
-  readonly sharedSecret?: () => Promise<string>;
   // The browser origins the API entry admits (context allowedOrigins); empty = no browser access.
   readonly trustedOrigins: readonly string[];
 }
@@ -124,18 +120,10 @@ export const createProductionApp = (env: NodeJS.ProcessEnv = process.env): Produ
     logStreamName: settings.auditLogStream,
   });
 
-  // API protection mode. Unset is `none`; an unknown value failed above, not open.
-  let sharedSecret: (() => Promise<string>) | undefined;
-  if (settings.apiProtection === 'secret-header') {
-    if (!settings.apiProtectionSecretArn) throw new Error('missing required env var: API_PROTECTION_SECRET_ARN');
-    sharedSecret = extensionSecret(settings.apiProtectionSecretArn, env);
-  }
-
   return {
     answerPath,
     auditLog,
     feedback,
     trustedOrigins: settings.allowedOrigins,
-    ...(sharedSecret ? { sharedSecret } : {}),
   };
 };

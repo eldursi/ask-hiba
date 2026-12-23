@@ -21,8 +21,8 @@ In order to fill the deployment file, the Owner settles these decisions. Each on
 These changes need code or setup that this guide does not cover yet, so the Owner raises a ticket for each one, and a Developer builds it.
 
 - Give HIBA the subdomain `ask-hiba.dunqa.io`. It serves both the query API and the docs site, each at a different endpoint. The ticket settles the 2 endpoints and who creates the DNS record and the certificate.
-- Review how Backstage authenticates to the API. The API runs in mode `none` today, with no authentication, as [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) describes.
-- Review how HIBA identifies each User. Today the Backstage plugin checks only that a person is signed in to Backstage, and sends a hash of that person's Backstage identity in the `x-rag-user` header. In mode `none` anyone can send any value in that header, so the API cannot trust it.
+- Review how Backstage authenticates to the API. The API accepts requests without authentication, as [ADR-0020](../adr/0020-api-authentication-is-deferred.md) describes.
+- Decide whether the API must identify each User and bind conversations to that identity. Backstage checks its website sign-in; the AWS API receives no user identity.
 - Add a VPC configuration, so that the API and the calls to Bedrock use a private network path (SEC-13).
 
 ## While you prepare and deploy

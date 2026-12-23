@@ -2,7 +2,7 @@
 
 In order to measure answer quality and to pick the grounding threshold, the score below which we refuse an answer, we build an Evaluation set for the company documentation and run it after the first deploy. The Evaluation set is a list of questions about the company documentation, each with a known good answer that a person approved. We build it once the first sync in [3. Verify and go live](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset.
 
-Both runs call the live API through the `eval:live` command, which works only when the API protection mode is `none`. In the other mode, `secret-header`, `eval:live` sends no secret and gets HTTP 403. In that case do steps 1 to 4 of "Build the set and score a first run", skip steps 5 to 7 and the full Evaluation, and report the live runs as outstanding.
+Both runs call the live API through the `eval:live` command.
 
 Each case asks 1 question of the Daily question cap, which the Evaluation shares with the Users, so check the remaining allowance before a run. The production cap is `dailyCap` in `deployment/production.json`, and the default is set in the [configuration reference](configuration-reference.md). If the set exceeds the remaining allowance, plan several UTC days or get an approved cap change before the run.
 

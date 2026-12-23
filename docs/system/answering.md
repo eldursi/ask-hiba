@@ -16,7 +16,7 @@ In order to ask a question, the employee types it in the chat inside Backstage, 
 
     [![The question path, with the query Lambda and its index age read and check of the Spend stop and daily cap highlighted](../assets/slides/access-routes.png)](../assets/slides/access-routes.png)
 
-In order to reject a bad request before it costs anything, the API entry and the query handler check the shared secret (when required), browser origin, content type, JSON body and question length, logging rejections best effort. The query handler then assigns a trace id (the id the chat sends back with Feedback), starts the latency clock and runs the answer path under the request deadline. To see each check rule and HTTP status, read [Request checks](question-path-reference.md#request-checks).
+In order to reject a bad request before it costs anything, the API entry and the query handler check the browser origin, content type, JSON body and question length, logging rejections best effort. The query handler then assigns a trace id (the id the chat sends back with Feedback), starts the latency clock and runs the answer path under the request deadline. To see each check rule and HTTP status, read [Request checks](question-path-reference.md#request-checks).
 
 ### The answer path
 
@@ -79,12 +79,8 @@ In order to rate an answer, the employee sends its trace id with an up or down v
 
 Each reply holds either the answer text with numbered citations to the source pages, or a Refusal with one of 3 texts ([Chat messages](chat-messages.md) gives each text). The reply also says when the index was last complete, whether it is late, and whether a source was only partly imported. A late or partial index still answers, with a warning, and an index whose status cannot be read also answers, with an unknown age. To see the exact rule of each of these fields, read [How the answer reports the index age](question-path-reference.md#how-the-answer-reports-the-index-age).
 
-## API protection modes
+## API access
 
-In order to control who can call the API, we run it in one of 2 protection modes, which a context setting selects, and an unknown mode fails synth. To read why we offer both modes, see [the API decision](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md). Neither mode has single sign-on or per-user authorisation, and in production, item 1 in [1. Prepare](../deploy/prepare.md#decisions-and-values-to-settle) picks the mode.
+The AWS API accepts requests without credentials. Anyone with its URL can ask questions, read answers and citations, and post feedback. Backstage checks the website sign-in on its plugin routes, but direct callers can reach the AWS API. [The API decision](../adr/0020-api-authentication-is-deferred.md) defers API authentication to a separate ticket.
 
-In the default mode, `none`, there is no authentication. Anyone with the API URL can ask questions and, through the answers and citations, read the indexed corpus, so the mode carries a confidentiality risk and a cost risk. This is an accepted risk because the corpus holds only content that every employee can read, as [the corpus decision](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) records. Backstage is the intended route, but nothing enforces it: there is no resource policy and no IP allowlist. The stage throttle, the reserved concurrency and the daily cap limit cost and abuse, but they do not limit who can read. A follow-up conversation is not bound to a user either, so whoever holds a session id can continue that conversation.
-
-In the second mode, `secret-header`, the API accepts only requests that carry the shared secret header, which the Backstage backend plugin sends when its shared secret setting is set. The stack creates the secret, and the query Lambda reads it through the Parameters and Secrets Lambda Extension. The check runs first, before the origin check and the cost guard (the check of the Spend stop and the Daily question cap), and a missing or wrong header gets 403 `request/forbidden`. In this mode a follow-up conversation is bound to the user that the backend plugin names in a second header, which carries a SHA-256 hash of the Backstage user.
-
-The API has no Lambda authorizer in either mode. A rejected request is audited on a best-effort basis, while an answered request needs its audit record.
+The stage throttle, reserved concurrency and daily cap limit cost and load. They do not restrict who can read the corpus. Anyone holding a conversation session ID can continue that conversation. Rejected questions are audited best effort, while an answered request requires its audit record.

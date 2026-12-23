@@ -129,7 +129,6 @@ const fakeConfig = (values: Record<string, unknown>): RagRouterConfig => {
       if (typeof v !== 'string') throw new Error(`Missing required config value at '${key}'`);
       return v;
     },
-    getOptionalString: (key) => values[key] as string | undefined,
     getOptionalNumber: (key) => values[key] as number | undefined,
   };
 };
@@ -236,8 +235,8 @@ describe('POST /query', () => {
     expect(call.path).toBe('/prod/query');
     expect(JSON.parse(call.body)).toEqual({ text: QUESTION });
     expect(call.headers['content-type']).toBe('application/json');
-    expect(call.headers['x-rag-user']).toBe(USER_HASH);
-    expect(call.headers['x-rag-user']).toMatch(/^[0-9a-f]{64}$/);
+    expect(call.headers).not.toHaveProperty('x-rag-user');
+    expect(call.headers).not.toHaveProperty('x-rag-shared-secret');
     expect(call.headers.origin).toBeUndefined();
     expect(call.headers.cookie).toBeUndefined();
     expect(call.headers.authorization).toBeUndefined();
@@ -299,7 +298,8 @@ describe('POST /feedback', () => {
     const call = api.seen[0]!;
     expect(call.path).toBe('/prod/feedback');
     expect(JSON.parse(call.body)).toEqual(feedback);
-    expect(call.headers['x-rag-user']).toBe(USER_HASH);
+    expect(call.headers).not.toHaveProperty('x-rag-user');
+    expect(call.headers).not.toHaveProperty('x-rag-shared-secret');
     expect(call.headers.origin).toBeUndefined();
     expect(call.headers.cookie).toBeUndefined();
     expect(call.headers.authorization).toBeUndefined();
@@ -515,7 +515,7 @@ describe('a throttled Lambda behind API Gateway', () => {
     const forwarded = host.logs.find((l) => l.message === 'rag request forwarded');
     expect(forwarded?.meta).toMatchObject({ clientClosed: true });
     expect(forwarded?.meta).not.toHaveProperty('status');
-    // User slot freed at once while total slot stays held for LAMBDA_MAY_RUN_MS.
+    // Shared capacity remains available while the closed call holds its slot.
     expect((await ask(host, USER_REF)).status).toBe(200);
   });
 
@@ -602,54 +602,20 @@ describe('failures of the plugin itself use contract kinds', () => {
   });
 });
 
-// The API's secret-header mode: the plugin is the trusted caller, so it sends the
-// secret from `rag.sharedSecret` (a Backstage secret) on every call, and never logs it.
-describe('rag.sharedSecret', () => {
-  const SECRET = 'shared-secret-from-app-config';
-
-  it('sends x-rag-shared-secret on /query and /feedback when set, and never logs it', async () => {
-    const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }), { 'rag.sharedSecret': SECRET });
-    const headers = { 'x-test-principal': `user:${USER_REF}` };
-
-    await post(host, '/query', { text: QUESTION }, headers);
-    await post(host, '/feedback', { traceId: 'trace-123', verdict: 'up' }, headers);
-
-    expect(api.seen.map((s) => s.headers['x-rag-shared-secret'])).toEqual([SECRET, SECRET]);
-    expect(JSON.stringify(host.logs)).not.toContain(SECRET);
-  });
-
-  it('sends no secret header when unset, even if the browser supplies one', async () => {
-    const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
-
-    await post(
-      host,
-      '/query',
-      { text: QUESTION },
-      {
-        'x-test-principal': `user:${USER_REF}`,
-        'x-rag-shared-secret': 'from-the-browser',
-      },
-    );
-
-    expect(api.seen[0]!.headers).not.toHaveProperty('x-rag-shared-secret');
-  });
-});
-
 describe('upstream failure logging', () => {
-  it('warns with the failure name, not the question, the entity ref or the secret', async () => {
+  it('warns with the failure name, not the question or the entity ref', async () => {
     const api = await startFakeApi(() => ({ status: 200, body: ANSWER }));
     await api.close();
-    const host = await startHost({ 'rag.apiBaseUrl': api.baseUrl, 'rag.sharedSecret': 'topsecret' });
+    const host = await startHost({ 'rag.apiBaseUrl': api.baseUrl });
 
     await post(host, '/query', { text: QUESTION }, { 'x-test-principal': `user:${USER_REF}` });
 
     const warn = host.logs.find((l) => l.level === 'warn');
     expect(warn, 'an unreachable API is logged as a warning').toBeDefined();
-    expect(warn!.meta).toMatchObject({ user: USER_HASH, route: '/query', failure: expect.any(String) });
+    expect(warn!.meta).toMatchObject({ route: '/query', failure: expect.any(String) });
     const everything = JSON.stringify(host.logs);
     expect(everything).not.toContain(QUESTION);
     expect(everything).not.toContain('jane.doe');
-    expect(everything).not.toContain('topsecret');
   });
 
   it('logs a timeout as a timeout and a non-JSON body as a bad body', async () => {
@@ -743,9 +709,8 @@ describe('logging', () => {
   });
 });
 
-// --- Per-user and global limits on /query, and abort on client close. ---------------
-// 1 question in flight per user, a token bucket of 10/min with burst 5 per user, 18 in flight in
-// total. Over a limit: 429 with Retry-After: 5, and the RAG API is not called.
+// --- Shared capacity on /query and abort on client close. ---------------
+// 18 in flight in total. Over the limit: 429 with Retry-After: 5; the API is not called.
 
 const until = async (check: () => boolean, ms = 3_000): Promise<void> => {
   const end = performance.now() + ms;
@@ -784,45 +749,22 @@ const ask = (host: Host, userRef: string) =>
   post(host, '/query', { text: QUESTION }, { 'x-test-principal': `user:${userRef}` });
 
 describe('limits on /query', () => {
-  it('allows 1 question in flight per user: a 2nd gets 429 with Retry-After: 5; another user still passes', async () => {
+  it('admits concurrent questions from the same signed-in user while shared capacity remains', async () => {
     const { api, host } = await withApi(replyOrHang, { 'rag.timeoutMs': 10_000 });
     const first = startHanging(host, USER_REF);
-    await until(() => api.seen.length === 1);
-
-    await expectLimited(await ask(host, USER_REF));
-    expect(api.seen).toHaveLength(1);
-
-    expect((await ask(host, 'user:default/john.roe')).status).toBe(200);
-    first.abort();
-  });
-
-  it("frees the user's slot when the question ends", async () => {
-    const { api, host } = await withApi(replyOrHang, { 'rag.timeoutMs': 200 });
-    startHanging(host, USER_REF);
-    await until(() => api.seen.length === 1);
-    await until(() => api.closedEarly() === 1); // the 200 ms deadline ended it
-
-    expect((await ask(host, USER_REF)).status).toBe(200);
-  });
-
-  it('allows a burst of 5 per user, then 429; 1 more token every 6 s (10/min)', async () => {
-    const { api, host } = await withApi(replyOrHang);
-    let t = 1_000_000;
-    const now = vi.spyOn(Date, 'now').mockImplementation(() => t);
     try {
-      for (let i = 0; i < 5; i += 1) expect((await ask(host, USER_REF)).status).toBe(200);
-      await expectLimited(await ask(host, USER_REF));
-      expect(api.seen).toHaveLength(5);
-      expect((await ask(host, 'user:default/john.roe')).status).toBe(200);
-
-      t += 5_900;
-      await expectLimited(await ask(host, USER_REF));
-      t += 100;
+      await until(() => api.seen.length === 1);
       expect((await ask(host, USER_REF)).status).toBe(200);
-      await expectLimited(await ask(host, USER_REF));
+      expect(api.seen).toHaveLength(2);
     } finally {
-      now.mockRestore();
+      first.abort();
     }
+  });
+
+  it('admits repeated questions from the same signed-in user without a per-user rate limit', async () => {
+    const { api, host } = await withApi(replyOrHang);
+    for (let i = 0; i < 12; i += 1) expect((await ask(host, USER_REF)).status).toBe(200);
+    expect(api.seen).toHaveLength(12);
   });
 
   it('caps the questions in flight at 18 in total: the 19th user gets 429', async () => {
@@ -849,7 +791,7 @@ describe('limits on /query', () => {
   // API Gateway does not stop a running Lambda when its caller goes away, so a
   // closed question still holds 1 of the 20 Lambda slots. The user may ask again at once, but the
   // total count keeps the slot for 30 s (the query Lambda times out after 25 s).
-  it('keeps a closed question in the total of 18 for 30 s, but frees its user at once', async () => {
+  it('keeps a closed question in the total of 18 for 30 s', async () => {
     const { api, host } = await withApi(replyOrHang, { 'rag.timeoutMs': 5_000 });
     const closed = startHanging(host, 'user:default/a');
     await until(() => api.seen.length === 1);
@@ -892,64 +834,36 @@ describe('limits on /query', () => {
 });
 
 describe('createQueryLimiter lease idempotency', () => {
-  it('returns an idempotent lease where calling releaseUserOnce twice decrements the user slot at most once', () => {
-    const limiter = createQueryLimiter();
-    const first = limiter.admit('u1');
-    expect(first.allowed).toBe(true);
-    if (!first.allowed) throw new Error('expected first admit to succeed');
-
-    const concurrent = limiter.admit('u1');
-    expect(concurrent.allowed).toBe(false);
-    if (concurrent.allowed) throw new Error('expected second concurrent admit to be refused');
-    expect(concurrent.outcome.status).toBe(429);
-
-    first.releaseUserOnce();
-    const second = limiter.admit('u1');
-    expect(second.allowed).toBe(true);
-    if (!second.allowed) throw new Error('expected admit after releaseUserOnce to succeed');
-
-    // Calling releaseUserOnce again on the first lease must not release the second lease's user slot.
-    first.releaseUserOnce();
-    const third = limiter.admit('u1');
-    expect(third.allowed).toBe(false);
-
-    second.releaseUserOnce();
-    first.finishTotal();
-    second.finishTotal();
-  });
-
   it('calling finishTotal multiple times (immediate or delayed) decrements the total slot at most once', () => {
     vi.useFakeTimers();
     try {
       const limiter = createQueryLimiter();
-      const probe = limiter.admit('probe');
+      const probe = limiter.admit();
       if (!probe.allowed) throw new Error('expected probe admit to succeed');
-      probe.releaseUserOnce();
       probe.finishTotal(0);
       probe.finishTotal(0);
 
       // Fill all 18 total slots; a 19th must still be refused (total was not decremented below 0).
       const leases = Array.from({ length: 18 }, (_, i) => {
-        const res = limiter.admit(`u${i}`);
+        const res = limiter.admit();
         if (!res.allowed) throw new Error(`expected u${i} to be admitted`);
         return res;
       });
-      expect(limiter.admit('u18').allowed).toBe(false);
+      expect(limiter.admit().allowed).toBe(false);
 
       // Delayed finishTotal called repeatedly only frees 1 slot after keepSlotMs, not multiple.
       const first = leases[0]!;
-      first.releaseUserOnce();
       first.finishTotal(30_000);
       first.finishTotal(30_000);
       first.finishTotal(0);
 
       vi.advanceTimersByTime(29_999);
-      expect(limiter.admit('u18').allowed).toBe(false);
+      expect(limiter.admit().allowed).toBe(false);
 
       vi.advanceTimersByTime(1);
-      const next = limiter.admit('u18');
+      const next = limiter.admit();
       expect(next.allowed).toBe(true);
-      expect(limiter.admit('u19').allowed).toBe(false);
+      expect(limiter.admit().allowed).toBe(false);
     } finally {
       vi.useRealTimers();
     }

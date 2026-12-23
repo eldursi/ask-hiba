@@ -7,7 +7,7 @@
       "layer": "Access",
       "lane": -1,
       "views": ["query", "ops"],
-      "responsibility": "Sends the question and the optional session token to the Backstage backend plugin.",
+      "responsibility": "Sends the question and the optional session ID to the Backstage backend plugin.",
       "citations": [
         {
           "path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts",
@@ -23,7 +23,7 @@
       "layer": "Access",
       "lane": -1,
       "views": ["query", "ops"],
-      "responsibility": "Limits requests per user and forwards the question to the Query API.",
+      "responsibility": "Checks Backstage sign-in, limits total requests in flight and forwards the question to the Query API.",
       "citations": [
         {
           "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",

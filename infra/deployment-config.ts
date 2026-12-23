@@ -16,12 +16,7 @@ import {
   parseOptionalPositiveInteger,
   parseRerankerModelArn,
 } from './config.js';
-import {
-  parseQuerySetting,
-  type ApiProtectionMode,
-  type GuardrailTier,
-  type QuerySettingKey,
-} from '../contracts/query-settings.js';
+import { parseQuerySetting, type GuardrailTier, type QuerySettingKey } from '../contracts/query-settings.js';
 
 export const PRODUCTION_STACKS = ['RagIngestionStack', 'RagRetrievalStack'] as const;
 const PLACEHOLDER_ACCOUNT_ID = '000000000000';
@@ -54,7 +49,6 @@ export interface DeploymentConfig {
     // Named without "tokens": the secret-key scan in assertNoSecretKeys matches that word. Emitted as
     // the generationMaxTokens CDK context.
     readonly generationMaxOutput?: number;
-    readonly apiProtection?: ApiProtectionMode;
     readonly indexWarnAfterHours?: number;
     readonly conversationWindowTurns?: number;
     readonly dailyBudgetUsd?: number;
@@ -172,7 +166,6 @@ const CONTEXT_KEYS: readonly ContextKey[] = [
   { key: 'suppressDeprecated', required: true, parse: setting('suppressDeprecated', boolean) },
   { key: 'generationTemperature', parse: setting('generationTemperature', number) },
   { key: 'generationMaxOutput', cli: 'generationMaxTokens', parse: setting('generationMaxTokens', number) },
-  { key: 'apiProtection', parse: setting('apiProtection', string) },
   { key: 'indexWarnAfterHours', parse: setting('indexWarnAfterHours', number) },
   { key: 'conversationWindowTurns', parse: setting('conversationWindowTurns', number) },
   { key: 'dailyBudgetUsd', parse: positiveInteger },

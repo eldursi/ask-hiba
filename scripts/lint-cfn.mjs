@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Synthesizes the CDK context matrix (default, configured, protected-eval) and runs cfn-lint
+// Synthesizes the CDK context matrix (default, configured, eval) and runs cfn-lint
 // against every resulting CloudFormation template in eu-west-1 (.cfnlintrc.yaml).
 //
 // Usage:
@@ -19,9 +19,8 @@ export const CFN_CONTEXTS = [
     context: ['gitlabProjects=team/repo-a', 'confluenceSpaces=ENG'],
   },
   {
-    name: 'protected-eval',
+    name: 'eval',
     context: [
-      'apiProtection=secret-header',
       'evalSchedule=rate(1 day)',
       'invocationLogging=on',
       'rerankerModelArn=arn:aws:bedrock:eu-central-1::foundation-model/amazon.rerank-v1:0',

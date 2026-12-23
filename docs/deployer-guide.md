@@ -7,7 +7,7 @@ The Owner configures HIBA, deploys it to the production AWS account and operates
 
 In order to deploy HIBA, we work through 3 phases, one after the other, and each phase is a numbered procedure with a command and a check for every step. We deploy to the production account only through the company GitLab pipeline, and a laptop deploys to a dev account only.
 
-1. [Prepare][prepare]: we settle the decisions, check the AWS account and produce a checked `deployment/production.json`. [Decisions and values to settle][decisions] lists the decisions, the first of which is `apiProtection`.
+1. [Prepare][prepare]: we settle the decisions, check the AWS account and produce a checked `deployment/production.json`. [Decisions and values to settle][decisions] lists the decisions, including acceptance of direct API access.
 2. [Deploy][deploy]: we go from that file to 2 created stacks through the 2 manual jobs of the company GitLab pipeline. A person clicks `deployment:review`, which shows the diff and writes the review artifact. After a person approves the diff in writing, a person allowed on the `production` environment clicks `deployment:production`.
 3. [Verify and go live][hand-over]: we go from the 2 created stacks to a verified service that you can open to Users.
 
@@ -40,7 +40,7 @@ The Owner settles the configuration values in Prepare, reviews and approves each
 
 An agent that runs this guide can prepare `deployment/production.json`, run read-only checks and draft evaluation candidates. A person does the following, and an agent never does it:
 
-- settling the decisions in Prepare, including accepting `apiProtection: none` in writing
+- settling the decisions in Prepare, including accepting unauthenticated API access in writing
 - approving each deploy diff in writing and clicking `deployment:production`
 - handling the source tokens, which an agent never reads, prints or stores
 - approving the evaluation cases and the pass marks

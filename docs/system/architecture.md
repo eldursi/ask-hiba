@@ -80,7 +80,7 @@ In order to answer a question, the system moves data through the AWS services be
 | [Amazon EventBridge Scheduler and Pipes](aws-resources.md#amazon-eventbridge-scheduler-and-pipes) | Scheduler starts the import of each source twice a day, and a Pipe turns each thumbs-down record into an email. |
 | [Amazon SQS](aws-resources.md#amazon-sqs) | Carries the index requests from the import machine to the index machine and holds the deliveries that failed. |
 | [Amazon DynamoDB](aws-resources.md#amazon-dynamodb) | Holds the system state for the sync and the cost controls, the feedback on answers and the follow-up conversations. |
-| [AWS Secrets Manager](aws-resources.md#aws-secrets-manager) | Holds the GitLab and Confluence tokens and, in the `secret-header` protection mode, the shared API secret. |
+| [AWS Secrets Manager](aws-resources.md#aws-secrets-manager) | Holds the GitLab and Confluence tokens. |
 | [Amazon CloudWatch Logs](aws-resources.md#amazon-cloudwatch-logs) | Holds the audit trail, the logs of every Lambda and sync machine and the Knowledge Base ingestion logs. |
 | [Amazon CloudWatch alarms](aws-resources.md#amazon-cloudwatch-alarms-and-dashboard) | Watch the sync, the answer path and the cost limits and publish to the ops topic when something breaks. |
 | [Amazon SNS](aws-resources.md#amazon-sns) | Emails the alert address from the ops topic and carries Budgets notifications to the Budget watcher. |
@@ -126,7 +126,7 @@ To follow a document through stages 1 to 4, read [Sync reference](sync-reference
 
 ## How a question becomes an answer
 
-A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies per-user limits, then over `POST /query` on API Gateway to the query Lambda.
+A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies the shared in-flight limit, then over `POST /query` on API Gateway to the query Lambda.
 
 The query Lambda runs the same steps for every question, and the [Answer policy](../glossary.md#answer-policy) checks every answer before the Lambda releases it. To see every message and error the chat shows, read [Chat messages](chat-messages.md).
 
@@ -293,10 +293,10 @@ We declare the Knowledge Base and other AWS resources as native CloudFormation r
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     flowchart TD
-        CTX[CDK context: modelArn, nonAnswerCheckModelArn,<br/>apiProtection none or secret-header,<br/>indexWarnAfterHours,<br/>rerankerModelArn,<br/>guardrailTier, embeddingModelArn] --> SYN{cdk synth}
+        CTX[CDK context: modelArn, nonAnswerCheckModelArn,<br/>indexWarnAfterHours,<br/>rerankerModelArn,<br/>guardrailTier, embeddingModelArn] --> SYN{cdk synth}
         ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> SYN
         SYN -->|assertEuModelArn -<br/>eu. only| STACKS[2 stacks: RagIngestionStack,<br/>RagRetrievalStack<br/>+ RagDocsStack only with<br/>docsStack=true]
-        SYN -->|unknown apiProtection<br/>or guardrailTier,<br/>env var not in the contract,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
+        SYN -->|unknown guardrailTier,<br/>env var not in the contract,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
         STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, InputOutputGuardrail - native CDK]
         PRE[deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}
         RES -->|all in<br/>EU_INFERENCE_REGIONS| DEP[deploy]

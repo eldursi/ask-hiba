@@ -268,9 +268,6 @@ const errorClassification = (kind: RagErrorKind): { severity: RagErrorSeverity; 
     // A proxy in front of the API refused the request. The next move is to sign in again or ask
     // the proxy's admins: not "try again later" and not "rephrase".
     case 'not_allowed':
-    // The API's own 403 in secret-header mode: the caller did not come through the Backstage
-    // backend plugin that holds the secret, or the plugin holds a stale one. Same next move as above.
-    case 'request/forbidden':
       return { severity: 'error', title: 'Access refused' };
     // Everything else is ours to fix, and the user can only be told that it is being seen.
     case 'retrieval/backend-unavailable':
@@ -336,9 +333,7 @@ export const ragErrorMessage = (error: RagError): string => {
     case RAG_ERROR_KIND.network:
       return "Couldn't connect to HIBA. Check your connection and try again.";
     // Purpose-written: a 401 or 403 with no backend sentence (in practice from Backstage),
-    // and the API's own shared-secret refusal, whose body says only "forbidden".
     case RAG_ERROR_KIND.notAllowed:
-    case 'request/forbidden':
       return 'HIBA refused this request. If you use Backstage, sign in again.';
     // API Gateway's own busy answer has no sentence to relay; a contract 429 keeps its own.
     case RAG_ERROR_KIND.busy: {

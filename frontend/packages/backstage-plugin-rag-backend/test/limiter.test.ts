@@ -1,102 +1,51 @@
-// The `/query` limits, tested directly: 1 question in flight per user, 18 in total, a burst of 5
-// questions per user refilling at 10 per minute, and the total slot that outlives an abort.
+// Shared capacity and delayed, idempotent release for 1 backend process.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUSY_TEXT, createQueryLimiter, type AdmitResult, type QueryLease, type Refusal } from '../src/limiter.js';
+import { BUSY_TEXT, createQueryLimiter, type AdmitResult, type QueryLease } from '../src/limiter.js';
 
 const lease = (result: AdmitResult): QueryLease => {
   if (!result.allowed) throw new Error(`expected a lease, got a refusal: ${result.outcome.body}`);
   return result;
 };
-const refusal = (result: AdmitResult): Refusal => {
-  if (result.allowed) throw new Error('expected a refusal, got a lease');
-  return result.outcome;
-};
-const message = (r: Refusal): string => JSON.parse(r.body).error;
 
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
 
 describe('createQueryLimiter', () => {
-  it('admits 1 question in flight per user and frees the place on release', () => {
+  it('refuses the 19th question and admits another after a slot is released', () => {
     const limiter = createQueryLimiter();
-    const alice = lease(limiter.admit('alice'));
-
-    const second = refusal(limiter.admit('alice'));
-    expect(second.status).toBe(429);
-    expect(message(second)).toMatch(/already have a question in progress/);
-    // Another user is not affected.
-    lease(limiter.admit('bob'));
-
-    alice.releaseUserOnce();
-    alice.finishTotal();
-    lease(limiter.admit('alice'));
+    const leases = Array.from({ length: 18 }, () => lease(limiter.admit()));
+    const refused = limiter.admit();
+    expect(refused).toEqual({
+      allowed: false,
+      outcome: { status: 429, body: JSON.stringify({ error: BUSY_TEXT, kind: 'request/rate-limited' }) },
+    });
+    leases[0]!.finishTotal();
+    lease(limiter.admit());
+    expect(limiter.admit().allowed).toBe(false);
   });
 
-  it('refuses the 19th question in flight across all users with the busy text', () => {
+  it('admits repeated completed questions without a rate limit', () => {
     const limiter = createQueryLimiter();
-    const leases = Array.from({ length: 18 }, (_, i) => lease(limiter.admit(`user-${i}`)));
-
-    const refused = refusal(limiter.admit('user-18'));
-    expect(refused.status).toBe(429);
-    expect(message(refused)).toBe(BUSY_TEXT);
-
-    for (const first of leases.slice(0, 1)) {
-      first.releaseUserOnce();
-      first.finishTotal();
-    }
-    lease(limiter.admit('user-18'));
+    for (let i = 0; i < 30; i += 1) lease(limiter.admit()).finishTotal();
   });
 
-  it('allows a burst of 5 questions, then refuses until a token refills (1 per 6 s)', () => {
+  it('holds a closed or timed-out slot until the Lambda can no longer run', () => {
     const limiter = createQueryLimiter();
-    const ask = (): AdmitResult => {
-      const result = limiter.admit('alice');
-      if (result.allowed) {
-        result.releaseUserOnce();
-        result.finishTotal();
-      }
-      return result;
-    };
-    for (let i = 0; i < 5; i += 1) expect(ask().allowed).toBe(true);
-
-    const refused = refusal(ask());
-    expect(refused.status).toBe(429);
-    expect(message(refused)).toMatch(/many questions in a short time/);
-
-    vi.advanceTimersByTime(5_000);
-    expect(ask().allowed).toBe(false);
-    vi.advanceTimersByTime(1_000);
-    expect(ask().allowed).toBe(true);
+    const leases = Array.from({ length: 18 }, () => lease(limiter.admit()));
+    leases[0]!.finishTotal(30_000);
+    vi.advanceTimersByTime(29_999);
+    expect(limiter.admit().allowed).toBe(false);
+    vi.advanceTimersByTime(1);
+    lease(limiter.admit());
+    expect(limiter.admit().allowed).toBe(false);
   });
 
-  it('keeps the place in the total when only the user is released, as after an abort', () => {
+  it('releasing an old lease twice does not release a new slot', () => {
     const limiter = createQueryLimiter();
-    const leases = Array.from({ length: 18 }, (_, i) => lease(limiter.admit(`user-${i}`)));
-    // The router frees the user at once on abort; the total comes back later.
-    for (const l of leases) l.releaseUserOnce();
-    expect(message(refusal(limiter.admit('late-user')))).toBe(BUSY_TEXT);
-
-    for (const l of leases.slice(0, 1)) l.finishTotal();
-    lease(limiter.admit('late-user'));
-  });
-
-  it('treats a second call of either release handle as harmless', () => {
-    const limiter = createQueryLimiter();
-    const first = lease(limiter.admit('alice'));
-    first.releaseUserOnce();
+    const first = lease(limiter.admit());
     first.finishTotal();
-    const second = lease(limiter.admit('alice'));
-
-    first.releaseUserOnce();
+    Array.from({ length: 18 }, () => lease(limiter.admit()));
     first.finishTotal();
-    // The stale handle changed nothing: alice still holds her second place.
-    expect(refusal(limiter.admit('alice')).status).toBe(429);
-    second.releaseUserOnce();
-    second.finishTotal();
+    expect(limiter.admit().allowed).toBe(false);
   });
 });

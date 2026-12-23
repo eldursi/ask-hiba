@@ -31,7 +31,7 @@ Ask the question that worked during verification:
 curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"<a question your indexed pages answer>"}' "${RAG_BASE_URL}query"
 ```
 
-Expect `"refused":false` and at least 1 entry in `citations`. In mode `secret-header`, this call returns 403 `request/forbidden`, and you ask the same question in Backstage instead.
+Expect `"refused":false` and at least 1 entry in `citations`.
 
 If the check fails, `AccessDenied` in the query function log means the role misses a model ARN, so stop and report with the log line. If the reply is `"refused":true` with no citations, ask a question copied from an indexed page.
 
@@ -105,8 +105,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' --tlsv1.2 -X POST -H 'Content-Type: ap
 Expect these results:
 
 1. The first command fails at the handshake, with a `curl` TLS error and no HTTP status.
-2. The second prints `400` in mode `none`, because the text is empty, so no unit of the Daily question cap is used.
-3. In mode `secret-header` the second prints `403`, because the command sends no secret and the secret check runs first. The `403` also shows that the API is reachable over TLS 1.2.
+2. The second prints `400`, because the text is empty, so no unit of the Daily question cap is used.
 
 If the first command gets an answer, the old policy is still live, so repeat API-2. If the second command fails, stop and report with the `curl -v` output.
 
@@ -125,8 +124,6 @@ If the first command gets an answer, the old policy is still live, so repeat API
 A User asks one question in Backstage.
 
 Expect an answer with at least 1 citation, and no header-name error in the Backstage backend log. Header case does not matter: the query function reads header names without regard to case, and API Gateway runs no header check of its own.
-
-If the check fails, a `403` in mode `secret-header` points to a secret value that differs between Backstage and `ProxySecret`, not to header case. Stop and report with the backend log.
 
 ## Feedback checks
 
@@ -166,7 +163,7 @@ curl -sS -X POST -H 'Content-Type: application/json' \
 
 Or run the Bruno collection in `bruno/ask-hiba`: request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1. In dev use `bru run --env dev`; against production, use the environment that [Call the API by hand](call-the-api-by-hand.md#against-production) describes.
 
-Expect HTTP 200 or another 2xx in mode `none`. In mode `secret-header` this command prints `403`, because it sends no secret, while the Bruno request sends it. One email arrives, in about 1 minute in a dev test, and [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body. The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`, and a 400 response names the invalid field.
+Expect HTTP 200 or another 2xx. One email arrives, in about 1 minute in a dev test, and [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body. The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`, and a 400 response names the invalid field.
 
 If no email arrives after 10 minutes, see "No feedback email arrives" in [When a deploy step fails](deploy/when-a-step-fails.md#no-feedback-email-arrives).
 
@@ -253,7 +250,7 @@ In order to confirm that the deploy did not undo what worked before, we run REG-
 <a id="reg-1-the-hand-over-checks-still-pass"></a>
 ### REG-1: the verification checks still pass
 
-After a later deploy, run the checks of [3. Verify and go live](deploy/hand-over.md) that the change can affect. On a first production deploy, those checks have just run, so skip REG-1. The Evaluation runs only in mode `none`. In mode `secret-header` the runner gets 403, so record those runs as outstanding.
+After a later deploy, run the checks of [3. Verify and go live](deploy/hand-over.md) that the change can affect. On a first production deploy, those checks have just run, so skip REG-1.
 
 Expect each check to show its expected result.
 
@@ -281,7 +278,7 @@ Run these checks after the checks above, with the names from [Set the names the 
 |---|---|---|
 | 1 | A browser origin that is not trusted causes no Question work and no feedback write. | Point 1 below |
 | 2 | A logged-out Backstage session is denied, and a logged-in session reaches the Backstage backend. | Point 2 below |
-| 3 | Backstage reaches the API. In mode `none`, the default, direct access also works. In mode `secret-header`, a direct call gets 403. | IAM-1, API-4, API-5 |
+| 3 | Backstage reaches the API. Direct API access also works without credentials. | IAM-1, API-4, API-5 |
 | 4 | A grounded answer has usable citations, a question that the documents cannot support gets a refusal, and feedback is recorded. | IAM-1, the quick check of [3. Verify and go live](deploy/hand-over.md#ask-1-question-and-run-the-quick-check), FB-3 |
 | 5 | A stale, missing or unreadable last complete sync does not block: answers still return, marked as stale (`index.stale: true`). A failed status read reports an unknown index age. | Point 5 below |
 | 6 | A source sync handles a partial failure or an overlap safely. | META-1, the first sync of [3. Verify and go live](deploy/hand-over.md#run-the-first-sync) |
@@ -303,7 +300,7 @@ curl -sS -w '\n%{http_code}\n' -X POST -H 'Origin: https://untrusted.example' -H
   -d '{"traceId":"release-check-origin","verdict":"down"}' "${RAG_BASE_URL}feedback"
 ```
 
-Expect `403` and `"kind":"request/disallowed-origin"` from both in mode `none`. In mode `secret-header` the secret check runs first, so expect `403` and `"kind":"request/forbidden"`. Neither request uses a question of the Daily question cap.
+Expect `403` and `"kind":"request/disallowed-origin"` from both. Neither request uses a question of the Daily question cap.
 
 ### Point 2: a logged-out Backstage session
 

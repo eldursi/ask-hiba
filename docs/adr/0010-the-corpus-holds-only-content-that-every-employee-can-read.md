@@ -26,7 +26,7 @@ The service account of each source has the read rights of an ordinary employee, 
 
 We do not copy source permissions, we do not filter documents by user and we do not split retrieval by team. Jira is out of scope.
 
-The corpus rule applies in both API protection modes: without protection anyone who learns the URL can read the corpus, and the shared secret gives no access per user. [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) describes the modes.
+Anyone who learns the API URL can read the corpus through answers and citations. [ADR-0020](0020-api-authentication-is-deferred.md) describes the access decision.
 
 We considered a code check of the GitLab project visibility. We did not build it because every project in the company GitLab is private, so a check on private projects would warn for every project on every run. The list of configured projects and the read rights of the access token that the importer uses decide what is imported. When that token cannot read a configured project, the stale-project alarm of that source fires; the [Runbook](../RUNBOOK.md) lists it.
 
@@ -43,6 +43,5 @@ We considered a code check of the GitLab project visibility. We did not build it
 | --- | --- |
 | Configured GitLab projects and Confluence spaces | `gitlabProjects`, `confluenceSpaces` |
 | No source recertification: a project or space stays indexed while it is configured for import | `docs/system/data-flow-inventory.md` |
-| API without protection (anyone with the URL can read the corpus) | `apiProtection` mode `none`, [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
-| Shared-secret mode | `apiProtection` mode `secret-header`, [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
+| API access | [ADR-0020](0020-api-authentication-is-deferred.md) |
 | Input-output guardrail | [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
