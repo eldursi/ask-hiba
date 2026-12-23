@@ -41,6 +41,19 @@ Each per-area `AGENTS.md` file holds the rules for its folder. To understand the
 | Change the configured projects or spaces | `gitlabProjects` and `confluenceSpaces` in `deployment/production.json`, then a redeploy; CDK writes them into the importer package (`allowlistJson`, `bundledFiles` in `infra/constructs/ingestion-function.ts`) | `infra/constructs/importer-lambda.test.ts`, `ingestion/aws/allowlist.test.ts` |
 | Add or rename an alarm | One of the 9 alarm files in `infra/constructs/` (`infra/AGENTS.md`, "Gotchas"), plus a row in `docs/RUNBOOK.md` | `tests/architecture/alarm-names.architecture.test.ts` |
 
+## Update a dependency
+
+In order to update a dependency, we run `pnpm update <package>` in the install root that declares it (the repository root, or `frontend/`), and commit the changed lock file. pnpm applies the 7-day release age, so it picks the newest release that is at least 7 days old. A new package needs the Owner's approval. Then we run the green checkpoint (plus the frontend checks for a frontend package, see [Developer getting started](developer-getting-started.md#run-the-green-checkpoint)) and `pnpm audit --prod --audit-level=high` in the changed root, the same command that the `dependency-audit` CI job runs in both roots.
+
+### Maintain vendored assets
+
+We store 2 third-party assets in the repository, because the docs must render offline and behind a firewall. No package manager tracks them, so `pnpm audit` cannot see them, and a refresh is a manual copy.
+
+| Asset | Version | Detail |
+|---|---|---|
+| `docs/javascripts/mermaid.min.js` (3,565,102 bytes) | Mermaid 11.16.0, the version string in the bundle | It loads before the theme's own loader, which stops the theme from fetching Mermaid from unpkg at view time |
+| `docs/stylesheets/fonts/*.woff2` and `fonts.css` | Inter and IBM Plex Mono, latin and latin-ext subsets | Downloaded from Google Fonts by `node scripts/vendor-fonts.mjs`, which needs network access and which you run by hand to refresh |
+
 ## Docs to update with a change
 
 In order to keep the docs in line with the code, update the pages named below for the kind of change you made. We write the docs by hand, and only a few tests compare them with the code, so most wrong facts in the docs come from a change that updated the code and one page while another page kept the old value.

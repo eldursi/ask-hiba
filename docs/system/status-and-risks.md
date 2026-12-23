@@ -140,6 +140,30 @@ In order to manage risk before access opens in the production account, the Owner
 | | Each data source's `inclusionPrefixes` must stay scoped to its source prefix (`gitlab/`, `confluence/`), so that the connector never crawls `ingestion-state/`. | | |
 | | Lock-in, and tuning that we cannot inspect: the Bedrock Knowledge Base owns chunking, embedding and indexing. | The Corpus bucket and the `AnswerGeneration` interface, which hides the answer engine, reduce the lock-in, and the guardrails and the answer steps that the audit record lists give control around the managed service. | |
 
+## Dependency risks
+
+We rate each risk. High means a change can lose data or break production, medium means a version mismatch can break a build, and low means upkeep only.
+
+### S3 Vectors has only raw CloudFormation resources (high)
+
+Amazon S3 Vectors holds the production Index. CDK has no higher-level construct for it, so we use raw CloudFormation resources for `VectorBucket` and `VectorIndex`, and CDK performs no safety checks on them. Chunking and `nonFilterableMetadataKeys` cannot change in place (root `AGENTS.md`, "Cannot change in place").
+
+### The answer's XSS safety is a dependency default (high)
+
+The chat renders answers with `react-markdown`, which escapes raw HTML unless a plugin such as `rehype-raw` turns it back on, and the frontend source has no `rehype-raw`, no `dangerouslySetInnerHTML` and no `skipHtml` override. Adding `rehype-raw` would allow a malicious corpus page to run stored XSS in a colleague's browser from a one-line dependency change. No test covers this, so reviewers must reject `rehype-raw`, `dangerouslySetInnerHTML` and `skipHtml={false}` in the chat code.
+
+### Material UI v4 in the Backstage plugin (medium)
+
+The plugin uses the legacy v4 line of Material UI, because the targeted Backstage version forces it, so that part of the frontend uses an unmaintained UI toolkit. We replace it when the Backstage host moves to its new UI library.
+
+### Security audit of dependencies (low)
+
+In order to find known vulnerabilities, CI runs `pnpm audit --prod --audit-level=high` in both install roots. This is an accepted risk for 1 react-router advisory in the frontend, because every Backstage release still requires react-router 6.
+
+### Every Node Lambda bundles its own AWS SDK (low)
+
+All 10 Node Lambdas (query, Budget watcher, eval runner, and the 7 ingestion Lambdas: 2 importers, 2 cleanup functions, and the index consumer, acceptance and finalise functions) bundle their pinned AWS SDK clients. Artefacts are larger and an SDK security fix requires redeploying every function, which we accept so runtime versions stay pinned.
+
 ## AWS limits the design depends on
 
 The design relies on these AWS facts, and a change to any of them means we review the design.

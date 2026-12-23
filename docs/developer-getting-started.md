@@ -38,6 +38,37 @@ In order to work on the code, we need Node.js 24 or newer, pnpm at the version t
 
 `pnpm install` also turns on the pre-commit hook: its `prepare` script sets `core.hooksPath` to `scripts/git-hooks`. Before each commit the hook rebuilds the repo explorer and blocks the commit when the explorer's file map or the code tour is stale; [When you change something](when-you-change-something.md#update-the-repo-explorer-and-walkthrough-players) says how to fix that.
 
+## Toolchain
+
+We write the query Lambda, ingestion Lambdas, CDK stacks, scripts and Backstage plugins in TypeScript. Python runs Zensical and `cfn-lint`; `.python-version` and the CI image select Python 3.14, while the toolchain check accepts 3.11 or newer. The optional docs stack also uses CDK's Python 3.13 bucket deployment helper.
+
+The repository root and `frontend/` are independent pnpm install roots, each with its own manifest and frozen lock file. `requirements.txt` pins the Python tools with `==` and has no lock file.
+
+??? example "The pnpm install roots"
+
+    ```mermaid
+    flowchart TD
+      P["pnpm install roots"] --> R["package.json<br/>backend src/ and CDK infra/"]
+      P --> F["frontend/package.json<br/>the 2 Backstage plugins"]
+      F --> BF["backstage-plugin-rag<br/>frontend plugin"]
+      F --> BB["backstage-plugin-rag-backend<br/>backend plugin"]
+    ```
+
+| Concern | Choice | Declared in |
+|---|---|---|
+| Release age | `minimumReleaseAge: 10080` (10080 minutes, 7 days) | `pnpm-workspace.yaml`, `frontend/pnpm-workspace.yaml` |
+| Package manager | pnpm, pinned by `packageManager`; `pnpm install --frozen-lockfile` in CI | `package.json`, `.gitlab-ci.yml` |
+| Node | `node:24-bookworm` image in CI; `engines.node >= 24` in the frontend; the Node.js 24 runtime on every Lambda | `.gitlab-ci.yml`, `frontend/package.json`, the Lambda constructs |
+| TypeScript | `target ES2022`, `module` and `moduleResolution` `NodeNext`, `strict`, `noUnusedLocals` and `noUnusedParameters` | `tsconfig.json` |
+| Test runner | Vitest | `vitest.config.ts` |
+| Linter and formatter | Biome (`@biomejs/biome`), formatting and linting both workspaces with 1 tool. The root config enables Biome's recommended bug-catching rules and enforces `noRestrictedImports` (banning AWS SDK and CDK imports in the core, the modules and the ingestion core); an architecture test covers the rest of the layering. `frontend/biome.json` extends `../biome.json` and adds `a11y` and React hook rules (`useExhaustiveDependencies`, `useHookAtTopLevel`) | `biome.json`, `frontend/biome.json` |
+| CloudFormation linter | `cfn-lint` targeting `eu-west-1` across `default`, `configured` and `protected-eval` CDK contexts (`W3005` ignored for CDK `DependsOn` + `GetAtt`) | `.cfnlintrc.yaml`, `requirements.txt`, `scripts/lint-cfn.mjs` |
+| Infrastructure | AWS CDK v2; the app runs through `tsx`, with no compile step for synth | `cdk.json` |
+| Docs generator | Zensical, classic theme, Mermaid through `pymdownx.superfences`, `theme.font: false` | `mkdocs.yml`, `requirements.txt` |
+| CI | GitLab CI: 6 `validate` jobs, then the manual review and production deploy | `.gitlab-ci.yml`, [CI pipeline](ci-pipeline.md) |
+
+Run `pnpm run format` in the repository root or `frontend/` to format that workspace. The [dependency maintenance instructions](when-you-change-something.md#update-a-dependency) cover updates and the [Code reference](system/code.md#languages-and-dependency-constraints) records intentional version restrictions.
+
 ## Run the green checkpoint
 
 In order to know that a change is complete, we run 3 commands, one at a time, because the suite is not safe to run in parallel. None of them needs AWS credentials.

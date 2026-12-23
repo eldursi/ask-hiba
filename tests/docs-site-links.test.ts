@@ -61,6 +61,11 @@ const linksFrom = (page: string): Set<string> => {
 };
 
 describe('the docs site links every page', () => {
+  it('lists developer getting started once in the menu', () => {
+    const menu = readFileSync(repoPath('mkdocs.yml'), 'utf8');
+    expect(menu.match(/^\s*- Developer getting started: developer-getting-started\.md$/gm)).toHaveLength(1);
+  });
+
   it('finds the pages and the menu (a scan that finds nothing would pass silently)', () => {
     expect(pages.length).toBeGreaterThan(40);
     expect(navPages().size).toBeGreaterThan(40);

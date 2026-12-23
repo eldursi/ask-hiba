@@ -4211,13 +4211,6 @@
     "key": []
   },
   {
-    "path": "docs/languages-and-dependencies.md",
-    "type": "file",
-    "summary": "The languages, runtimes and packages the code depends on.",
-    "details": "",
-    "key": []
-  },
-  {
     "path": "docs/sources-and-tokens.md",
     "type": "file",
     "summary": "Reference for each import source (GitLab and Confluence): its token and how the sync flows.",

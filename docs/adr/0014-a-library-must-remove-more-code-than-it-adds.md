@@ -21,7 +21,7 @@ We add a library or framework when it removes more code than it adds, or when it
 
 We hand-write only the result type and the error unions in the core.
 
-The standard tools are listed with their reasons in [Languages and dependencies](../languages-and-dependencies.md). Ingestion calls AWS through the AWS SDK for JavaScript v3 clients, because it runs on Node.js.
+The standard tools are listed in [Developer getting started](../developer-getting-started.md#toolchain), and [Code](../system/code.md#languages-and-dependency-constraints) records the intentional version restrictions. Ingestion calls AWS through the AWS SDK for JavaScript v3 clients, because it runs on Node.js.
 
 Adapters, the code that connects to AWS services, import the AWS SDKs they need. The modules, the code in `src/modules` that holds the application, import none, and the core imports none either.
 

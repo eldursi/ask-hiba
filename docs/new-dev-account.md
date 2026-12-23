@@ -19,9 +19,9 @@ This setup edits no file in the repository: we set the values below as environme
 | `opsAlertEmail` | `OPS_ALERT_EMAIL`, or `--context opsAlertEmail=...` | The address that receives alarms. | The person with AWS admin rights. |
 | `dailyCap` | `--context dailyCap=N` | Daily question cap; every question counts. Unset, the code default applies ([configuration reference](deploy/configuration-reference.md#required-context-keys)). | Leave unset unless the person with AWS admin rights gives a number. |
 | AWS profile | `AWS_PROFILE` | The profile for the new account. | The person with AWS admin rights. |
-| `anomalyMonitorArn` (optional) | `--context anomalyMonitorArn=...` | The ARN of the account's existing AWS-services Cost Anomaly monitor. | Only when the pre-deploy checks in Step 8 FAIL on the anomaly check; its `fix:` line prints the value. The stack subscribes `OpsAlerts` to that monitor and creates none. |
+| `anomalyMonitorArn` (optional) | `--context anomalyMonitorArn=...` | The ARN of the account's existing AWS-services Cost Anomaly monitor. | Only when the pre-deploy checks in Step 6 FAIL on the anomaly check; its `fix:` line prints the value. The stack subscribes `OpsAlerts` to that monitor and creates none. |
 
-The first deploy of a new account sets no source (`gitlabProjects`, `confluenceSpaces`) and sets only `groundingThreshold=0.6`, as Step 8 shows. We run production deploys only in GitLab CI, so this setup never sets `env=prod`. The setting `apiProtection` stays at its default `none` during this setup, because the quick check sends no secret header.
+The first deploy of a new account sets no source (`gitlabProjects`, `confluenceSpaces`) and sets only `groundingThreshold=0.6`, as Step 6 shows. We run production deploys only in GitLab CI, so this setup never sets `env=prod`. The setting `apiProtection` stays at its default `none` during this setup, because the quick check sends no secret header.
 
 Do not set `invocationLogging=on` before you check that no other workload in the dev account uses model invocation logging. An account and Region hold only 1 model invocation logging configuration, so the deploy replaces any existing one and overwrites the logging setting of another workload in the account, and nothing reports it. The setting also logs prompts and answers unmasked.
 
@@ -35,31 +35,21 @@ Do not set `invocationLogging=on` before you check that no other workload in the
 
 ### What a no-source deploy gives you
 
-A deploy with no GitLab project uploads a small sample corpus (`sample-corpus/`) to the corpus bucket. Nothing indexes it when no source exists, so Step 13 starts one Knowledge Base ingestion job by hand, and after that job `/query` answers questions about the sample pages.
+A deploy with no GitLab project uploads a small sample corpus (`sample-corpus/`) to the corpus bucket. Nothing indexes it when no source exists, so Step 11 starts one Knowledge Base ingestion job by hand, and after that job `/query` answers questions about the sample pages.
 
 Because no sync has run, every answer reports the index age as unknown (`updatedAt: null`, `stale: true`). Real answers need a configured source and one completed sync. To set that up, use the real-sources variant of [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings).
 
 ## Part 1: Prepare the machine
 
-Before touching AWS, we clone the repo, check the toolchain and run the local checks, all as [Developer getting started](developer-getting-started.md#set-up-the-machine) describes.
+### Step 1: Complete the developer setup
 
-### Step 1: Clone the default branch
-
-Clone the repo and go into it, as in [Set up the machine](developer-getting-started.md#set-up-the-machine). `<REPO-URL>` comes from the person with AWS admin rights. Check: `ls scripts/deploy-dev.sh scripts/toolchain-check.sh` lists both files.
-
-### Step 2: Check the toolchain
-
-Run `./scripts/toolchain-check.sh`, as in [Set up the machine](developer-getting-started.md#set-up-the-machine). The `cdk` and python packages lines fail on a fresh clone until Step 3. After Step 3, re-run it and confirm 0 `FAIL` lines.
-
-### Step 3: Run the checks
-
-Install the Node and Python dependencies and run the 5 commands of [Set up the machine](developer-getting-started.md#set-up-the-machine) and [Run the green checkpoint](developer-getting-started.md#run-the-green-checkpoint), one at a time (no AWS calls). All 5 exit 0. Record the test count that `pnpm run check` prints.
+Before touching AWS, complete [Set up the machine](developer-getting-started.md#set-up-the-machine) and [Run the green checkpoint](developer-getting-started.md#run-the-green-checkpoint). `./scripts/toolchain-check.sh` must print no FAIL line, all checks must exit 0, and you must record the vitest test count.
 
 ## Part 2: Prepare the account
 
 We sign in to the new account and set up what the deploy needs from it: the inputs, model access and the CDK bootstrap.
 
-### Step 4: Sign in to the new account
+### Step 2: Sign in to the new account
 
 Sign in as in [Update the dev account](deploy-dev-from-a-laptop.md#sign-in), with `AWS_PROFILE=<PROFILE>` for the new account.
 
@@ -67,7 +57,7 @@ The deploying principal needs broad create rights (CloudFormation, IAM, S3, Bedr
 
 `aws sts get-caller-identity --query Account --output text` prints the 12-digit account id that the person with AWS admin rights gave you.
 
-### Step 5: Set the deploy inputs
+### Step 3: Set the deploy inputs
 
 A new account has no alert subscription to read, so type the values:
 
@@ -80,11 +70,11 @@ Use the same values in every later command. The script reads these variables whe
 
 `echo "$EXPECTED_ACCOUNT_ID $OPS_ALERT_EMAIL"` prints both values.
 
-### Step 6: HUMAN ONLY: Bedrock model access and the Anthropic use case
+### Step 4: HUMAN ONLY: Bedrock model access and the Anthropic use case
 
-The person with AWS admin rights does this in the AWS console; an agent cannot. They submit the Anthropic use case form, make the first Claude Haiku 4.5 call in the playground and check that both models are available, as item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes. Without both models, the Knowledge Base cannot be created and every answer fails. The pre-deploy checks in Step 8 check the use case too.
+The person with AWS admin rights does this in the AWS console; an agent cannot. They submit the Anthropic use case form, make the first Claude Haiku 4.5 call in the playground and check that both models are available, as item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes. Without both models, the Knowledge Base cannot be created and every answer fails. The pre-deploy checks in Step 6 check the use case too.
 
-### Step 7: Bootstrap the CDK
+### Step 5: Bootstrap the CDK
 
 ```bash
 pnpm exec cdk bootstrap aws://$EXPECTED_ACCOUNT_ID/eu-west-1
@@ -98,9 +88,9 @@ We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionSt
 
 Each git branch deploys its own copy, so the 2 stack names carry a suffix made from your branch name: `RagIngestionStack-<suffix>` and `RagRetrievalStack-<suffix>` (the suffix, the overrides and the cost of a copy are in [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). The preview prints the names on its `Stacks:` line. Set `SUFFIX`, `INGESTION_STACK` and `RETRIEVAL_STACK` in the terminal with the commands of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) before the commands below.
 
-Another copy in the same account changes Step 8: the account then already holds the AWS-services Cost Anomaly monitor, so pass its ARN as `anomalyMonitorArn` in `CTX`.
+Another copy in the same account changes Step 6: the account then already holds the AWS-services Cost Anomaly monitor, so pass its ARN as `anomalyMonitorArn` in `CTX`.
 
-### Step 8: Run the pre-deploy checks
+### Step 6: Run the pre-deploy checks
 
 First set `CTX` with the no-source variant of [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings). In a new account that holds no AWS-services Cost Anomaly monitor, the `anomalyMonitorArn` line resolves to `None`. Leave that line out, because the stack would pass `None` on as the monitor ARN:
 
@@ -110,20 +100,20 @@ CTX=(
 )
 ```
 
-Then run `./scripts/deploy-dev.sh --checks $CTX`, as in [Run the pre-deploy checks](deploy-dev-from-a-laptop.md#run-the-pre-deploy-checks). The script reads the inputs from Step 5 and prints one `PASS`, `FAIL` or `WARN` line per check, with a `fix:` line under each FAIL. All checks are reads except one model probe per model:
+Then run `./scripts/deploy-dev.sh --checks $CTX`, as in [Run the pre-deploy checks](deploy-dev-from-a-laptop.md#run-the-pre-deploy-checks). The script reads the inputs from Step 3 and prints one `PASS`, `FAIL` or `WARN` line per check, with a `fix:` line under each FAIL. All checks are reads except one model probe per model:
 
 - A `LEGACY` model is a FAIL: choose an ACTIVE model and deploy with `MODEL_PROFILE_ID=eu.<model>`.
 - If the account forbids model calls, set `CHECKS_SKIP_MODEL_PROBE=1`, and the probe line is then a `WARN`.
 
-The last line is `pre-deploy checks: all checks passed`, the exit code is 0, and each model shows a `lifecycle ACTIVE` line and a `probe of ... answered` line. One `WARN` for the cost-allocation tag is expected before the first deploy, and after the first deploy the same line is a `FAIL` until Step 14 is done. The anomaly line is a `PASS`, or a `WARN` when Cost Explorer is denied, and it is a `FAIL` only when the account already holds a monitor and none is configured.
+The last line is `pre-deploy checks: all checks passed`, the exit code is 0, and each model shows a `lifecycle ACTIVE` line and a `probe of ... answered` line. One `WARN` for the cost-allocation tag is expected before the first deploy, and after the first deploy the same line is a `FAIL` until Step 12 is done. The anomaly line is a `PASS`, or a `WARN` when Cost Explorer is denied, and it is a `FAIL` only when the account already holds a monitor and none is configured.
 
-### Step 9: Preview
+### Step 7: Preview
 
-Run the preview, `./scripts/deploy-dev.sh $CTX`, as in [Preview](deploy-dev-from-a-laptop.md#preview). With no flag, the script runs `cdk diff` and creates nothing. If Step 8 told you to pass an existing monitor, add it to every `deploy-dev.sh` command through `CTX`.
+Run the preview, `./scripts/deploy-dev.sh $CTX`, as in [Preview](deploy-dev-from-a-laptop.md#preview). With no flag, the script runs `cdk diff` and creates nothing. If Step 6 told you to pass an existing monitor, add it to every `deploy-dev.sh` command through `CTX`.
 
 The command prints the model Region check, then a list of resources to create. Stop if the list shows a stack other than `$INGESTION_STACK` or `$RETRIEVAL_STACK`, or any resource it replaces or destroys. In a new account there is nothing to replace.
 
-### Step 10: HUMAN ONLY: deploy and approve the security prompt
+### Step 8: HUMAN ONLY: deploy and approve the security prompt
 
 Run the deploy, `./scripts/deploy-dev.sh --deploy $CTX`, as in [Deploy the change](deploy-dev-from-a-laptop.md#deploy-the-change). The script runs the pre-deploy checks again and stops on a FAIL, and then it deploys with `--require-approval any-change`: CDK pauses and asks before it creates IAM or security changes. A person reads the change and answers `y`; an agent must not answer for them. The `--yes` rule on Update the dev account applies.
 
@@ -136,7 +126,7 @@ aws cloudformation describe-stacks --stack-name "$INGESTION_STACK" --region eu-w
 aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" --region eu-west-1 --query "Stacks[0].StackStatus" --output text
 ```
 
-### Step 11: Check the tagged model profile
+### Step 9: Check the tagged model profile
 
 Model calls through the plain `eu.` profile carry no `project` tag, so `RagRetrievalStack` copies the `eu.` profile into a tagged application inference profile (`$RETRIEVAL_STACK-generation-<hash>`) with `project=ask-hiba`. Do not create a profile by hand; verify the deployed copy:
 
@@ -147,7 +137,7 @@ aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <the ARN of
 
 The second command prints `ask-hiba`.
 
-### Step 12: HUMAN ONLY: confirm the alert email
+### Step 10: HUMAN ONLY: confirm the alert email
 
 AWS sends a subscription confirmation to `OPS_ALERT_EMAIL`, and the person with AWS admin rights opens the email and clicks the link. Until then the alarms have nowhere to go.
 
@@ -161,7 +151,7 @@ aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint==
 
 We index the sample corpus and ask questions against it.
 
-### Step 13: Index the sample corpus, then run the quick check
+### Step 11: Index the sample corpus, then run the quick check
 
 First, start one Knowledge Base ingestion job for the sample corpus and wait until it completes (1 to 3 minutes):
 
@@ -187,7 +177,7 @@ Run the last command again until the status is `COMPLETE`, and then run the [qui
 
 The ingestion job status is `COMPLETE`, `numberOfNewDocumentsIndexed` is 11 and `numberOfDocumentsFailed` is 0, and the quick check prints `QUICK CHECK OK`.
 
-### Step 14: HUMAN ONLY: activate the cost-allocation tag
+### Step 12: HUMAN ONLY: activate the cost-allocation tag
 
 The budget filters on the `project` tag. Until the tag is active, the budget matches no spend and protects nothing. Only the AWS Organizations management account, or a standalone account, can activate it.
 
@@ -205,13 +195,13 @@ In order to recover from a failed first deploy, find what you see in the table b
 | What you see | Meaning | Action |
 |---|---|---|
 | Pre-deploy checks `FAIL` | An account input is missing. | Run the `fix:` line, or report if it needs the person with AWS admin rights. |
-| `Unable to resolve AWS account` | No usable credentials. | Step 4. |
-| `Environment ... has not been bootstrapped` | Step 7 ran against another account. | Run Step 7 again. |
-| The diff replaces or destroys a resource | You are not in an empty account. | Stop. Check Step 4. |
-| Deploy fails on a Bedrock resource | Model access is missing. | Step 6, then run Step 10 again. |
-| The deploy waits at the IAM approval prompt, or stops, in a shell with no terminal | The script passes `--require-approval any-change` unless you give `--yes`, and CDK cannot ask without a terminal. Nothing reports the wait. | A person reads the Step 9 diff. Then run Step 10 again with `--yes`. |
+| `Unable to resolve AWS account` | No usable credentials. | Step 2. |
+| `Environment ... has not been bootstrapped` | Step 5 ran against another account. | Run Step 5 again. |
+| The diff replaces or destroys a resource | You are not in an empty account. | Stop. Check Step 2. |
+| Deploy fails on a Bedrock resource | Model access is missing. | Step 4, then run Step 8 again. |
+| The deploy waits at the IAM approval prompt, or stops, in a shell with no terminal | The script passes `--require-approval any-change` unless you give `--yes`, and CDK cannot ask without a terminal. Nothing reports the wait. | A person reads the Step 7 diff. Then run Step 8 again with `--yes`. |
 | `... must stay in the EU: use an eu. inference profile` | `MODEL_ARN` names a profile outside the EU. Synth stops before the deploy starts. | Leave `MODEL_ARN` unset, or report. |
-| Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is under 20 + the `concurrency` of each importer + 100 ([configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 10 again. |
+| Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is under 20 + the `concurrency` of each importer + 100 ([configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 8 again. |
 | `Cannot update export ... in use by RagRetrievalStack` | A replaced resource is still imported. | [The recovery](deploy-dev-from-a-laptop.md#when-a-deploy-fails-on-an-export-in-use). |
 | A fix needs a code change | Outside a config-only deploy. | Stop and report. |
 

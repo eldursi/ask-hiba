@@ -4,6 +4,22 @@ To follow one question through the code, read the [code tour](code-tour.md), and
 
 We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it, and each section ends with the exact names in the repository. Where the prose and the code disagree, the code is right. To understand more about the terms we use, such as the Owner, the Non-answer check and the Eval judge, see the [glossary](../glossary.md). The system is drawn on the [AWS architecture](architecture.md), [Importing and indexing](importing-and-indexing.md) and [Answering](answering.md) pages, and the [repo explorer](repo-explorer.html) describes every file.
 
+## Languages and dependency constraints
+
+TypeScript lets the compiler check shared contracts, infrastructure and application code together. CDK and Backstage use the same language, and the architecture tests check module boundaries in the same test run as the Lambda code.
+
+The manifests and lock files record the packages and resolved versions. We hold these backend development dependencies to a major version for a specific reason:
+
+| Package | Why we hold it |
+|---|---|
+| `typescript` | Version 6, for compatibility with the project toolchain; version 7 is not yet evaluated |
+| `jsonata` | Version 1: version 2 makes `evaluate` async, which needs a rewrite of the test simulator that runs the sync step functions locally |
+| `@types/node` | Version 24, to match the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`) |
+
+`htmlparser2` is the only runtime dependency that is not an AWS SDK package. It parses the Confluence HTML in the script that drafts candidate evaluation questions.
+
+The frontend uses Material UI v4 to match its Backstage host. `react-markdown` renders answers and `express` runs the backend router; both have exact pins. The frontend tests use `jsdom` version 25. The [dependency risks](status-and-risks.md#dependency-risks) record the remaining constraints, and [Developer getting started](../developer-getting-started.md#toolchain) explains the toolchain.
+
 ## The shape of the code
 
 The code follows 4 rules of structure, and the tests or the lint check each one.

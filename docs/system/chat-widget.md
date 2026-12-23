@@ -72,15 +72,15 @@ In order to follow light and dark mode with no extra setup, the chat takes its c
 
 ## How the chat behaves
 
-The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording, and the components only render what it gives them.
+The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording, and the components only render what it gives them. [Chat messages](chat-messages.md) records reply text, warnings, errors and feedback confirmations.
 
 ### Before a question
 
-An empty thread shows a heading, "Ask a question about the internal docs", and a line on what the docs cover, with no example questions. The question box has the hidden label "Ask a question" and the placeholder "Ask about the internal docs", which becomes "Ask a follow-up" after the first question. It starts 1 row high and grows with the text up to 6 rows. The "Ask" button stays disabled while the box is empty or holds only spaces. Under the box, a hint says "Answers can be wrong: check the source."
+An empty thread shows a heading, "Ask a question about the internal docs", and a line on what the docs cover, with no example questions. The question box has the hidden label "Ask a question" and the placeholder "Ask about the internal docs", which becomes "Ask a follow-up" after the first question. It starts 1 row high and grows with the text up to 6 rows. The "Ask" button stays disabled while the box is empty or holds only spaces. The hint beneath the box stays visible; [Chat messages](chat-messages.md#answer-with-citations) gives its wording.
 
 ### While a question runs
 
-When the reader sends a question, the box clears and the question shows as a bubble, with a small spinner and the text "Thinking…" under it. While the request runs, the box is read-only, not disabled, so focus stays in it, "Stop" replaces "Ask", and the thread scrolls to the bottom. When the answer arrives, the top of the new question scrolls to the top of the thread. If the request fails, the question goes back in the box.
+When the reader sends a question, the box clears and the question shows as a bubble, with a small spinner and a pending status under it. While the request runs, the box is read-only, not disabled, so focus stays in it, "Stop" replaces "Ask", and the thread scrolls to the bottom. When the answer arrives, the top of the new question scrolls to the top of the thread. If the request fails, the question goes back in the box.
 
 ### An answer
 
@@ -88,14 +88,14 @@ From top to bottom, an answer has these parts:
 
 - The answer body renders as Markdown with no box around it.
 - Each `[n]` marker becomes a small numbered link to source n. The linking runs on parsed text only, never inside code or inside an existing link, and only for a source with an http(s) URL. Only these links get the marker style; a link the answer text writes itself is drawn as a normal link, and a link that is not http(s) is drawn as plain text.
-- Below the body, an ordered list labelled "Citations" shows a chip for each source, with its number in a circle and its title, which links to the page in a new tab. When the source has a date, the chip shows "updated" and the date in the reader's locale after the title.
-- An action row then holds "Copy answer", which changes to "Copied" or "Copy failed", the 2 feedback buttons and the index age line, which shows how old the indexed docs are. When the index is stale or partial, the age line shows an amber dot.
+- Below the body, an ordered list labelled "Citations" shows a chip for each source, with its number in a circle and its title, which links to the page in a new tab. When the source has a date, the chip shows it in the reader's locale after the title.
+- An action row holds the copy button, the 2 feedback buttons and the index age line. [Chat messages](chat-messages.md#answer-with-citations) gives the button states and the age line wording.
 
 Each question stays above its answer, so the panel shows the whole conversation. "New conversation" stops a request in flight, clears the conversation and moves focus to the box.
 
 ### A Refusal, a warning or an error
 
-A Refusal, the reply HIBA gives when it has no grounded answer, shows in a box in the warning (amber) colours with a left border, and it has no citations. It still shows the feedback buttons and the age line. Each index warning (a stale or partial index) is a box in the same colours under the answer, and the answer above it still shows. An error replaces the reply with a single box with a bold title chosen by the kind of error. The box is amber for the daily question cap, the Spend stop, a busy service, Stop and the client deadline, and red for every other error. [Chat messages](chat-messages.md) lists every title, sentence and cause.
+A Refusal keeps the feedback buttons and age line without citations. Index warnings appear beneath the answer, which stays visible. An error replaces the reply with a box whose title comes from the error kind. [Chat messages](chat-messages.md) gives the wording, colours and conditions for each case.
 
 ### Feedback
 
@@ -105,7 +105,7 @@ The reader can rate an answer with 2 buttons. "This answer was helpful" sends a 
 - an optional comment box with a visible label;
 - the buttons "Send report" and "Cancel".
 
-Clicking the report button again closes the form and keeps its draft for reopening. On success the chat shows "Thanks, reported." A failed send allows edits again, and focus stays on "Send report" for a retry. On success, focus moves once to the confirmation. Cancel returns focus to the report button.
+Clicking the report button again closes the form and keeps its draft for reopening. [Chat messages](chat-messages.md#feedback) gives the success and failure text. A failed send allows edits again, and focus stays on "Send report" for a retry. On success, focus moves once to the confirmation. Cancel returns focus to the report button.
 
 When a reader sends a thumbs-down, the `FeedbackNotify` Pipe (an Amazon EventBridge Pipe that reads the DynamoDB stream of the feedback table) emails the ops topic.
 
@@ -139,7 +139,7 @@ A reader can ask a follow-up (such as "and for production?") in the same convers
 The chat has these outstanding checks and limits:
 
 1. Backstage themes other than the Material UI v4 defaults are not checked for contrast in a host.
-2. The client stops waiting at its own deadline and the backend plugin at `rag.timeoutMs`. Both default to the same value, so the reader usually sees "Request stopped" and not the plugin's timeout sentence.
-3. "Thanks, reported." also shows after a thumbs-up, which reports nothing.
+2. The client stops waiting at its own deadline and the backend plugin at `rag.timeoutMs`. Both default to the same value, so the browser usually reports the timeout before the plugin. [Chat messages](chat-messages.md#errors) lists both cases.
+3. The feedback confirmation uses the same wording for a thumbs-up and a problem report ([Chat messages](chat-messages.md#feedback)).
 4. The z-order, `SignalsDisplay`, and a bottom navigation bar below 600 px are not checked in a host. The 24 px inset can put the button on such a bar.
 5. The chat is checked in Chromium only (light, dark, 420 and 360 px). Firefox, WebKit and a screen reader are not checked.
