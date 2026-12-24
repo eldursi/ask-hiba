@@ -14,14 +14,14 @@ In order to keep the index in line with the sources, a [Sync](../glossary.md#syn
 
 The [Sync view](repo-explorer.html#sync) of the repo explorer shows a sync step by step.
 
-A sync runs twice a day for each source when the schedules are enabled: ImportSource copies changed documents, then IndexSource runs 1 Bedrock [Ingestion job](../glossary.md#ingestion-job) for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#last-complete-sync) in `FreshnessTable` and releases the lock.
+A sync runs twice a day for each source when the schedules are enabled: ImportSource copies changed documents, then IndexSource runs 1 Bedrock [Ingestion job](../glossary.md#ingestion-job) for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#last-complete-sync) and releases the lock.
 
 The sync machines and the queue exist only when at least one GitLab project or Confluence space is configured for import.
 
 ??? example "The sync on AWS"
 
-    <div role="region" aria-label="The sync on AWS: 1 ImportSource execution and 1 IndexSource run per source, 1 shared queue, 1 Knowledge Base. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
-      <a href="../assets/diagrams/sync-architecture.svg"><img src="../assets/diagrams/sync-architecture.svg" alt="The sync on AWS: 1 ImportSource execution and 1 IndexSource run per source, 1 shared queue, 1 Knowledge Base. Each row runs from left to right: import, store, index request, indexing. Dashed boxes are executions. The DynamoDB box below the rows holds the source lock. The orange band marks where failures show: an email for each failed run and the freshness alarm for each source." style="width: 1900px; max-width: none;"></a>
+    <div role="region" aria-label="The sync on AWS: 1 ImportSource execution and 1 IndexSource run per index request, 1 shared queue, 1 Knowledge Base. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
+      <a href="../assets/diagrams/sync-architecture.svg"><img src="../assets/diagrams/sync-architecture.svg" alt="The sync on AWS: 1 ImportSource execution and 1 IndexSource run per index request, 1 shared queue, 1 Knowledge Base. Each row runs from left to right: import, store, index request, indexing. Dashed boxes are executions. The DynamoDB box below the rows holds the source lock. The orange band marks where failures show: an email for each failed run and the freshness alarm for each source." style="width: 1900px; max-width: none;"></a>
     </div>
 
 ## How a sync starts
@@ -60,7 +60,7 @@ In order to copy the changed documents of a source into the Corpus bucket while 
         end
     ```
 
-With the source locked, ImportSource starts one child execution, a separate Step Functions run, for each project or space, and a setting of each source caps how many children run at once. Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, until the importer answers `complete` or `failed`. A held-back document (one the importer did not write because it could not read it or its metadata was invalid) marks the result as partial. Any other answer, or an importer failure, makes the child report the scope as unsafe, because the call can still be writing ([ImportSource](sync-reference.md#importsource)).
+With the source locked, ImportSource starts one child execution, a separate Step Functions run, for each project or space, and a setting of each source caps how many children run at once. Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, until it answers `complete` or `failed`. A held-back document (one the importer did not write because it could not read it or its metadata was invalid) marks the result as partial. Any other answer, or an importer failure, makes the child report the scope as unsafe, because the call can still be writing ([ImportSource](sync-reference.md#importsource)).
 
 ??? example "A child execution for each project or space"
 
@@ -183,7 +183,7 @@ The write rules and held-back conditions are in [The state file of a scope](sync
 
 ImportSource does not start the indexing itself. It puts 1 index request on an SQS queue when the whole import of its source has ended, and we use the queue for 3 reasons:
 
-- **Indexing never reads half an import.** The importer writes a document before its metadata file, so a Bedrock job that started during an import would index part of it. The request goes out only after every project or space of the source has finished, and the source lock keeps the source closed until IndexSource has indexed it.
+- **Indexing never reads half an import.** The importer normally writes a document before its metadata file, so a Bedrock job that started during an import would index part of it. The request goes out only after every project or space of the source has finished, and the source lock keeps the source closed until IndexSource has indexed it.
 - **A failure in one source stays in that source.** Each source sends its own request, for its own data source, so a GitLab import that fails or runs late does not hold up Confluence. The request also says whether the import was complete (`importComplete`) and whether any document was held back (`partial`). IndexSource indexes whatever the import wrote, but `FinaliseResult` advances the last complete sync only for a complete import, so a partly failed source still shows its true age in the chat.
 - **The request survives a failed hand-over.** When the consumer cannot start IndexSource, SQS delivers the request again, and after 5 failed receives moves it to the dead-letter queue `IndexSourceDlq`. An alarm fires when a request waits more than 1 hour, and another when a request reaches the dead-letter queue.
 
@@ -191,7 +191,7 @@ The queue does not make the 2 sources take turns on the Knowledge Base. Bedrock 
 
 ### How the index run works
 
-In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base, so Bedrock refuses a second concurrent start and IndexSource retries up to 10 times, with waits from 60 s doubling to at most 30 minutes, which is about 3 hours in total. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"ask-hiba sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)). The queue is described in [The index request queue](sync-reference.md#the-index-request-queue).
+In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. When the job ends, `FinaliseResult` decides the outcome ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)). Both sources share 1 Knowledge Base, so IndexSource retries a refused start ([IndexSource](sync-reference.md#indexsource)). The queue is described in [The index request queue](sync-reference.md#the-index-request-queue).
 
 ??? example "The consumer starts IndexSource, which owns the source lock and runs the ingestion job"
 
@@ -229,7 +229,7 @@ The importer writes only changed bodies and metadata files to S3, so unchanged b
 
 ## What Content owners and the Owner see
 
-A failed run sends 1 email. The diagram shows which resource raises which alarm; [Alarms](../RUNBOOK.md#sync-alarms) lists every alarm id, threshold and action.
+The diagram shows which resource raises which alarm; [Alarms](../RUNBOOK.md#sync-alarms) lists every alarm id, threshold and action.
 
 ??? example "Alarms of the ingestion stack"
 

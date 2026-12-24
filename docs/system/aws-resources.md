@@ -1,6 +1,6 @@
 # AWS resources
 
-This page lists the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each, so that a name in the AWS console maps to its purpose. We read the resources from the CDK code, not from a deployed account. The [AWS architecture](architecture.md) shows how the services fit together. The [code path map](repo-explorer.html#code-path-map) in the repo explorer shows the code that runs in them.
+We read the resources from the CDK code, not from a deployed account. The [AWS architecture](architecture.md) shows how the services fit together. The [code path map](repo-explorer.html#code-path-map) in the repo explorer shows the code that runs in them.
 
 The names in this page are the names that the stacks `AskHibaIngestionStack` and `AskHibaRetrievalStack` create. A dev branch copy puts its suffix after the base name of every fixed name, for example `AskHibaIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `ask-hiba-query-api-<suffix>` and `/ask-hiba/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
 
@@ -38,7 +38,7 @@ The input-output guardrail checks the question for prompt attacks and harmful co
 | Insults | MEDIUM | BLOCK |
 | Misconduct | MEDIUM | BLOCK |
 
-On the answer, it masks 6 types of personal data with the action ANONYMIZE. It does not mask names, emails, phones or usernames, because team names are also first names and the corpus holds only employee-readable pages. The query Lambda sends it with each answer `Converse` call, with only the question as guard content.
+On the answer, it masks 6 types of personal data (address, password, AWS access key, AWS secret key, card number and UK National Insurance number) with the action ANONYMIZE. It does not mask names, emails, phones or usernames, because team names are also first names and the corpus holds only employee-readable pages. The query Lambda sends it with each answer `Converse` call, with only the question as guard content.
 
 The setting `guardrailTier` chooses the tier of the input-output guardrail, `classic` or `standard`, which adds the EU guardrail profile; the default is in the [configuration reference](../deploy/configuration-reference.md). The grounding guardrail always uses that profile.
 
@@ -52,13 +52,13 @@ Each version description names the tier and a fingerprint of its policy. The fin
 
 ## Amazon Bedrock runtime APIs
 
-We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs when a reranker model is set, through a client pinned to eu-central-1. [Stages 5 to 8](question-path-reference.md#stage-5-retrieval) show when each call runs for a question, and [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) for the sync.
+We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. [Stages 5 to 8](question-path-reference.md#stage-5-retrieval) show when each call runs for a question, and [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) for the sync.
 
 | API | Purpose |
 |---|---|
 | `InvokeModel` | Embed the question with the Knowledge Base embedding model (`EMBEDDING_MODEL_ARN`) |
 | `Converse` | The answer, the follow-up rewrite and the Non-answer check |
-| `Rerank` | Reranking, in eu-central-1; the code runs it only when a reranker model is set |
+| `Rerank` | Reranking, through a client pinned to eu-central-1; the code runs it only when a reranker model is set |
 | `ApplyGuardrail` | The Grounding check |
 | `StartIngestionJob`, `GetIngestionJob` | Start and poll the ingestion job in the IndexSource machine; the start call has its own retry setting for index capacity |
 | `GetIngestionJob`, `ListIngestionJobs` (filter `STATUS`) | Inspect a recorded job or the active jobs before a recovery or a release, from the acceptance Lambda and `FinaliseResult` |
@@ -272,7 +272,7 @@ The opt-in Eval judge (`pnpm run eval:score --judge agentcore`) scores a run off
 
 ## Sharing the AWS account
 
-The Owner states that another project, `project-agent`, deploys into the same AWS account and Region; nothing in the repository confirms it. In order to keep the 2 projects apart, every stack name here carries the `AskHiba` prefix. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack named `IngestionStack`.
+The Owner states that another project, `project-agent`, deploys into the same AWS account and Region; nothing in the repository confirms it ([Status and risks](status-and-risks.md#figures-that-the-repository-does-not-record)). In order to keep the 2 projects apart, every stack name here carries the `AskHiba` prefix. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack named `IngestionStack`.
 
 A budget with no cost filter covers the whole account in AWS Budgets, so project-agent's spend would count against this project's monthly budget, and at 100 % the Budget watcher would set the Spend stop and block every answer. The project tag filter and the project tag on every resource prevent this, once the tag is active in the Billing console.
 

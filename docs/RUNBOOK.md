@@ -4,7 +4,7 @@ hide: [toc]
 
 # Alarms
 
-In order to respond to an alarm email, find its id in the table below and do what the row says first. Each link leads to the steps for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns, and [Operations](operations.md) holds the procedures. The [repo explorer](system/repo-explorer.html#ops) shows how alarms, feedback and cost reach the alert inbox.
+In order to respond to an alarm email, find its id in the table below and do what the row says first. [Failure modes](system/failure-modes.md) lists what each failure returns. The [repo explorer](system/repo-explorer.html#ops) shows how alarms, feedback and cost reach the alert inbox.
 
 | Alarm | Meaning | What to check or do first |
 |---|---|---|
@@ -77,6 +77,8 @@ For a situation that does not start from an alarm, do what the matching item say
 
 ## Answering alarms
 
+After each fix below, a test `/query` must return HTTP 200 (or the status the section names). Each section then states what else to check.
+
 ### The daily question cap is spent
 
 The org-wide daily question cap is spent: an audit record has `errorKind = cost/over-cap`, and every user gets HTTP 429 until 00:00 UTC. The alarm fires on 1 such record in 5 minutes.
@@ -93,7 +95,7 @@ Every question fails with 502 `generation/permanent` or `retrieval/permanent`, f
 1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Fix `modelArn`, or redeploy both stacks so that `VECTOR_INDEX_ARN` names the index.
 
-After the fix, a test `/query` (or `pnpm run quick-check`) returns HTTP 200 with citations.
+The check is a test `/query` (or `pnpm run quick-check`) that returns HTTP 200 with citations.
 
 ### The Grounding check fails
 
@@ -104,17 +106,17 @@ The [Grounding](glossary.md#answers-and-refusals) check itself fails (`errorKind
 3. Run `GetGuardrail` with that version. Expect status `READY`, tier `STANDARD`, and a `GROUNDING` filter with action `BLOCK`. Some AWS CLI versions omit the tier field; then read the tier with the SDK or the console.
 4. Read the log group of the `GroundingGuardrail` custom resource (`QueryApiGroundingGuardrailLogs*`) and the last CloudFormation events of `AskHibaRetrievalStack`.
 
-After the fix, a test `/query` returns HTTP 200 with no new `grounding/backend-unavailable` record.
+The check is no new `grounding/backend-unavailable` record.
 
 ### An audit record cannot be written
 
-The query Lambda could not write an audit record, and it logged `audit-delivery-failed`. An answered question then got 502 `audit/backend-unavailable` instead of the answer, so every delivered answer still has a record ([Diagnose a user report](operations.md#diagnose-a-user-report)).
+The query Lambda could not write an audit record, and it logged `audit-delivery-failed`. An answered question then got 502 `audit/backend-unavailable` instead of the answer ([Diagnose a user report](operations.md#diagnose-a-user-report)).
 
 1. Read the log line in the query Lambda's log group.
 2. Check that `/ask-hiba/audit-retrieval` exists.
 3. If many lines come in a row, treat it as an outage.
 
-After the fix, a test `/query` returns HTTP 200 and adds a record to `/ask-hiba/audit-retrieval`.
+The check is a new record in `/ask-hiba/audit-retrieval`.
 
 ### Many questions are refused
 
@@ -124,7 +126,7 @@ The alarm fires when the number of refused questions in `refusalAlarmMinutes` (d
 2. Read `steps` in the refused audit records ([Audit record queries](operations.md#audit-record-queries)).
 3. If a deploy came just before, [roll back](operations.md#roll-back).
 
-`steps` holds the refusal reason (`guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`), and `retrievedSources` holds the retrieved keys, scores and a `cited` flag. A single guardrail block fires no alarm ([A refusal with the block text](operations.md#a-refusal-with-the-block-text)). After the fix, a known-answerable question returns `"refused":false` with citations, and refused questions stay below `refusalAlarmCount` for 1 full `refusalAlarmMinutes` window.
+`steps` holds the refusal reason, which can sit at any position in the list (`guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`), and `retrievedSources` holds the retrieved keys, scores and a `cited` flag. A single guardrail block fires no alarm ([A refusal with the block text](operations.md#a-refusal-with-the-block-text)). After the fix, a known-answerable question returns `"refused":false` with citations, and refused questions stay below `refusalAlarmCount` for 1 full `refusalAlarmMinutes` window.
 
 ### Bedrock throttles model calls
 
@@ -143,7 +145,7 @@ The API returned 5 or more server errors (HTTP 5xx) in 5 minutes, and users see 
 2. If no audit record exists, the Lambda did not run or failed start-up (throttle 500 or cold-start failure 502): read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
 3. If a deploy came just before, [roll back](operations.md#roll-back).
 
-After the fix, a test `/query` returns HTTP 200 and fewer than 5 errors come in 5 minutes.
+The check is fewer than 5 errors in 5 minutes.
 
 ### The query Lambda fails
 
@@ -153,7 +155,7 @@ The query Lambda failed 5 or more times in 5 minutes. The cause is a crash, a ti
 2. A start-up error names the missing setting. Fix it and redeploy `AskHibaRetrievalStack`.
 3. Otherwise, [roll back](operations.md#roll-back).
 
-After the fix, a test `/query` returns HTTP 200 and fewer than 5 errors come in 5 minutes.
+The check is fewer than 5 errors in 5 minutes.
 
 ### All query Lambda instances are busy
 
@@ -197,27 +199,23 @@ The Budget watcher sets the Spend stop at 100 % of the monthly budget ([Cost](sy
 1. Confirm the spend in the Billing console.
 2. Reset the Spend stop only after a cost review, as [Spend stop](operations.md#spend-stop) describes.
 
-The alarm returns to `OK` even while the Spend stop stays engaged. After a manual reset, run the `get-item --consistent-read` check in [Spend stop](operations.md#spend-stop) (expect `null`, or `None` with text output) and confirm a `/query` returns HTTP 200 instead of 429 `cost/spend-stop`.
+The alarm returns to `OK` even while the Spend stop stays engaged. After a manual reset, run the `get-item --consistent-read` check in [Spend stop](operations.md#spend-stop) (expect `null`, or `None` with text output, or `{"BOOL": false}`) and confirm a `/query` returns HTTP 200 instead of 429 `cost/spend-stop`.
 
 ### The Budget watcher fails
 
 The Budget watcher Lambda failed, so a budget breach does not set the Spend stop.
 
 1. Read the Budget watcher's log.
-2. During a breach, set the [Spend stop](operations.md#spend-stop) by hand.
+2. During a breach, set the [Spend stop](operations.md#spend-stop) by hand and read it back as that section describes.
 3. Report the error to the Developer.
-
-During a real breach, confirm the manual Spend stop reads back `true` with `get-item --consistent-read`.
 
 ### The Budget watcher cannot read a message
 
 The Budget watcher could not identify a message as a Budgets notification and logged `ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage.
 
 1. Read the log line.
-2. If it was a real breach, set the [Spend stop](operations.md#spend-stop) by hand.
+2. If it was a real breach, set the [Spend stop](operations.md#spend-stop) by hand and read it back as that section describes.
 3. Report the new message shape to the Developer.
-
-During a real breach, confirm the manual Spend stop reads back `true` with `get-item --consistent-read`.
 
 ## Feedback alarm
 
@@ -237,7 +235,7 @@ To see how each run ends, read [How a source run ends](system/failure-modes-docu
 
 ### An importer fails
 
-The GitLab or Confluence importer Lambda failed with `LockLost`, `StateCorruptError`, `ScopeOwned`, `AccessDenied`, `NoSuchBucket`, `CorpusWriteRefused`, a start-up error or a timeout. The import fails.
+The GitLab or Confluence importer Lambda failed, and the import fails.
 
 1. Read the importer log and the "import failed" email.
 2. Follow the row of its `error` in [Sync failure emails](#sync-failure-emails).
@@ -270,7 +268,7 @@ Confirm the fix by starting a sync: the last `ASK_HIBA_INGEST_SCOPE_DONE` line o
 
 ??? note "Partial imports and access revocations"
 
-    A single unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "ask-hiba sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so ask the Content owner the same day.
+    When every project or space is unreadable, the run sends "ask-hiba sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so ask the Content owner the same day.
 
 ### A source asked for a wait of more than 1 hour while it was read
 
@@ -383,7 +381,7 @@ A source has no verified last complete sync in about 22 hours. The 22 hours come
 1. Check the last ImportSource and IndexSource runs in the Step Functions console, and any sync email.
 2. If the runs end in `Skipped` again and again, read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 
-The alarm treats missing data as a breach, so it stays in `ALARM` on a fresh stack until the first completed sync. `index.stale` is a separate clock. It is `true` when the oldest import capture time across the sources is older than `indexWarnAfterHours` (48 by default, [configuration reference](deploy/configuration-reference.md)), and on a fresh stack, where no last complete sync exists and the age is unknown. Confirm recovery when `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}` and `source#<source>` shows a new `indexedAt`; the alarm then clears after CloudWatch evaluates that 2-hour period.
+The alarm treats missing data as a breach, so it stays in `ALARM` on a fresh stack until the first completed sync. `index.stale` is a separate clock that the diagram below shows; its limit is `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md)). Confirm recovery when `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}` and `source#<source>` shows a new `indexedAt`; the alarm then clears after CloudWatch evaluates that 2-hour period.
 
 ??? example "The alarm clock and the stale clock of a source"
 
@@ -413,15 +411,17 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 
 ### "ask-hiba sync: import failed"
 
+In the rows for `StateCorruptError`, `LockLost`, `ScopeOwned`, `AccessDenied` or `NoSuchBucket`, `CorpusWriteRefused` and `ImportRequestInvalid`, the importer call for that project or space returns `unsafe`.
+
 | `error` | Meaning | Source lock | What to check or do first |
 |---|---|---|---|
 | `ListingUnavailable` | No project or space could be listed, most often a rejected token (HTTP 401). The stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`) fires with it. | Released at once | Read `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log. For 401, replace the token (see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret)), then start ImportSource. |
-| `StateCorruptError` | A state file does not parse, has an unknown shape, or names another scope. The importer call for that project or space returns `unsafe`. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup Lambda, which deletes documents of removed projects or spaces after an import, with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-a-scope-or-a-source), then start ImportSource. |
-| `LockLost` | An importer call or the cleanup found another owner, an expired lock, or the `draining` mark. The importer call for that project or space returns `unsafe`. | Released after the drain, if this run still owns it | Nothing when another run owns the source. Otherwise wait for the next schedule. |
-| `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or the response to an earlier write was lost). The importer call for that project or space returns `unsafe`. | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
-| `AccessDenied` or `NoSuchBucket` | S3 refused a state write before it applied it, in an importer call or in the cleanup when it takes the owner mark of a removed scope. The Lambda role cannot write the Corpus bucket, or the bucket does not exist. The importer call for that project or space returns `unsafe`. The cleanup call fails, and the removed scopes after the failing one wait for the next call. | Released after the drain | Read the importer or cleanup log. Check the Lambda role's S3 permissions on the Corpus bucket and the bucket name in the deployment. The next scheduled import resumes from the state files. |
-| `CorpusWriteRefused` | A conditional write or delete of a document object was refused, and the importer could not adopt the stored bytes (they differ from the new bytes). The importer call for that project or space returns `unsafe`. | Released after the drain | Find the key in the importer log. Check for a second writer on the corpus bucket (a manual upload, an older run). The next call reads the object again; reset the scope if it repeats. |
-| `ImportRequestInvalid` | An importer call got an invalid event: a source that is not this Lambda's, an owner that does not start with `import#`, or a project or space that is not in the bundled list. The importer call for that project or space returns `unsafe`. | Released after the drain | Read the importer log. A list change needs a redeploy; a call from outside ImportSource is not expected. |
+| `StateCorruptError` | A state file does not parse, has an unknown shape, or names another scope. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup Lambda, which deletes documents of removed projects or spaces after an import, with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-a-scope-or-a-source), then start ImportSource. |
+| `LockLost` | An importer call or the cleanup found another owner, an expired lock, or the `draining` mark. | Released after the drain, if this run still owns it | Nothing when another run owns the source. Otherwise wait for the next schedule. |
+| `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or the response to an earlier write was lost). | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
+| `AccessDenied` or `NoSuchBucket` | S3 refused a state write before it applied it, in an importer call or in the cleanup when it takes the owner mark of a removed scope. The Lambda role cannot write the Corpus bucket, or the bucket does not exist. The cleanup call fails, and the removed scopes after the failing one wait for the next call. | Released after the drain | Read the importer or cleanup log. Check the Lambda role's S3 permissions on the Corpus bucket and the bucket name in the deployment. The next scheduled import resumes from the state files. |
+| `CorpusWriteRefused` | A conditional write or delete of a document object was refused, and the importer could not adopt the stored bytes (they differ from the new bytes). | Released after the drain | Find the key in the importer log. Check for a second writer on the corpus bucket (a manual upload, an older run). The next call reads the object again; reset the scope if it repeats. |
+| `ImportRequestInvalid` | An importer call got an invalid event: a source that is not this Lambda's, an owner that does not start with `import#`, or a project or space that is not in the bundled list. | Released after the drain | Read the importer log. A list change needs a redeploy; a call from outside ImportSource is not expected. |
 | `CleanupUnsafe` | Cleanup found a removed project or space whose name overlaps a configured one (one is a `/`-prefix of the other). | Released after the drain | Report it to the Developer with the cleanup Lambda log. The cleanup Lambda has no alarm. |
 | `CleanupDeferred` | Cleanup finished, but it skipped at least 1 removed scope because another call holds a live owner mark on it. Removed content can still sit in the corpus, so no index request is sent. | Released after the drain | Nothing: the next scheduled import cleans the scope after the owner mark expires. |
 | `InvalidImportResult` | An importer call or the cleanup returned a result of an unknown shape. | Released (after the drain when an importer call returned it) | Report it to the Developer with the execution history. |

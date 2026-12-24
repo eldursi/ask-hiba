@@ -31,7 +31,7 @@ Once the Owner approves and adds an employee-readable project or space, you edit
       N --> B
     ```
 
-Because there is no webhook, a change waits for the next scheduled sync. Syncs start twice a day, at 03:00 and 12:00 UTC. A page saved just after a sync waits up to 15 hours for the next one, plus up to 4 hours for a healthy run (about 19 hours as an estimate, not a deadline). A skipped run, a failure, a first import or a longer Ingestion job makes the wait longer.
+Syncs start twice a day, at 03:00 and 12:00 UTC. A page saved just after a sync waits up to 15 hours for the next one, plus up to 4 hours for a healthy run (about 19 hours as an estimate, not a deadline). A skipped run, a failure, a first import or a longer Ingestion job makes the wait longer.
 
 ## Changed, deleted and deprecated pages
 

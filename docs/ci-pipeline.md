@@ -1,6 +1,6 @@
 # GitLab CI pipeline
 
-In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`. The pipeline runs 6 validation jobs on every push to a branch, and it has 2 manual jobs that review and deploy to production.
+In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`.
 
 ## Jobs and stages
 

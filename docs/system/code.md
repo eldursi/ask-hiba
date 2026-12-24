@@ -1,6 +1,6 @@
 # Code
 
-To follow one question through the code, read the [code tour](code-tour.md); to go from a glossary term to its code, read [Where each glossary term is built](#where-each-glossary-term-is-built). The [repo explorer](repo-explorer.html) has [Files](repo-explorer.html#repo), which explains every file, and the [Code path map](repo-explorer.html#code-path-map).
+To follow one question through the code, read the [code tour](code-tour.md). The [repo explorer](repo-explorer.html) has [Files](repo-explorer.html#repo), which explains every file, and the [Code path map](repo-explorer.html#code-path-map).
 
 We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it. Where the prose and the code disagree, the code is right. The [glossary](../glossary.md) defines the terms used here.
 
@@ -26,7 +26,7 @@ The tests or the lint check each of these 4 rules of structure.
 
 The application code that holds the rules knows nothing about AWS. It calls AWS through interfaces, which are TypeScript types that name an operation and hide which service does it, and all AWS SDK use stays in the implementations, the code behind each interface. The interface files use only the domain types, the error types and the `Result` type, plus `Turn` from the conversation store interface. A lint rule and an architecture test enforce this.
 
-An interface to an outside service has 1 production implementation and a fake for the tests in `src/implementations/fake/`. We call an interface swappable only when it has 2 production implementations, and no interface meets that rule. A replacement of an interface is one new file plus one line in the wiring file (a second generation path also needs a switch there), and `modules/` and `core/` do not change. The retriever inside `AnswerGeneration` is a function type, `Retriever`, in `retriever.ts`: it has 1 production function, `hybridRetriever`, and no fake, so the rule above does not apply to it.
+An interface to an outside service has 1 production implementation and a fake for the tests in `src/implementations/fake/`. We call an interface swappable only when it has 2 production implementations ([ADR-0012](../adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md)), and no interface meets that rule. A replacement of an interface is one new file plus one line in the wiring file (a second generation path also needs a switch there), and `modules/` and `core/` do not change. The retriever inside `AnswerGeneration` is a function type, `Retriever`, in `retriever.ts`: it has 1 production function, `hybridRetriever`, and no fake, so the rule above does not apply to it.
 
 | Interface | Method | Production implementation |
 |---|---|---|
@@ -47,11 +47,10 @@ An interface to an outside service has 1 production implementation and a fake fo
 | The 2 checks | Biome `noRestrictedImports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
 | Fakes | `src/implementations/fake/`; `FakeAnswerGeneration` |
 | Wiring and retriever | `src/compose.ts`; generation in `src/implementations/bedrock/`; `Retriever`, `hybridRetriever` |
-| Swappable rule | [ADR-0012](../adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md) |
 
 ### The wiring file
 
-Only the wiring file names the concrete implementations. It wires the query Lambda and returns the answer path, the audit log, the feedback object and the trusted browser origins. It reads the environment through one settings reader, so a missing required variable fails at cold start and names the variable. The tests build their own answer path on fakes, without the Non-answer check, so the main query path runs with no AWS.
+Only the wiring file names the concrete implementations. It wires the query Lambda and returns the answer path, the audit log, the feedback object and the trusted browser origins. It reads the environment through one settings reader, so a missing required variable fails at cold start and names the variable. The tests build their own answer path on fakes, so the main query path runs with no AWS ([the fakes](#the-query-lambdas-wiring-file-names-the-implementations)).
 
 The feedback email has no code in `src/`. Instead, an EventBridge Pipe reads the feedback table's stream and sends the email.
 
@@ -324,7 +323,7 @@ These 6 rules must always hold, and a test checks each one.
 
 ## Where each glossary term is built
 
-In order to find the code behind a glossary term, look it up in the table below. The [AWS architecture](architecture.md) page shows the question and sync paths across the AWS services.
+The [AWS architecture](architecture.md) page shows the question and sync paths across the AWS services.
 
 | Term | Built by |
 |---|---|
@@ -383,4 +382,4 @@ The `groundingThreshold` and `guardrailTier` context keys have no variable of th
 
 Each sync machine takes one entry per source. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation and the Knowledge Base role grants.
 
-In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the 3 operations `list`, `read` and `retryRef`, plus a Lambda entry file that calls the import runner and sends the same index request as the other sources. The "Adding a source" checklist in `ingestion/README.md` lists every step.
+In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the operations `list` and `read`, plus `retryRef` when its listing can leave out a held-back document, plus a Lambda entry file that calls the import runner and sends the same index request as the other sources. The "Adding a source" checklist in `ingestion/README.md` lists every step.

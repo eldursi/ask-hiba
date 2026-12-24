@@ -11,8 +11,7 @@ Run every command from the repo root, in one zsh terminal. If a check fails, sto
 
 In order to keep a laptop from touching anything but the dev stacks, follow these rules in every command here and in [Set up a new dev account](new-dev-account.md).
 
-- The dev deploy script is the only deploy path. It runs CDK, the AWS tool that builds and deploys the stacks. Do not run `cdk deploy` or `pnpm run deploy:production` yourself.
-- Production deploys run only in GitLab CI. Do not set `GITLAB_CI`.
+- The dev deploy script is the only deploy path. It runs CDK, the AWS tool that builds and deploys the stacks. Do not run `cdk deploy` or `pnpm run deploy:production` yourself, and do not set `GITLAB_CI`.
 - Deploy only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, each with the suffix of your branch copy (see [One copy per branch](#one-copy-per-branch)). The script names them. Never use `--all`.
 - Use a dev or sandbox account. Do not index company data in it.
 - Deploy or destroy only the stacks of your own copy, whose names start with `AskHiba` and end with your suffix. The account also holds the copies of other branches.

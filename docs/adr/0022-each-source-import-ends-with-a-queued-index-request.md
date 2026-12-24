@@ -13,7 +13,7 @@ The default is to run both steps in one workflow. AWS publishes a reference for 
 
 That design does not fit our system for 3 reasons.
 
-1. Our importers write in bulk. An importer is the code that reads a source and writes its documents to S3. It writes a document before its metadata file, the file next to a document that holds its metadata for the Knowledge Base, so a job that starts in the middle of an import indexes half of it.
+1. Our importers write in bulk. An importer is the code that reads a source and writes its documents to S3. It normally writes a document before its metadata file, the file next to a document that holds its metadata for the Knowledge Base, so a job that starts in the middle of an import indexes half of it.
 2. Our producer is the import workflow, the `ImportSource` Step Functions state machine, and it is not a bucket user. An S3 event adds a bucket setting, a rule and an S3 read, and it fires once for each object written, so it does not say that the import has finished.
 3. Bedrock runs 1 ingestion job at a time for each Knowledge Base, a fixed limit, so 2 sources that share one workflow wait for each other.
 
@@ -66,9 +66,8 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 
 ## Consequences
 
-- Each source has one lock and the system has no global lock. Bedrock enforces its own limit of 1 job. Because the importer writes a document and then its metadata file, no job may read a source while it imports, and the lock stays in place from the start of the import until the index run records the last complete sync or releases the lock.
+- Each source has one lock and the system has no global lock. Bedrock enforces its own limit of 1 job. Because the importer normally writes a document and then its metadata file, no job may read a source while it imports, and the lock stays in place from the start of the import until the index run records the last complete sync or releases the lock.
 - A late or lost request costs 1 schedule, because SQS delivery within 30 minutes is not guaranteed and the next schedule imports again.
-- An earlier Bedrock job can overlap later import writes after a takeover, and a failed sync can send no email in the 2 cases above. The freshness alarm is the last safeguard, after about 22 hours.
 - The queue adds 2 alarms and 2 resources to operate: the queue and the dead-letter queue.
 - We revisit this decision if a source needs per-document indexing, if Bedrock allows parallel jobs for each Knowledge Base, or if the 25,000-event limit is reached in normal operation.
 - To see the workflow states, the lock expiries, the recovery steps, the failure paths and the event budgets, read the [Sync reference](../system/sync-reference.md).

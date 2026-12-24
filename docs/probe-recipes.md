@@ -1,6 +1,6 @@
 # Probe recipes
 
-In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14 (there is no R8 or R10).
+In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14.
 
 We run these probes against the dev account only. Every question that passes the Spend stop check counts 1 against the Daily question cap (including Refusals), and a question that reaches the model also costs model tokens. A probe that changes state ends with its restore step.
 
@@ -173,7 +173,7 @@ To restore, put the item from `last-sync-backup.json` back, or let the next good
 
 ## R9 Requests the API rejects
 
-In order to check which requests the query API rejects before they reach the query Lambda, we send requests that it must reject, each with its expected status.
+In order to check which requests the query API rejects before they reach the answer path, we send requests that it must reject, each with its expected status.
 
 ```bash
 q '{"text":"hi"}' -H 'Origin: https://evil.example'             # 403 request/disallowed-origin

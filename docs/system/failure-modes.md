@@ -1,7 +1,5 @@
 # Failure modes
 
-Each failure below records what the system does next, what users see and how we probe it on the dev deployment in eu-west-1.
-
 ## Error overview
 
 A question passes Backstage (the documentation website that hosts the chat) and API Gateway first, then the query Lambda (the function that answers questions). Each stop returns an HTTP status and an error name, which the table lists with a link to the failure row.
@@ -98,7 +96,7 @@ The diagram shows where each step of [the question path](answering.md#the-questi
 
 ### What each failure returns
 
-To find which status and error name a failure returns, look up the stop in this table. Each link opens the failure id (`Q1` to `Q9`; some numbers are unused, for example there is no `Q6`) on the [question path failures](failure-modes-question-path.md) page; [Failure ids, table columns and severity](#failure-ids-table-columns-and-severity) explains the id scheme. The column `kind` holds the error name, and "(client)" means the browser client sets that kind, because the failure has no response body with an `error` field.
+To find which status and error name a failure returns, look up the stop in this table. Each link opens the failure id (`Q1` to `Q9`) on the [question path failures](failure-modes-question-path.md) page; [Failure ids, table columns and severity](#failure-ids-table-columns-and-severity) explains the id scheme. The column `kind` holds the error name ([chat messages](chat-messages.md#errors) gives the title and text that the reader sees for each), and "(client)" means the browser client sets that kind, because the failure has no response body with an `error` field.
 
 | Where it stops (row) | Trigger | HTTP | `kind` |
 |---|---|---|---|
@@ -130,8 +128,6 @@ To find which status and error name a failure returns, look up the stop in this 
 | Client ([Q1.2](failure-modes-question-path.md#q1-client)) | A 429, 502, 503 or 504 with a JSON body that has no `error`: a throttle, a gateway error or a timeout. A body that is not JSON gives `network_error` | 429, 502, 503, 504 | `busy` (client) |
 | Client ([Q1.2](failure-modes-question-path.md#q1-client)) | Another status the chat does not expect, with no message, such as a 500 | that status | `unknown_error` (client) |
 | Client | The user selects Stop while the question runs | none | `cancelled` (client) |
-
-To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
 
 ## Failure ids, table columns and severity
 

@@ -53,7 +53,6 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 
     It finds Passages for the Question.
 
-
 ## Sources and the corpus
 
 <a id="source"></a>
@@ -70,8 +69,6 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 ??? note "Corpus: all the documents that the system indexes and can answer from"
 
     Everyone with access to Backstage can read these documents.
-
-    HIBA answers from it.
 
 <a id="corpus-bucket"></a>
 ??? note "Corpus bucket: the S3 bucket that holds the Corpus and the state files"
@@ -322,8 +319,6 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 ??? note "Answer policy: the one check that every Answer passes before release"
 
     It resolves the Citations, runs the Grounding check and the Non-answer check, and returns an Answer or a Refusal.
-
-    Every answer path ends in it.
 
 <a id="grounding"></a>
 ??? note "Grounding: the check that the Evidence supports an Answer"

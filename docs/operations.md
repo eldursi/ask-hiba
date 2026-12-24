@@ -1,8 +1,8 @@
 # Operations
 
-In order to keep the deployed system running in dev and in production, we follow the procedures below. When an alarm fires, we start at the [alarms page](RUNBOOK.md), which links here when a procedure is needed. Each deployment has 2 stacks, `AskHibaIngestionStack` (the sync) and `AskHibaRetrievalStack` (answering); the [AWS architecture](system/architecture.md#the-ingestion-and-retrieval-stacks) lists what each owns.
+In order to keep the deployed system running in dev and in production, we follow the procedures below. When an alarm fires, we start at the [alarms page](RUNBOOK.md). Each deployment has 2 stacks, `AskHibaIngestionStack` (the sync) and `AskHibaRetrievalStack` (answering), described in the [AWS architecture](system/architecture.md#the-ingestion-and-retrieval-stacks).
 
-The production account is deployed through the [deployment guide](deployer-guide.md). The production commands on this page name the `AskHiba` stacks. To delete the `AskHiba` stacks, follow [Delete the production stacks](#delete-the-production-stacks).
+The production account is deployed through the [deployment guide](deployer-guide.md). To delete the `AskHiba` stacks, follow [Delete the production stacks](#delete-the-production-stacks).
 
 ## Before you run a command
 
@@ -52,10 +52,10 @@ Run these CloudWatch Logs Insights queries against the audit log group (`$AUDIT_
   filter status >= 500 | fields @timestamp, traceId, status, errorKind, errorDetail | sort @timestamp desc | limit 50
   ```
 
-- Read refused questions and their `steps`:
+- Read refused questions. The refusal reason can follow session, rewrite or guardrail steps, so read `@message` to see every step:
 
   ```text
-  filter outcome = 'refused' | fields @timestamp, traceId, steps.0.type, steps.1.type, queryText | sort @timestamp desc | limit 50
+  filter outcome = 'refused' | fields @timestamp, traceId, queryText, @message | sort @timestamp desc | limit 50
   ```
 
 - Look up a single report by `traceId`:
@@ -130,7 +130,7 @@ The [Spend stop](glossary.md#spend-stop) is an item in `FreshnessTable` ([Cost](
 On every question the cost guard reads the DynamoDB item with `pk=spend-stop`. The Spend stop has 2 states:
 
 - Off: the item is absent, its `engaged` field is absent, or `engaged` is exactly `false`.
-- Engaged: any other value, such as `true` or a string.
+- Engaged: any other value, such as `true`, `"yes"` or a number, whatever the DynamoDB type.
 
 ```bash
 # The lookup matches the CDK id FreshnessTable.
@@ -141,10 +141,12 @@ aws dynamodb put-item --table-name "$FRESHNESS_TABLE" \
   --item '{"pk":{"S":"spend-stop"},"engaged":{"BOOL":true},"engagedBy":{"S":"<you> - <reason>"}}'
 # RESET (resume):
 aws dynamodb delete-item --table-name "$FRESHNESS_TABLE" --key '{"pk":{"S":"spend-stop"}}'
-# CHECK (is it engaged right now?) - `null` (`None` with text output) means NOT engaged, which is
-# also what a replaced table looks like. --consistent-read because the guard reads it that way.
+# CHECK (is it engaged right now?) - `null` (`None` with text output) or {"BOOL": false} means NOT
+# engaged, and `null` is also what a replaced table looks like. Any other value means engaged. The
+# query reads the whole `engaged` attribute because its type is not always BOOL.
+# --consistent-read because the guard reads it that way.
 aws dynamodb get-item --table-name "$FRESHNESS_TABLE" \
-  --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged.BOOL'
+  --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged'
 ```
 
 While the Spend stop is engaged, `/query` returns HTTP 429 `cost/spend-stop`, and the chat shows the spending limit message from the [chat messages page](system/chat-messages.md#errors). Only a person resets it. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) says which budget alert engages it. The sync keeps paying for embeddings and ingestion jobs until the next scheduled sync finishes; [Stop the sync](#stop-the-sync) stops that part.
@@ -469,7 +471,7 @@ In order to undo a bad deploy, we roll back the answering stack only. The corpus
 
 ### Roll back in dev
 
-In dev we redeploy only `AskHibaRetrievalStack` from the last good commit with the laptop script, as [Roll back a bad deploy](deploy-dev-from-a-laptop.md#roll-back-a-bad-deploy) describes step by step.
+In dev we redeploy `AskHibaRetrievalStack` from the last good commit, as [Roll back a bad deploy](deploy-dev-from-a-laptop.md#roll-back-a-bad-deploy) describes.
 
 ### Roll back in production
 
@@ -507,7 +509,7 @@ In order to restore lost items from `FreshnessTable` or `FeedbackTable`, use Dyn
 
 !!! warning "Replacing `FreshnessTable` silently disengages the Spend stop"
 
-    A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces `FreshnessTable`, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `true` ([Spend stop](#spend-stop)).
+    A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces `FreshnessTable`, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `{"BOOL": true}` ([Spend stop](#spend-stop)).
 
 Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime` on the source table, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on `FreshnessTable`. The restore writes the data into the new table with the permissions of the AWS identity that starts it, so that identity also needs `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan` and `dynamodb:BatchWriteItem` on the restored table, and must keep them until the restore ends ([AWS docs: Using IAM with DynamoDB backup and restore](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/backuprestore_IAM.html)).
 
@@ -552,7 +554,7 @@ If a step gives a result that is not described here, stop and report the exact o
 
 Some settings of the Knowledge Base and the index can be set only once, so changing them forces replacement and fails a normal deploy with `409 AlreadyExists` on the fixed Knowledge Base name (`AGENTS.md`, "Cannot change in place"). This procedure is for development only.
 
-1. Set each Knowledge Base data source to the data deletion policy `RETAIN`, then delete the vector index, as steps 1 to 3 of [Tear down the dev stacks](#tear-down-the-dev-stacks) show. Do not skip `RETAIN`: each data source has the policy `DELETE`, and after the index is gone the destroy then fails with "Unable to delete data from vector store" and leaves the stack `DELETE_FAILED`. Do not use `delete-vectors`, because it needs an explicit `--keys` list.
+1. Set each Knowledge Base data source to the data deletion policy `RETAIN`, then delete the vector index, as steps 1 to 3 of [Tear down the dev stacks](#tear-down-the-dev-stacks) show. Do not skip `RETAIN`; the note at the end of that section says why.
 2. Destroy both stacks with the command of step 4 of [Tear down the dev stacks](#tear-down-the-dev-stacks).
 
 3. Deploy fresh with `./scripts/deploy-dev.sh --deploy $CTX`.
@@ -560,7 +562,7 @@ Some settings of the Knowledge Base and the index can be set only once, so chang
 
 ### Replace the Knowledge Base in production
 
-In production the dev procedure fails. Both production stacks deploy with termination protection on, so `cdk destroy` is refused until we disable the protection. Every stateful resource also has the removal policy `RETAIN`, so a destroy orphans these resources: they stay in AWS but belong to no stack.
+In production the dev procedure fails. Both production stacks deploy with termination protection on, so `cdk destroy` is refused until we disable the protection. Every stateful resource also has the removal policy `RETAIN`, so a destroy orphans them (the table under [Delete the production stacks](#delete-the-production-stacks) lists them).
 
 The Knowledge Base is the only retained resource of this stack with a fixed name (`ask-hiba-docs`), so a retained one causes `409 AlreadyExists` on a fresh deploy. The corpus bucket, the vector bucket and the index use generated names and do not collide. The retained audit log group `/ask-hiba/audit-retrieval` of `AskHibaRetrievalStack` also has a fixed name.
 

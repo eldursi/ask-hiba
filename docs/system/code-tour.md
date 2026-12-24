@@ -8,8 +8,6 @@ In order to show which code does each step of an answer, we follow one question 
 
 The sync is not on the path of a question. To see how a page gets into the index, follow the sample document in the [worked example](#from-a-sample-document-to-a-cited-answer) at the end.
 
-The [glossary](../glossary.md) defines the terms used here, such as Evidence, the Conversation, a Refusal and the [Draft](../glossary.md#draft).
-
 ## How a question passes through the code
 
 A question passes through 10 layers, which we follow below in the order of the code. Under each layer, a collapsible box plays the steps of that layer in the question player. To read the exact rule of each check, see the [Answering page](answering.md#the-question-path-end-to-end).
@@ -76,7 +74,7 @@ The cost guard checks whether we have stopped spending for the month or reached 
 
 ### 8. Generation
 
-Generation finds the sources and writes the text, and it returns a Draft. The answer path gives it the answered questions of the Conversation, with their answers, and a follow-up is first rewritten into a standalone question.
+Generation finds the sources and writes the text, and it returns a [Draft](../glossary.md#draft). The answer path gives it the answered questions of the Conversation, with their answers, and a follow-up is first rewritten into a standalone question.
 
 The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. When a reranker model is set, the retriever returns more candidates. The reranker, an Amazon Bedrock model that orders passages by relevance, then keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call.
 
@@ -121,24 +119,16 @@ The audit step writes the audit record with its steps and the latency. A questio
 | 7. Cost guard | `src/implementations/dynamo/dynamo-cost-guard.ts` `DynamoCostGuard.authorizeAnswer` | The Spend stop is the item `pk=spend-stop`; the count is the item `pk=count#<date>`; the cap is the context `dailyCap`. |
 | 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved question and answer) | `ConverseGeneration` is the one production implementation; the S3 Vectors call is `QueryVectors`; the passage count is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` and `passagesToModel`. |
 | 9. Answer policy | `src/modules/answering/answer-policy.ts` `AnswerPolicy.finalise` | The class is `AnswerPolicy`. |
-| 10. Audit | `src/modules/serving/query-handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery` | Fields `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `hybridFallback` and `sessionSaveFailed`. |
+| 10. Audit | `src/modules/serving/query-handler.ts` `writeAudit`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery` | Fields `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `hybridFallback` and `sessionSaveFailed`. |
 | Wiring | `src/compose.ts` `createProductionApp` | The rule is rule 3 in `AGENTS.md`. |
 
 ## From a sample document to a cited answer
 
-To see both halves of the system on real data, we follow one real document of the repository through the sync, and then one real question about it through the answer path. The document describes `checkout-api`, a fictional payments service of the sample corpus, which is the set of invented company pages that dev deploys and the Evaluation set use. `checkout-api` is not part of HIBA's own API.
+We follow one real document of the repository, which describes `checkout-api`, a fictional payments service of the sample corpus (the set of invented company pages that dev deploys and the Evaluation set use), through the sync, and then one real question about it through the answer path. `checkout-api` is not part of HIBA's own API.
 
 ### How the page reaches the index
 
-The page starts with front matter, which is a block of `key: value` lines between 2 `---` lines. It declares a title, 3 identifiers and a `date` line:
-
-```markdown
----
-title: checkout-api Service
-identifiers: service-repo:payments/checkout-api, route:/api/payments, feature-flag:new_checkout_v2
-date: 2024-01-06
----
-```
+The page starts with front matter, which is a block of `key: value` lines between 2 `---` lines. It declares the title `checkout-api Service`, the 3 identifiers `service-repo:payments/checkout-api`, `route:/api/payments` and `feature-flag:new_checkout_v2`, and the line `date: 2024-01-06`.
 
 The body below it says, among other things, that `checkout-api` serves the public route `/api/payments` behind the API gateway. The importer ignores the `date` line, and the page edit date does not come from the front matter: GitLab gives it as the date of the last commit that changed the file (`modified_at`), here 6 January 2024. The page then goes through these steps:
 
@@ -192,27 +182,7 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 
 In order to show the shape of a response, we give one answer and one Refusal below, with the field names the API returns. The `snippet` is the full passage text, shortened here. Every answer and Refusal also carries `sessionId`, which the chat sends back for a follow-up.
 
-For "what service serves /api/payments?":
-
-```json
-{
-  "latencyMs": 4200,
-  "traceId": "<API Gateway request id>",
-  "sessionId": "<session id>",
-  "answer": "The checkout-api service serves the public route /api/payments, behind the API gateway. [1]",
-  "citations": [
-    {
-      "snippet": "`checkout-api` handles the customer checkout flow: cart validation, payment authorization, and\norder creation. It serves the public route **`/api/payments`** behind the API gateway. ...",
-      "title": "checkout-api Service",
-      "sourceUri": "https://gitlab.example.com/meridian/handbook/-/blob/main/services/checkout-api.md",
-      "modifiedAt": 1704499200
-    }
-  ],
-  "refused": false,
-  "contextUsagePercent": 8,
-  "index": { "updatedAt": "<last complete sync, ISO 8601>", "stale": false, "partial": false }
-}
-```
+For "what service serves /api/payments?", the answer response holds `latencyMs` (4,200 here), `traceId` (the API Gateway request id), `sessionId`, `answer` ("The checkout-api service serves the public route /api/payments, behind the API gateway. [1]"), `refused` (false), `contextUsagePercent` (8) and `index` with `updatedAt` (the last complete sync, in ISO 8601), `stale` (false) and `partial` (false). `citations` holds 1 entry with the `snippet` (the passage text, starting "`checkout-api` handles the customer checkout flow"), the `title` `checkout-api Service`, the `sourceUri` `https://gitlab.example.com/meridian/handbook/-/blob/main/services/checkout-api.md` and `modifiedAt` 1704499200, the page edit date as Unix seconds.
 
 The sample corpus does not hold company revenue, so the Evaluation set expects a Refusal for "what was Meridian's Q3 revenue in dollars?". When the model writes no citation marker, the Draft is empty, and the Answer policy returns the fixed refusal text.
 

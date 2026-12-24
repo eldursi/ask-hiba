@@ -4,7 +4,7 @@ We limit what HIBA spends with a daily question cap, a Spend stop and a monthly 
 
 ## Daily question cap, Spend stop and monthly budget
 
-In order to stop spending on answers, we set a daily question cap, a Spend stop and a monthly budget. Because billing data arrives hours late, the daily question cap is the real-time limit and the monthly budget is the slow limit. The Spend stop is an item in `FreshnessTable` that closes `/query` until a person clears it. All 3 limits apply to answers only.
+In order to stop spending on answers, we set a daily question cap, a Spend stop and a monthly budget. The Spend stop is an item in `FreshnessTable` that closes `/query` until a person clears it. All 3 limits apply to answers only.
 
 [![The question path checks index age, the spend stop and the daily question cap before any model call](../assets/slides/cost-timeline.png)](../assets/slides/cost-timeline.png)
 
@@ -14,7 +14,7 @@ In order to stop spending on answers, we set a daily question cap, a Spend stop 
 
 To see the limits check in the context of a whole question, open [Ask a question in the repo explorer](repo-explorer.html#question).
 
-The [Daily question cap](../glossary.md#daily-question-cap) is one limit for all users, counted per UTC day. Every question that passes the Spend stop check and stays under the cap uses 1 unit, whatever number of model, search, guardrail, Rerank or retry calls it makes. Set the cap with the context key `dailyCap` (code default in the [configuration reference](../deploy/configuration-reference.md#required-context-keys)). When a day's questions exceed the cap, the API returns HTTP 429 and the cap alarm emails `opsAlertEmail` via the ops SNS topic.
+The [Daily question cap](../glossary.md#daily-question-cap) is one limit for all users, counted per UTC day. Every question that passes the Spend stop check and stays under the cap uses 1 unit, whatever number of model, search, guardrail, Rerank or retry calls it makes. Set the cap with the context key `dailyCap` (code default in the [configuration reference](../deploy/configuration-reference.md#required-context-keys)). When a day's questions exceed the cap, the API returns HTTP 429 and the cap alarm emails `opsAlertEmail` via the ops SNS topic. [Limits on the question path](question-path-reference.md#limits-on-the-question-path) gives each other request limit and its value.
 
 In order to check the cap before each question reaches the model, the query Lambda, the Lambda that answers requests, reads the index age from DynamoDB first and then runs the cost guard before conversation lookup, retrieval or any model call. The cost guard makes 2 DynamoDB calls in `FreshnessTable`, with no transaction: a strongly consistent read of the Spend stop item, then one conditional update that adds 1 to the day's counter while it is under the cap. The read client makes up to 3 attempts and the update client makes 1, and the code retries only a throttled update, at most 2 times, with a random wait. A question that either check rejects gets HTTP 429 and does not increase the counter. When the cost guard itself fails, because a DynamoDB call fails (including a throttled update that fails after its 2 retries), the API returns HTTP 502 and the question gets no answer. When the request deadline passes while the update waits to retry, the answer path has already stopped at the deadline, so the API returns HTTP 504 `answering/timeout` instead.
 
@@ -33,17 +33,13 @@ In order to check the cap before each question reaches the model, the query Lamb
 
 The Spend stop is set by the Budget watcher, the Lambda that AWS Budgets notifies, when the monthly budget is used up, or by a person. While it is set, every question returns 429 `cost/spend-stop`, and a blocked question does not increase the day's counter. It has no expiry and stays across the month boundary until a person clears it. [Spend stop](../operations.md#spend-stop) in operations says how to set or clear it by hand.
 
-In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % of actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, rounded up, and keep the 84 USD default when that result is 84 USD or less. The factor 0.07 is the cost in USD that the rule assumes for one question; [Status and risks](status-and-risks.md) records that nothing in the repository shows how it was chosen. When the monthly budget is lower than the rule gives, the Spend stop closes `/query` before the cap does.
+In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % of actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, rounded up, and keep the 84 USD default when that result is 84 USD or less. The factor 0.07 is the cost in USD that the rule assumes for one question. When the monthly budget is lower than the rule gives, the Spend stop closes `/query` before the cap does.
 
 Two more alerts email `OpsAlerts`: a daily budget (`dailyBudgetUsd`) and a Cost Anomaly alert at 10 USD or more. Set `dailyBudgetUsd` to at least `dailyCap × 0.07` USD, and keep the 20 USD default when that result is 20 USD or less. The [configuration reference](../deploy/configuration-reference.md) lists all budget defaults.
 
 The monthly budget counts only spend that carries the `project` tag. CDK creates an application inference profile, a tagged copy of the `eu.` inference profile, and the query Lambda calls the generation and non-answer check models through it. Embedding and Rerank calls use their model ARNs directly, so they carry no `project` tag and the budget does not count them.
 
 Four CloudWatch alarms report cost limits and Budget watcher failures: the daily cap, the Spend stop engaged, an unrecognised Budgets message, and Budget watcher errors. The [runbook](../RUNBOOK.md) says what each means and what to check first, [The Budget watcher](architecture.md#the-budget-watcher) draws them, and [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) sets the production values.
-
-### Other limits on requests
-
-[Limits on the question path](question-path-reference.md#limits-on-the-question-path) gives each request limit and its value.
 
 ### What the limits do not cover
 
@@ -62,11 +58,9 @@ In order to show where the cost limits fall short, we list each gap. The [probe 
 
 ## What a question costs
 
-[A month at the production cap](#a-month-at-the-production-cap) gives monthly totals.
-
 The production monthly budget is 263 USD and counts only the tagged spend, so without the Rerank fee. The first-question upper bound stays below 0.07 USD, the cost per question that the 263 USD budget allows at the cap of 125 questions a day, but the follow-up upper bound does not, so heavy follow-up use can set the Spend stop. The bounds use the maximum size of every input.
 
-The projection covers the answer path: the search, the Rerank call and the calls in the table below. We take list prices for eu-west-1, with no free tier and no discount. The production file holds the placeholder `replace-me` for `context.modelArn`, so we project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
+The projection covers the answer path: the search, the Rerank call and the calls in the table below. We take list prices for eu-west-1, with no free tier and no discount. We project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
 
 ### Calls per question
 
@@ -104,8 +98,6 @@ In order to bound the cost, we size each input at its maximum for the default se
 | Personal-data masking | 5 text units | Masking runs in the Converse call on the whole answer, before grounding. So the 5,000-character grounding clamp does not bound it. The bound is 800 output tokens × characters per token / 1,000, so 5 units holds at 6.25 characters a token or less |
 
 ### Cost per question
-
-We multiply the sizes above by the prices at the end of the page, in USD.
 
 | Item | Arithmetic | First question | Follow-up |
 |---|---|---:|---:|

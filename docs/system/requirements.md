@@ -2,7 +2,7 @@
 
 A requirement id is a theme and a number, such as ANS-3. Ids stay stable, and a new requirement takes the next free number in its theme. The last column names the kind of test, or "not checked yet". "Off by default" means the feature is built and tested but runs only after a deploy setting turns it on.
 
-[Status and risks](status-and-risks.md) lists what has not run in production or in the Backstage host. The [configuration reference](../deploy/configuration-reference.md) and the [Sync reference](sync-reference.md#limits-and-trade-offs) give the values of limits and settings.
+The [configuration reference](../deploy/configuration-reference.md) and the [Sync reference](sync-reference.md#limits-and-trade-offs) give the values of limits and settings.
 
 ## Answering
 
@@ -44,7 +44,7 @@ The Spend stop is the switch that blocks every question once the monthly budget 
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
-| SYNC-1 | The system must import Markdown only from the GitLab projects on an explicit list. An empty list is an error. | Deployment writes the project list into the importer package, and the importer reads only those projects. | Test of the GitLab project list |
+| SYNC-1 | The system must import Markdown only from the GitLab projects on an explicit list. The importer refuses an empty list, and the deploy review refuses a production file with no source. | Deployment writes the project list into the importer package, and the importer reads only those projects. | Test of the GitLab project list |
 | SYNC-2 | The system must import the selected Confluence spaces with the same rules as GitLab. Off by default, and a deploy setting turns it on. Nothing imports until spaces are configured. | One Confluence adapter applies the same rules to the configured spaces and stores each page as rendered HTML. | Test of the Confluence adapter |
 | SYNC-3 | The system must write a document only when its content changed, so an unchanged document is never embedded again. | We compare a content hash per document and per metadata file, and write only the one that changed. A cosmetic change does not rewrite the body. [Importing and indexing](importing-and-indexing.md) describes the comparison. | Test of the sync |
 | SYNC-4 | The system must remove a document from storage when it leaves the source. | When a document is absent from a complete listing, we delete its object and its metadata file. A document that failed to fetch in that run is kept. | Test of the sync |

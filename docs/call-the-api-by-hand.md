@@ -43,7 +43,7 @@ Each request that passes the [Daily question cap](deploy/configuration-reference
 | 8 | `Query - prompt attack blocked` | The input guardrail blocks a prompt-attack question: status 200, `refused: true`, no citations, and the sentence "I can't help with this request." | yes |
 | 9 | `Feedback - thumbs down` | `POST /feedback` accepts a thumbs-down with a `category` and a `comment` and answers `ok: true`. It also sends an email to the ops topic within about 1 minute. Check the inbox of the address in `opsAlertEmail` by hand. A second run with the same `traceId` sends another email. | no |
 
-Requests 1, 2, 3 and 8 spend 4 questions per run. Request 4 sends empty text on purpose, so it answers 400 and spends none, because validation precedes the cost guard.
+Request 4 sends empty text on purpose, so it answers 400 and spends none, because validation precedes the cost guard.
 
 ## The session id header
 

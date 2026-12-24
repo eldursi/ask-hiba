@@ -11,8 +11,6 @@ We deploy to the production account only through the company GitLab pipeline, an
 2. [Deploy][deploy]: run `deployment:review`, approve the diff in writing, then run `deployment:production`.
 3. [Verify and go live][hand-over]: verify the 2 created stacks, then open the service to Users.
 
-The [configuration reference][config], [sources and tokens][sources], the [release checks][release-checks] and the [GitLab CI pipeline][ci-pipeline] hold the values and rules behind these phases.
-
 ## What takes waiting time
 
 Start these waits early. The figures below are AWS limits or our estimates, except that the review artifact expires after 1 day. Record each other duration as [Checks to run after the rebuild][todo] lists.
@@ -35,8 +33,6 @@ A step that names no other person is the Owner's. You need these people for the 
 - A person who can sign in to the AWS Organizations management account activates the cost tag.
 - The source token holders create the GitLab or Confluence tokens and put them into AWS Secrets Manager after the deploy, if you do not hold those accounts yourself.
 - The Backstage owner, the person who runs Backstage, installs the 2 HIBA plugins and gives Backstage the API URL.
-
-The Owner settles the configuration values in Prepare, reviews and approves each deploy diff, runs the deploy and verification checks, and decides when Users get access.
 
 An agent can prepare `deployment/production.json`, run read-only checks and draft evaluation candidates. An agent never does these, and a person does:
 
@@ -84,7 +80,3 @@ When a step says that we have not measured or checked something in the productio
 [hand-over]: deploy/hand-over.md
 [cost-tag]: deploy/hand-over.md#activate-the-cost-tag
 [first-sync]: deploy/hand-over.md#run-the-first-sync
-[config]: deploy/configuration-reference.md
-[sources]: sources-and-tokens.md
-[release-checks]: release-checks.md
-[ci-pipeline]: ci-pipeline.md

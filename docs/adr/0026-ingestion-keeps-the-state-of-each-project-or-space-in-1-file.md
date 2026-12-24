@@ -34,7 +34,6 @@ Our choice keeps the state of a project or space in 1 object, where each write d
 
 ## Consequences
 
-- The state file and the corpus objects of a project or space are the only state. No second store needs cleaning on removal.
 - Indexing never waits for recovery. Recovery is by fetching from the source again, with no staged copy, so a crashed batch of documents is read from the source again.
 - Concurrent calls cannot overwrite each other: a refused state write ends a call, and cleanup of a project or space that someone else owns is deferred.
 - The state file has no size limit yet. The importer logs its size, so we can measure it.

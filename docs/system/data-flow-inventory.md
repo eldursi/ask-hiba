@@ -1,6 +1,6 @@
 # Personal data and retention
 
-This page lists every kind of data the system stores, where it lives and how long it stays. The retention values are the values set in the code, not measured values, and the names are CDK construct IDs, to which CloudFormation adds the stack prefix and a hash.
+The retention values are the values set in the code, not measured values, and the names are CDK construct IDs, to which CloudFormation adds the stack prefix and a hash.
 
 ## Where personal data goes
 
@@ -96,7 +96,7 @@ We store them as rendered HTML, so a user mention appears as the person's displa
 
 ### 6. S3 retention
 
-The current object stays until the SHA-checked sync deletes it (a removal marker). An overwritten or deleted object then stays as an old (noncurrent) version for 30 days, so a withdrawn document is fully gone from S3 only 30 days after that deletion. The removal policy is `RETAIN` in production, and `DESTROY` with `autoDeleteObjects` in dev.
+The current object stays until the SHA-checked sync deletes it. An overwritten or deleted object then stays as an old (noncurrent) version for 30 days, so a withdrawn document is fully gone from S3 only 30 days after that deletion. The removal policy is `RETAIN` in production, and `DESTROY` with `autoDeleteObjects` in dev.
 
 ### 7. Audit fields
 
@@ -112,7 +112,7 @@ We treat the whole audit log group as personal data, because a User can type per
 
 ### 8. Bedrock calls
 
-Each question makes one call that embeds the question. When a reranker model is set, which the deploys do, and the search returns passages, a rerank call follows in eu-central-1 with the question and the passages. Then one call generates the answer, and the input-output guardrail runs in that same call. When no passage comes back and no earlier cited passage exists, the question is refused without a model call. A follow-up adds one more generation call that rewrites the question with the earlier questions and answers. An answer with text, passages and a resolvable citation goes to the Grounding check; any other answer is refused before it. When the Non-answer check is configured, it runs after grounding passed and sends the question and the answer to a generation call.
+One call embeds the question. When a reranker model is set, which the deploys do, and the search returns passages, a rerank call in eu-central-1 receives the question and the passages. The input-output guardrail runs inside the call that generates the answer. A follow-up adds one call that rewrites the question with the earlier questions and answers, and the Non-answer check, when configured, sends the question and the answer to a generation call after grounding passed. A question with no passages and no earlier cited passage is refused without a model call, and an answer with no text, no passages or no resolvable citation is refused before the Grounding check. [Calls per question](cost.md#calls-per-question) lists the calls on each path.
 
 ### 9. Invocation log content
 

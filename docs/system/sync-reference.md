@@ -1,7 +1,5 @@
 # Sync reference
 
-To follow a sync in the order it happens, with the actor of each step, read [Importing and indexing](importing-and-indexing.md).
-
 ## The parts of the sync
 
 The [Sync view](repo-explorer.html#sync) of the repo explorer steps through a sync.
@@ -12,8 +10,6 @@ A sync relies on these parts:
 - IndexSource is the state machine that indexes one source in the Knowledge Base and records its last complete sync. It has 10 states.
 - The source lock is one item per source in `FreshnessTable`, the DynamoDB table of the system. It names its owner, and only the owner writes the documents of the source or indexes them.
 - An index request is the message, in Amazon SQS (the AWS message queue service), that ImportSource sends after a usable import, an import that finished without an unsafe result and without deferred cleanup. It has 5 keys.
-
-The sync parts exist only when at least one GitLab project or Confluence space is configured for import. The reason each import ends with a queued index request is in [the ADR on queued index requests](../adr/0022-each-source-import-ends-with-a-queued-index-request.md).
 
 | Part | Exact name |
 |---|---|
@@ -108,7 +104,7 @@ Each source has its own schedule, ImportSource execution, importer and cleanup L
 
 ## Schedules
 
-Each source has its own EventBridge Scheduler schedule, which starts one ImportSource execution at fixed times. The schedules are disabled until a context setting turns them on. When a schedule cannot start the machine, it retries 2 times within 1 hour and then puts the event on the dead-letter queue of the schedules.
+Each source has its own EventBridge Scheduler schedule, which starts one ImportSource execution at fixed times. The schedules are disabled until a context setting turns them on. When a schedule cannot start the machine, [D1.1](failure-modes-document-path.md#d11-the-schedule-cannot-start-importsource) gives the retries.
 
 | Item | Exact name or value |
 |---|---|
@@ -156,7 +152,7 @@ The machine has 3 endings: `Skipped` and `RequestSent` succeed, and `ImportFaile
 | `NotifyImportFailed` | Sends one email, "ask-hiba sync: import failed", with the error that ended the import. When `MarkLockDraining` or `ReleaseSourceLock` fails too, the email adds that error after it. |
 | `ImportFailed` | Ends the execution as failed. |
 
-Each child calls the importer Lambda until it gets a final result. The importer returns `more`, `retry`, `complete` or `failed`; the table lists `failed` once for each of its 2 errors, so it has 5 rows.
+Each child calls the importer Lambda until it gets a final result. The importer returns `more`, `retry`, `complete` or `failed`.
 
 | Result | Meaning | What the child does |
 |---|---|---|
@@ -166,7 +162,7 @@ Each child calls the importer Lambda until it gets a final result. The importer 
 | `failed`, with `ListingUnavailable` | The listing failed, or the source asked for a pause of more than 3,600 s while it was listed. | Returns the result. |
 | `failed`, with `DocumentReadFailed` | A listed document was unread, or the source asked for a pause of more than 3,600 s while a document was read. | Returns the result. |
 
-The importer never returns a `retry` above 3,600 s. A longer `Retry-After` fails that project or space at once, and the other children continue. Exactly 3,600 s still waits. A listing keeps its saved progress and is recorded as unreadable, with the seconds asked for in the reason. A read keeps its saved list of documents and logs 1 `ASK_HIBA_INGEST_WAIT_TOO_LONG` line, and no failure is counted for the document. The next scheduled import tries again.
+The importer never returns a `retry` above 3,600 s. A longer `Retry-After` fails that project or space at once, and the next scheduled import tries again ([D3.11](failure-modes-document-path.md#d311-a-source-asks-for-a-wait-longer-than-1-hour)).
 
 Any other result, or an importer error, ends the child as `unsafe`, because the call can still be writing. A child never ends as failed. The only error the machine retries is a Lambda throttle (`Lambda.TooManyRequestsException`), up to 6 times with a wait that starts at 30 s, doubles and stops at 300 s, because a throttled call never ran.
 
@@ -246,7 +242,7 @@ A call that times out or crashes does not resume inside the same run. The child 
 
 ### The index request queue
 
-Why the import hands over through a queue is in [Importing and indexing](importing-and-indexing.md#why-the-import-hands-over-through-a-queue). The index request goes to one shared SQS queue, with a visibility timeout of 180 s. A consumer Lambda, the function that reads the queue, takes one message at a time and starts one IndexSource run named after the source and the import id, or a hash when the name is over 80 characters. A duplicate message with the same input starts nothing new, while the same name with another input fails the message. After 5 failed receives, the message goes to the dead-letter queue. SQS delivery within 30 minutes is not guaranteed, so a late request can fail, and then the next schedule imports again.
+The index request goes to one shared SQS queue, with a visibility timeout of 180 s. A consumer Lambda, the function that reads the queue, takes one message at a time and starts one IndexSource run named after the source and the import id, or a hash when the name is over 80 characters. A duplicate message with the same input starts nothing new, while the same name with another input fails the message. After 5 failed receives, the message goes to the dead-letter queue. SQS delivery within 30 minutes is not guaranteed, so a late request can fail, and then the next schedule imports again.
 
 | Item | Exact name |
 |---|---|
@@ -272,7 +268,7 @@ In order to index the imported documents and record the last complete sync, Inde
 
 The acceptance Lambda can hand over an expired import lock that nobody reclaimed. The move fails when another owner holds the lock or when no lock exists, and a rejected request never takes a free or expired lock from another owner.
 
-The client token of the ingestion job (`ClientToken`) is the SHA-256 of the run name, so a retry cannot start a second paid job while the first runs. The same token did start a new job after the first one completed. When a refusal shows that no job started (a conflict, a quota refusal or a throttle: `ConflictException`, `ServiceQuotaExceededException` or `ThrottlingException`), IndexSource retries the start up to 10 times, with waits from 60 s doubling to at most 30 minutes, so it waits up to about 3 hours for the Knowledge Base. A busy Knowledge Base refuses a second job with a conflict (HTTP 409). Any other error goes to `FinaliseResult`. IndexSource does not repeat an uncertain start, and the next schedule inspects Bedrock instead.
+The client token of the ingestion job (`ClientToken`) is the SHA-256 of the run name, so a retry cannot start a second paid job while the first runs. When a refusal shows that no job started (a conflict, a quota refusal or a throttle: `ConflictException`, `ServiceQuotaExceededException` or `ThrottlingException`), IndexSource retries the start up to 10 times, with waits from 60 s doubling to at most 30 minutes, so it waits up to about 3 hours for the Knowledge Base. A busy Knowledge Base refuses a second job with a conflict (HTTP 409). Any other error goes to `FinaliseResult`. IndexSource does not repeat an uncertain start, and the next schedule inspects Bedrock instead.
 
 When the job ends, the FinaliseResult Lambda decides the outcome as listed in [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult) and [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends). After a clean commit, FinaliseResult publishes the metric of the last complete sync (`LastCompleteSyncUpdated`) on a best-effort basis. A failed publish logs `ASK_HIBA_SYNC_METRIC_FAILED`, returns success with `metricPublished: false`, and changes nothing else: it cannot start a job, reverse the commit or restore the lock.
 
@@ -340,7 +336,7 @@ An expired lock does not show that a Bedrock job stopped, so `AcquireSourceLock`
 - When the holder is an import run, the new run locks the source only after the expiry plus the 960 s drain, or after the end of its draining (`drainUntil`).
 - The read of the status of an execution is eventually consistent, so an execution that does not exist (`ExecutionDoesNotExist`) counts as an ended holder only after the expiry of the lock.
 
-Recovery is one conditional write that names the exact lock it inspected, so when a concurrent recovery or hand-off changes the lock first, the recovery write fails. No step stops a job or an execution. After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes. This is an accepted risk. Workers check the owner, the expiry and the draining flag before each write.
+Recovery is one conditional write that names the exact lock it inspected, so when a concurrent recovery or hand-off changes the lock first, the recovery write fails. No step stops a job or an execution. After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes. Workers check the owner, the expiry and the draining flag before each write.
 
 `AcquireSourceLock` writes the record with a condition. When that write is refused, it reads the record again: its own live record (same owner, same execution, not draining, not expired) counts as acquired, because the first attempt of a retried write may have been applied. Any other record, or none, means another run won and the schedule skips. `AcquireSourceLock` never overwrites a record it cannot read. A record with no owner, execution or expiry, an expiry or draining time that is not a time, or an unknown owner fails the acceptance Lambda with `LockRecordInvalid`. The record stays as it is, and every later schedule fails the same way until the Owner resets the record.
 
@@ -418,9 +414,9 @@ The sync works within these limits:
 - The concurrent imports of a source share its rate limit. Each importer call paces itself at the source's rate limit in calls per minute divided by the concurrency, so more concurrency does not raise the total rate. Each source call makes up to 4 attempts, and the shared retry policy of the run holds a 180 s budget for backoff waits. A wait that the source asks for does not count against it: the call sleeps it when it fits the remaining sleep budget of the Lambda, and otherwise hands the wait to Step Functions.
 - Concurrency is a cost cap. The reserved concurrency of the importer equals the concurrency setting of the source, which has a default and an application cap. At the default rates, the build refuses a higher concurrency per source, as the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency) shows.
 - The allowlist size is limited. The project list and the child results share the 256 KiB Step Functions state data quota, which AWS cannot raise. The Map output drops the list, because each result names its entry. The build refuses an allowlist whose estimate is over 200,000 bytes: 960 GitLab paths of 48 characters fit, and about 1,145 is the most at that length. Lambda environment variables hold 4 KB in total, so the stack writes the allowlist into the package of the importer as a JSON file, `allowed-projects.json` or `allowed-spaces.json`, which the importer reads on each invocation; a missing, empty or malformed file raises an error. The file is part of the asset hash, so a changed list redeploys the function.
-- The 2 sources share one Knowledge Base, and only 1 ingestion job runs per Knowledge Base (the Service Quotas default is 1 and not adjustable in eu-west-1). The later IndexSource run gets a conflict, retries up to 10 times over about 3 hours (60 s doubling to at most 30 minutes), and then ends as `startRejected` or `activeJob`.
+- The 2 sources share one Knowledge Base, and only 1 ingestion job runs per Knowledge Base (the Service Quotas default is 1 and not adjustable in eu-west-1). The later IndexSource run gets a conflict, retries ([IndexSource](#indexsource)), and then ends as `startRejected` or `activeJob`.
 - The cleanup Lambda has no alarm and no reserved concurrency. Its failures show only in the "import failed" email.
-- Redrive is denied for both machines and the Map children by a managed policy, `SyncNoRedrive`, and the Distributed Map role also has no `states:RedriveExecution`. A redrive would reset the machine timeout.
+- The managed policy `SyncNoRedrive` denies redrive for both machines and the Map children, for the roles it is attached to; the stack attaches it to none. The Distributed Map role also has no `states:RedriveExecution`. A redrive would reset the machine timeout.
 
 AWS limits the history of an execution to 25,000 events, and we keep no application counter for it. The 12-hour timeout normally ends a run first. A very large cleanup workload can still reach the limit, and the parent execution then fails with no email, sends no index request and does not release the lock. The next schedule resumes from the state files after the lock expires. A Task state adds 5 events for one attempt and 3 more per retried attempt, Pass, Wait, Choice and Succeed add 2 each, a Distributed Map adds 6 and Fail adds 1 ([Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html)). The estimates are in the table below.
 
@@ -481,11 +477,11 @@ The Corpus bucket has 3 prefixes, and each importer touches only its own prefix 
 
 ### Stage 2: Chunking
 
-Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking (`SEMANTIC`), with the settings recorded in [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md), and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-indexes its prefix. A change must also change the data source name suffix (the suffix is `-sem`), or the new data source collides with the old name.
+Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking (`SEMANTIC`), with the settings recorded in [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md), and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-indexes its prefix.
 
 ### Stage 3: Embedding
 
-The embedding model is configuration, with no default in the code. The context setting `embeddingModelArn` sets it, in `cdk.json` for dev and `deployment/production.json` for production. Both files set Amazon Titan Text Embeddings V2, with 1024 dimensions, and the parser accepts only a foundation-model ARN in eu-west-1. The model cannot change in place: a new model replaces the Knowledge Base and needs a full Ingestion job.
+The embedding model is configuration, with no default in the code. The context setting `embeddingModelArn` sets it ([configuration reference](../deploy/configuration-reference.md)). Both `cdk.json` and `deployment/production.json` set Amazon Titan Text Embeddings V2, with 1024 dimensions. The model cannot change in place: a new model replaces the Knowledge Base and needs a full Ingestion job.
 
 Bedrock calls the model under the Knowledge Base service role, which can invoke only that model ARN (`bedrock:InvokeModel`). The query Lambda embeds only the question, with the same model, which it reads from the environment variable `EMBEDDING_MODEL_ARN`.
 

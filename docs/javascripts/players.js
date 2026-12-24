@@ -670,7 +670,7 @@ content-type: application/json
       title: 'Write the audit record',
       what: 'The query Lambda writes 1 audit record to CloudWatch Logs: the question, the source IP, the steps that ran, the links it cited, the latency, a hash of the session id (never the id itself) and flags such as `hybridFallback`. It holds no answer text. An answer must have its audit record: if the write fails, the answer is withheld.',
       data: '{"timestamp":"2026-12-14T09:30:12Z","sourceIp":"…","queryText":"How do I rotate…",\n "outcome":"answered","status":200,"traceId":"7f3a…","steps":[…],\n "citedUris":["https://gitlab…/key-rotation.md"],"latencyMs":4210,\n "retrievedSources":[…],"sessionHash":"9b2e…"}',
-      code: '`src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery`; `AUDIT_FAILURE_POLICY` in `query-handler.ts`',
+      code: '`src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery`; `writeAudit` in `query-handler.ts`',
       stops: 'Audit write fails: 502 and the answer is withheld.',
     },
     reply: {

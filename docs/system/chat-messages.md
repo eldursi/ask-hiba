@@ -52,7 +52,7 @@ After thumbs-up, or after "Send report" in the thumbs-down form, the chat shows 
 
 ## Warnings and the age line
 
-Under each reply a line says how old the indexed docs are, and up to 2 warnings can join it. The same line shows under answers, refusals and any error raised after the index age read, except the timeout error, which carries no age line (such as "Daily limit reached"; [How the answer reports the index age](question-path-reference.md#how-the-answer-reports-the-index-age)).
+Under each reply a line says how old the indexed docs are, and up to 2 warnings can join it. [How the answer reports the index age](question-path-reference.md#how-the-answer-reports-the-index-age) gives the rule, and the note under [Errors](#errors) says which errors show the line.
 
 <a href="../assets/chat-messages/out-of-date-warning-crop.png"><img src="../assets/chat-messages/out-of-date-warning-crop.png" alt="An answer with the out-of-date warning" style="width: 420px; max-width: 100%;"></a>
 
@@ -108,7 +108,7 @@ An error box replaces the reply: its title names the problem and the message und
 | Request stopped | "No response after 35 seconds, so the request was stopped. The service is busy. Try again." | No response arrived within 35 seconds. | Try again. | Browser | Yes when the question reached the API. | The Owner, if it is frequent. |
 | Request stopped | "Request cancelled." | You selected Stop while the question was running. | Ask again if you still need the answer. | Browser | Yes when the question reached the API. | Nobody. |
 
-Selecting "New conversation" while a question runs also cancels the request and clears the conversation, so no error box shows. Errors raised after the index status read still show the age line and warnings underneath, except the timeout error; errors from the browser, plugin or API request checks show none.
+Selecting "New conversation" while a question runs also cancels the request and clears the conversation, so no error box shows. Errors raised after the index status read (such as "Daily limit reached") still show the age line and warnings underneath, except the timeout error; errors from the browser, plugin or API request checks show none.
 
 Every question that passes the cost guard (after the index status read) uses 1 unit of the Daily question cap, whether it ends in an answer, a Refusal, a Guardrail block or a later fault. A busy response from the Backstage or API Gateway limit, a daily cap stop and a Spend stop use no unit. A gateway error or timeout after the API ran counts when the question had passed the cost guard.
 

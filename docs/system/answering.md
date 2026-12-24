@@ -45,7 +45,7 @@ In order to find the passages that answer the question, the generation step embe
 
 With answered conversation history, generation first runs a [follow-up rewrite](../glossary.md#follow-up-rewrite) so search has the subject of the latest question. [Follow-ups](question-path-reference.md#follow-ups) gives the exact inputs and rules; [Why we rewrite before search](question-path-reference.md#why-we-rewrite-before-search) gives the reasons.
 
-We answer each question with one retrieval pass and a fixed set of calls, not an agentic loop. On a successful answer with the Non-answer check enabled, a first question makes 2 logical `Converse` calls (answer generation and the Non-answer check) and a follow-up makes 3 (adding the standalone rewrite). Embedding, S3 Vectors search, grounding (`ApplyGuardrail`) and optional Rerank run alongside them under the same 1 unit of the daily cap ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
+We answer each question with one retrieval pass and a fixed set of calls, not an agentic loop. [Calls per question](cost.md#calls-per-question) lists every call that a first question and a follow-up make, and they all use the same 1 unit of the daily cap.
 
 ??? example "The single pass: 1 search, 1 answer, then the checks"
 
@@ -89,8 +89,8 @@ In order to rate an answer, the employee sends its trace id with an up or down v
 
 ## What the reader sees
 
-Each reply holds either the answer text with numbered citations to the source pages, or a Refusal with one of 3 texts ([Chat messages](chat-messages.md) gives each text). The reply also says when the index was last complete, whether it is late, and whether a source was only partly imported. A late or partial index still answers, with a warning, and an index whose status cannot be read also answers, with an unknown age. To see the exact rule of each of these fields, read [How the answer reports the index age](question-path-reference.md#how-the-answer-reports-the-index-age).
+Each reply holds either the answer text with numbered citations to the source pages, or a Refusal ([Chat messages](chat-messages.md) gives each text). The reply also says when the index was last complete, whether it is late and whether a source was only partly imported, and a late, partial or unreadable index still answers, with a warning or an unknown age. [How the answer reports the index age](question-path-reference.md#how-the-answer-reports-the-index-age) gives the rule of each field.
 
 ## API access
 
-The AWS API accepts requests without credentials. Anyone with its URL can ask questions, read answers and citations, and post feedback. Backstage checks the website sign-in on its plugin routes, but direct callers can reach the AWS API. [The API decision](../adr/0020-api-authentication-is-deferred.md) defers API authentication. The throttle, reserved concurrency and daily cap limit cost and load, not who can read the corpus, and anyone holding a conversation session ID can continue that conversation.
+The AWS API accepts requests without credentials, so anyone with its URL can ask questions, read answers and citations, and post feedback. Backstage checks the website sign-in on its plugin routes, but direct callers can reach the AWS API ([API authentication is deferred](../adr/0020-api-authentication-is-deferred.md)). The throttle, reserved concurrency and daily cap limit cost and load, not who can read the corpus.

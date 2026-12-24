@@ -11,8 +11,6 @@ Backstage loads a plugin in 2 halves, one in the browser and one in its Node.js 
 
 Backstage renders plugins in its Material UI v4 theme, so the chat is built from Material UI v4 components and styled with `makeStyles`.
 
-The plugins stay in this repository, and the Backstage owner installs them as the plugin README (`frontend/packages/backstage-plugin-ask-hiba/README.md`) describes.
-
 | What | Where |
 |---|---|
 | Frontend plugin | `frontend/packages/backstage-plugin-ask-hiba` (`@internal/plugin-ask-hiba`); components in `src/components/`, code that renders nothing in `src/chat/` |
@@ -46,7 +44,9 @@ The chat appears as a global widget on every Backstage page: a floating button, 
 - The drawer header holds the HIBA roof wordmark in the brand green (screen readers read the heading as "HIBA"), a "New conversation" button once the conversation has a turn, and a close button; the conversation body scrolls while the question box stays at the bottom.
 - The drawer stays mounted when closed so the conversation and any running request stay intact. No global keyboard shortcut opens the panel.
 
-On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; below 600 px, it fills the screen. Backstage alerts and snackbars stack above the drawer (a bottom-right snackbar can briefly cover the button; this is an accepted risk).
+The plugins stay in this repository, and the Backstage owner installs them as the plugin README (`frontend/packages/backstage-plugin-ask-hiba/README.md`) describes.
+
+On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; below 600 px, it fills the screen. Backstage alerts and snackbars stack above the drawer (a bottom-right snackbar can briefly cover the button).
 
 ??? example "Widget layout"
 
@@ -95,7 +95,7 @@ Each question stays above its answer, so the panel shows the whole conversation.
 
 ### A Refusal, a warning or an error
 
-A Refusal keeps the feedback buttons and age line without citations. Index warnings appear beneath the answer, which stays visible. An error replaces the reply with a box whose title comes from the error kind. [Chat messages](chat-messages.md) gives the wording, colours and conditions for each case.
+A Refusal keeps the feedback buttons and age line without citations. Index warnings appear beneath the answer, which stays visible. An error replaces the reply with a box whose title comes from the error kind ([Chat messages](chat-messages.md) gives the wording and conditions).
 
 ### Feedback
 
@@ -107,7 +107,7 @@ The reader can rate an answer with 2 buttons. "This answer was helpful" sends a 
 
 Clicking the report button again closes the form and keeps its draft for reopening. [Chat messages](chat-messages.md#feedback) gives the success and failure text. A failed send allows edits again, and focus stays on "Send report" for a retry. On success, focus moves once to the confirmation. Cancel returns focus to the report button.
 
-When a reader sends a thumbs-down, the `FeedbackNotify` Pipe (an Amazon EventBridge Pipe that reads the DynamoDB stream of the feedback table) emails the ops topic.
+A thumbs-down also reaches the ops topic by email ([Feedback on an answer](question-path-reference.md#feedback-on-an-answer)).
 
 ## Keyboard and screen reader
 

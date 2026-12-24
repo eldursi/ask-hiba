@@ -1,6 +1,6 @@
 # 1. Prepare the deploy
 
-In order to start the deploy with a valid `deployment/production.json`, settle the decisions below, check the AWS account and prepare the sources and their tokens. Verify each result, as the [deployment guide](../deployer-guide.md) describes.
+In order to start the deploy with a valid `deployment/production.json`, settle the decisions below, check the AWS account and prepare the sources and their tokens.
 
 ## What you need on your machine
 

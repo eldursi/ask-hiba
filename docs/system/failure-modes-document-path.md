@@ -1,22 +1,22 @@
 # Failure modes: document path
 
-The sync can fail anywhere from the schedule to the last complete sync. This page lists each failure, D1 to D7, with what the system does then, what the Owner sees and how we probe the failure on the dev deployment. To follow a sync step by step, open [a sync in the repo explorer](repo-explorer.html#sync).
+The sync can fail anywhere from the schedule to the last complete sync. Each failure below, D1 to D7, gives what the system does, what the Owner sees and how we probe it on the dev deployment. To follow a sync step by step, open [a sync in the repo explorer](repo-explorer.html#sync).
 
-Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other. One ImportSource execution runs per schedule, and one IndexSource run follows each index request. [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes the sync without failures, and [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state) the states of each step function.
+Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other. [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes the sync without failures, and [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state) the states of each step function.
 
 ## How a source run ends
 
-Each ending of a source run decides what happens to the source lock, the item in `FreshnessTable` that says which run owns a source. [The source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) gives its fixed expiry and its recovery.
+Each ending of a source run decides what happens to the source lock, the item in `FreshnessTable` that says which run owns a source. A run that finds the lock held ends in `Skipped` and sends no email. [The source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) gives the fixed expiry and the recovery.
 
 A failed import ends in `ImportFailed` and sends one email, "ask-hiba sync: import failed". Whether the machine waits 960 s before it releases the lock, releases at once or keeps it depends on the error ([Sync failure emails](../RUNBOOK.md#sync-failure-emails) gives the lock state for each `error`). A usable import ends in `RequestSent` and keeps the lock for IndexSource ([ImportSource, state by state](sync-reference.md#importsource)).
 
 When IndexSource fails, it sends one email, "ask-hiba sync: index failed", and ends in `IndexFailed` ([IndexSource, state by state](sync-reference.md#indexsource); [the outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult) gives the lock and email of each outcome of the step that records the result).
 
-A machine that reaches its timeout stops in any state, and no email goes out. The machine diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start), and D1.2, D2.5 and D6.0 refer to this time. For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and the ingestion job it recorded is no longer active ([D6.2a](#d62a-the-job-outcome-is-unknown) gives the rule when no job id is recorded).
+A machine that reaches its timeout stops in any state, and the machine sends no failure email; the timed-out alarm for that machine emails the Owner within 6 h. The machine diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start), and D1.2, D2.5 and D6.0 refer to this time. For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and the ingestion job it recorded is no longer active ([D6.2a](#d62a-the-job-outcome-is-unknown) gives the rule when no job id is recorded).
 
 ## When the next import can run
 
-After a failed run, the state of the source lock decides when a later ImportSource run can take the source again, as [the source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery) describes. A run that finds the lock held ends in `Skipped` and sends no email.
+The state of the source lock after a failed run decides when a later ImportSource run can take the source again ([the source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)).
 
 ## Index age and sync results
 
@@ -31,15 +31,19 @@ A run records a last complete sync, which counts as verified, only when its inge
       [*] --> RunEnds
       RunEnds --> Verified: job COMPLETE with 0 document failures, and a complete import
       RunEnds --> VerifiedPartial: a project or space unreadable, or a document excluded
-      RunEnds --> NotMovedNoEmail: a listed file could not be read, or a machine reached its timeout
+      RunEnds --> NotMovedNoEmail: a listed file could not be read
+      RunEnds --> NotMovedAlarm: a machine reached its timeout
       RunEnds --> Superseded: a newer import is already recorded
       RunEnds --> NotMovedEmail: import failed, job failed, documents failed, start rejected, or lock kept
       VerifiedPartial: Verified, partial true
       NotMovedNoEmail: Not moved, no email
       Superseded: Not moved, no email
       NotMovedEmail: Not moved, 1 email
+      NotMovedAlarm: Not moved, timed-out alarm email
       NotMovedNoEmail --> Stale: after indexWarnAfterHours
       NotMovedEmail --> Stale: after indexWarnAfterHours
+      NotMovedAlarm --> Stale: after indexWarnAfterHours
+      NotMovedAlarm --> RunEnds: the next run ends
       Verified --> Stale: after indexWarnAfterHours with no newer sync
       VerifiedPartial --> Stale: after indexWarnAfterHours with no newer sync
       Superseded --> RunEnds: the next run ends
@@ -58,7 +62,7 @@ A missing permission or target stops the start. The scheduler retries 2 times wi
 
 ### D1.2 A machine reaches its timeout
 
-ImportSource stops at 12 h and IndexSource at 24 h, and for IndexSource the cause is an ingestion job that never ends. A machine cannot catch its own timeout, so no email goes out. Recovery takes the times in [How a source run ends](#how-a-source-run-ends) ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)). The source is not synced this run, and later runs skip it until recovery is safe (D2.2). A first import that runs out of time resumes from its state files.
+ImportSource stops at 12 h and IndexSource at 24 h, and for IndexSource the cause is an ingestion job that never ends. A machine cannot catch its own timeout, so it sends no failure email; the timed-out alarm emails the Owner within 6 h. Recovery takes the times in [How a source run ends](#how-a-source-run-ends) ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)). The source is not synced this run, and later runs skip it until recovery is safe (D2.2). A first import that runs out of time resumes from its state files.
 
 ### D1.3 A run is stopped by hand
 
@@ -249,7 +253,7 @@ The consumer Lambda cannot start IndexSource, or the same run name arrives with 
 
 ### D6.1 Bedrock refuses the start
 
-A definitive 4xx or a throttle refuses the start of the job, for example `ConflictException` or `ServiceQuotaExceededException`. The state retries `ConflictException`, `ServiceQuotaExceededException` and `ThrottlingException` up to 10 times, with waits from 60 s doubling to at most 30 minutes, so it waits up to about 3 hours for the Knowledge Base. These refusals show that no job started. FinaliseResult then inspects the data source and, with no active job, releases the lock with the reason `startRejected`, and the machine sends an email. The source is not indexed this run, and the next schedule tries again.
+A definitive 4xx or a throttle refuses the start of the job, for example `ConflictException` or `ServiceQuotaExceededException`. The state retries `ConflictException`, `ServiceQuotaExceededException` and `ThrottlingException` ([IndexSource](sync-reference.md#indexsource) gives the waits). These refusals show that no job started. FinaliseResult then inspects the data source and, with no active job, releases the lock with the reason `startRejected`, and the machine sends an email. The source is not indexed this run, and the next schedule tries again.
 
 A busy Knowledge Base returns `ConflictException` (HTTP 409), because only one job runs per Knowledge Base. The Service Quotas default `(Knowledge Bases) Concurrent ingestion jobs per knowledge base` is 1 and not adjustable in eu-west-1; this comes from AWS documentation, and no file in the repository records it.
 

@@ -57,7 +57,7 @@ We write the query Lambda, ingestion Lambdas, CDK stacks, scripts and Backstage 
 | Linter and formatter | Biome (`@biomejs/biome`), formatting and linting both workspaces with 1 tool. The root config enables Biome's recommended bug-catching rules and enforces `noRestrictedImports` (banning AWS SDK and CDK imports in the core, the modules and the ingestion core); an architecture test covers the rest of the layering. `frontend/biome.json` extends `../biome.json` and adds `a11y` and React hook rules (`useExhaustiveDependencies`, `useHookAtTopLevel`) | `biome.json`, `frontend/biome.json` |
 | CloudFormation linter | `cfn-lint` targeting `eu-west-1` across `default`, `configured` and `eval` CDK contexts (`W3005` ignored for CDK `DependsOn` + `GetAtt`) | `.cfnlintrc.yaml`, `requirements.txt`, `scripts/lint-cfn.mjs` |
 
-[CI pipeline](ci-pipeline.md) lists the CI jobs. Run `pnpm run format` in the repository root or `frontend/` to format that workspace. The [dependency maintenance instructions](when-you-change-something.md#update-a-dependency) cover updates and the [Code reference](system/code.md#languages-and-dependency-constraints) records intentional version restrictions.
+Run `pnpm run format` in the repository root or `frontend/` to format that workspace. The [dependency maintenance instructions](when-you-change-something.md#update-a-dependency) cover updates and the [Code reference](system/code.md#languages-and-dependency-constraints) records intentional version restrictions.
 
 ## Run the green checkpoint
 
@@ -81,7 +81,7 @@ A change to the frontend also runs this line (or run `pnpm run check:all` from t
 
 ## Deploy a change to dev
 
-In order to test a change on AWS, we deploy it to a dev account from the laptop with `./scripts/deploy-dev.sh`. Production deploys run only in CI, so a laptop deploys dev only.
+In order to test a change on AWS, we deploy it to a dev account from the laptop with `./scripts/deploy-dev.sh`.
 
 - The first time, set up the dev account by following [Set up a new dev account](new-dev-account.md), which takes a fresh clone to a deployed system that answers questions about the sample pages.
 - After that, follow [Update the dev account](deploy-dev-from-a-laptop.md) for each deploy. The script previews the change unless you give it `--deploy`.
@@ -101,5 +101,4 @@ Work starts from a ticket, and its "Done when" list is the check that the work i
 Once your machine and checks are green, follow these pages to navigate the codebase and keep docs and architecture rules in step with your change:
 
 - Walk through a real document and question end to end in the [Code tour](system/code-tour.md), or browse every file in the [Repo explorer Files view](system/repo-explorer.html#repo) and follow the code on the [Code path map](system/repo-explorer.html#code-path-map).
-- Look up modules and symbols by folder on [Code](system/code.md).
 - Before editing or opening a commit, check [When you change something](when-you-change-something.md) for the docs and checks tied to your area.

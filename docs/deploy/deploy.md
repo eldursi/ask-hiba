@@ -2,7 +2,7 @@
 
 In order to create `AskHibaIngestionStack` and `AskHibaRetrievalStack`, start from a deployment file that passes `pnpm run deploy:validate`, as [1. Prepare](prepare.md) shows. [Rebuild the production stacks under the service name](rename-cutover.md) also uses this page. When a step fails, read [When a deploy step fails](when-a-step-fails.md).
 
-The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, so your review applies to exactly the diff you read. You click Run on each job in the GitLab pipeline page. The [GitLab CI pipeline](../ci-pipeline.md) page describes every CI job.
+The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, so your review applies to exactly the diff you read. You click Run on each job in the GitLab pipeline page.
 
 ??? example "The deploy steps in order"
 

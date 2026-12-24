@@ -2,7 +2,7 @@
 
 We import GitLab repositories as Markdown files and Confluence spaces as pages. There is no Jira source. Each source needs non-secret settings and a Secrets Manager secret that holds its token. To add or remove a project or space, change the setting and deploy again ([Add a project or a space](deploy/change-a-running-system.md#add-a-project-or-a-space)).
 
-We index only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed. An empty list means that the source does not run.
+We index only projects and spaces that every employee can already read ([ADR-0010](adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md)). An empty list means that the source does not run.
 
 ## GitLab
 

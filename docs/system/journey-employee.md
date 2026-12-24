@@ -34,14 +34,7 @@ Thumbs-down opens a short report. Select 1 category and add a comment, both opti
 
     [View the steps](../assets/slides/refusal.gif)
 
-    The 4 guardrail policies check the question and the answer:
-
-    | Policy | Applies to | Action |
-    |---|---|---|
-    | Prompt attack, strength HIGH | The question | Blocks it |
-    | Harmful content: sexual and hate at HIGH, violence, insults and misconduct at MEDIUM | The question | Blocks it |
-    | Sensitive information: passwords, AWS keys, card numbers, addresses and UK National Insurance numbers | The answer | Masks it |
-    | Contextual grounding, threshold 0.6 in the production file | The answer | Blocks it |
+    The guardrails block a question that holds a prompt attack or harmful content, mask passwords, AWS keys, card numbers, addresses and UK National Insurance numbers in the answer, and refuse an answer that the pages do not support (contextual grounding, threshold 0.6 in the production file). [Amazon Bedrock Guardrails](aws-resources.md#amazon-bedrock-guardrails) lists the filters and their strengths.
 
     When a policy blocks a question, the chat shows this:
 

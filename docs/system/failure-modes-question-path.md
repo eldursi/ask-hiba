@@ -1,6 +1,6 @@
 # Failure modes: question path
 
-Each failure below, stage by stage from the chat client to the response, records what breaks, what the code does next, the status and error `kind` the reader gets (the name of the error in the response body, such as `cost/over-cap`), and how we probe it on the dev deployment.
+The `kind` of an error is its name in the response body, such as `cost/over-cap`. [Failure ids, table columns and severity](failure-modes.md#failure-ids-table-columns-and-severity) explains the id scheme and the table columns.
 
 ## Q1. Client
 
@@ -133,11 +133,7 @@ The Spend stop read fails after 3 SDK attempts. The counter update makes 1 SDK a
 
 ### Q5.4 A repeated request is not deduplicated
 
-Each request takes a new allowance, so a user retry after a 502 or 504 costs 1 more of the `dailyCap`. [What the limits do not cover](cost.md#what-the-limits-do-not-cover) gives the detail.
-
-### Q5.5 The allowance is spent before work that can still fail
-
-The increment runs before generation, grounding, the timeout and the audit write. [What the limits do not cover](cost.md#what-the-limits-do-not-cover) gives the detail.
+Each request takes a new allowance, so a user retry after a 502 or 504 costs 1 more of the `dailyCap`. The increment also runs before generation, grounding, the timeout and the audit write (row Q5.5). [What the limits do not cover](cost.md#what-the-limits-do-not-cover) gives the detail.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -157,7 +153,7 @@ Bedrock refuses the call, and the mapping from an AWS error to an error kind giv
 
 ### Q7.2 Bedrock throttles the model call
 
-The call makes 1 attempt and does not retry. The Owner states that the quota is shared with another project in the account; the repository does not confirm it. When Bedrock throttles the call, users get 502 `generation/backend-unavailable`.
+The call makes 1 attempt and does not retry. [Sharing the AWS account](aws-resources.md#sharing-the-aws-account) says how the quota can be shared with another project. When Bedrock throttles the call, users get 502 `generation/backend-unavailable`.
 
 ### Q7.3 Generation passes the request deadline
 
@@ -217,7 +213,7 @@ These failures happen in the checks that release or refuse an answer.
 
 ### Q8.1 The grounding guardrail has no grounding filter
 
-The grounding guardrail returns no grounding filter, because the id or version is wrong or the filter is off. The Grounding check then returns an error, so the request is refused. Every answer that gets past the intervention check gets 502 `grounding/backend-unavailable`, because a response with an intervention is refused as not grounded before the filter check.
+The grounding guardrail returns no grounding filter, because the id or version is wrong or the filter is off. The Grounding check then returns an error, so the request is refused. When the guardrail does not intervene and returns no grounding filter, the check fails with 502 `grounding/backend-unavailable`. A response with an intervention is refused as not grounded before the filter check.
 
 ### Q8.2 The grounding call throttles or fails
 
@@ -239,6 +235,10 @@ The Non-answer check is the model call that finds an answer that only says the q
 
 The value is the default of the setting `groundingThreshold` in the query settings, or the value in the production deployment file ([Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file)). [ADR-0008](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) gives the reason for the check. The result can be wrong refusals or wrong answers.
 
+### Q8.7 The evidence is over 50,000 characters
+
+Only the first 50,000 characters of the evidence reach the Grounding check, and the audit record carries the step `grounding:input-truncated`. The check runs on the cut text, so an answer that cites a passage past the cut can be refused as not grounded. Only a clamped answer is refused by the clamp itself (Q8.3).
+
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | Q8.1 | 502 `grounding/backend-unavailable` | `ObservabilityGroundingUnavailableAlarm` on the first such audit record; `QueryApiApi5xxAlarm` at 5 per 5 min | No safe trigger | none |
@@ -247,6 +247,7 @@ The value is the default of the setting `groundingThreshold` in the query settin
 | Q8.4 | 200 `refused: true` when the check then fails; a grounded answer still ships | Nothing | Ask a 3,000-character question whose intent is in the tail | Accepted |
 | Q8.5 | A non-answer | The step in the audit record only; no alarm | No safe trigger | Rule 5 |
 | Q8.6 | Wrong refusals or wrong answers | `ObservabilityRefusalsAlarm` can go into alarm (see O3) | Run the Evaluation set through `/query` | Design, Medium: the real-corpus Evaluation set |
+| Q8.7 | 200 `refused: true` when the cited passage lies past the cut | The step in the audit record only | No probe | none |
 
 ## Q9. Audit
 

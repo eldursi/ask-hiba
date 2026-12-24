@@ -2,9 +2,7 @@
 
 ## How a question ends
 
-The [Ask a question view](repo-explorer.html#question) of the repo explorer shows 13 scenarios of how a question ends.
-
-Every question ends in 1 of the exits below, and each exit has an HTTP status. 3 diagrams follow a `/query` request from the chat widget to its response, and the sections after them show each part in call order.
+Every question ends in 1 of the exits below, and each exit has an HTTP status. The [Ask a question view](repo-explorer.html#question) of the repo explorer shows 13 scenarios of how a question ends.
 
 The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal, red is a fault, and green is an answer or a feedback reply.
 
@@ -129,7 +127,7 @@ The model call, the Answer policy, the conversation save and the audit write dec
       class X200D,OUT ok
     ```
 
-The unexpected exception that gives `serving/unexpected` with 502 inside the Lambda is not drawn. A rejected request has no audit gate: its audit write is best effort.
+A rejected request has no audit gate: its audit write is best effort.
 
 ## Request checks
 
@@ -191,7 +189,7 @@ In order to reject a bad request before any lookup or model call, the query Lamb
 
 ## The answer path
 
-The answer path runs the fixed 6 steps in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429, while a cost guard that cannot read or write `FreshnessTable` gives a 502 with `cost/backend-unavailable`. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) describes how the guard reads the Spend stop and counts the question.
+The answer path runs the fixed 6 steps in [Answering](answering.md#the-answer-path). It reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429, while a cost guard that cannot read or write `FreshnessTable` gives a 502 with `cost/backend-unavailable`. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) describes how the guard reads the Spend stop and counts the question.
 
 | Failure | Outcome |
 |---|---|
@@ -322,7 +320,7 @@ Every answer passes the Answer policy, the only grounding check, as [the groundi
 
 1. It resolves the citations. Internal citations become the citations the caller sees, and dangling references drop. Citations with the same source URI share a number, and without a URI, citations with the same title and text share a number. The answer text shows these numbers.
 2. It refuses early, before the grounding call, when the answer is empty or has 0 passages or 0 resolvable citations.
-3. It checks grounding by calling Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, source, query and answer, because the API rejects a call without the query. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so a longer answer counts as not grounded. The threshold is a deployment setting with a default; the [guardrails section of AWS resources](aws-resources.md#amazon-bedrock-guardrails) holds the settings. The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
+3. It checks grounding by calling Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, source, query and answer, because the API rejects a call without the query. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so a longer answer counts as not grounded. It also cuts the evidence at 50,000 characters and the question at 1,000, and records the step `grounding:input-truncated` for each cut ([Q8.7](failure-modes-question-path.md#q87-the-evidence-is-over-50000-characters), [Q8.4](failure-modes-question-path.md#q84-a-question-over-1000-characters)). The threshold is a deployment setting with a default; the [guardrails section of AWS resources](aws-resources.md#amazon-bedrock-guardrails) holds the settings. The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
 4. It runs the optional Non-answer check, a yes/no model check that catches a faithful non-answer: a grounded "I couldn't find this in the docs" that grounding passes. When the check itself fails, the answer continues unchecked with an audit step, so an outage of the check lets a faithful non-answer through.
 
 A refusal is a `200` with `refused: true` and one of 3 texts. The ordinary refusal text covers grounding refusals and the other refusal paths, and the guardrail block text replaces it when the input guardrail blocks the question. A reply that the Non-answer check judges a non-answer shows the model's reply, unless that reply equals the guardrail block text, in which case it shows the ordinary refusal text. [Chat messages](chat-messages.md) holds each text.

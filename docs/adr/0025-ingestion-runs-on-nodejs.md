@@ -7,7 +7,7 @@
 
 ## Context
 
-Ingestion copies the configured GitLab and Confluence pages into the Corpus bucket, the S3 bucket that holds the imported documents, then asks the Bedrock Knowledge Base, the service that builds the searchable index, to index them. A sync is one such run of copying and then indexing. Ingestion runs as 6 kinds of Lambda: the GitLab and Confluence importers, the cleanup Lambda, the acceptance Lambda, the finalisation Lambda and the index queue consumer. [AWS resources](../system/aws-resources.md) lists them with their runtime.
+Ingestion copies the configured GitLab and Confluence pages into the Corpus bucket, the S3 bucket that holds the imported documents, then asks the Bedrock Knowledge Base, the service that builds the searchable index, to index them. A sync is one such run of copying and then indexing. Ingestion runs as 7 Lambdas: an importer and a cleanup Lambda for each source, the acceptance Lambda, the finalisation Lambda and the index queue consumer. [AWS resources](../system/aws-resources.md) lists them with their runtime.
 
 TypeScript is the language the team uses most and is most comfortable with, and the query Lambda, the infrastructure code and every other Lambda in the system are already TypeScript on Node.js. Ingestion needs nothing that only another language provides: it calls the GitLab and Confluence REST APIs and a small set of AWS services.
 

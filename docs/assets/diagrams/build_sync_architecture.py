@@ -216,7 +216,7 @@ text(640, 892, ["Amazon DynamoDB FreshnessTable, per source: lock#<source> and s
 # The acceptance Lambda: 1 function behind AcquireSourceLock and AcceptIndexRequest.
 box(1580, 868, 282, 96, stroke="#ED7100", r=8, width=1.6)
 icon("AWSLambda", 1590, 880, 40)
-text(1640, 888, ["IndexSourceAcceptFn", "serves AcquireSourceLock and", "AcceptIndexRequest; reads ImportSource", "executions and Bedrock ingestion jobs", "to recover a lock"],
+text(1640, 886, ["IndexSourceAcceptFn", "serves AcquireSourceLock and", "AcceptIndexRequest; reads ImportSource", "and IndexSource executions and", "Bedrock ingestion jobs to", "recover a lock"],
      size=11, weight="first-bold", gap=14)
 
 # Observability band.

@@ -112,7 +112,7 @@ Record the date, the command and its output for each item, and report them with 
 
 ### Not observed live
 
-- No failed Map run, timed-out sync task or importer duration alarm has been observed live. The metadata limit and throughput are not measured against a real corpus ([Question path reference](question-path-reference.md#limits-on-the-question-path) the 3 requests a second of the stage throttle follow from about 6 s per answer in [Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess), which is not checked).
+- No failed Map run, timed-out sync task or importer duration alarm has been observed live. The metadata limit and throughput are not measured against a real corpus.
 - A live DynamoDB throttle could not be forced in the sync acceptance test, so that scenario is untested.
 - A lost response to the call that starts a Bedrock ingestion job cannot be forced in dev, so only the tests, which run the sync step functions in a local simulator, cover it.
 
@@ -156,7 +156,7 @@ CI runs `pnpm audit --prod --audit-level=high` in both install roots. 1 react-ro
 
 ### Every Node Lambda bundles its own AWS SDK (low)
 
-In production, all 10 Node Lambdas (query, Budget watcher, eval runner and the 7 ingestion Lambdas; the eval runner exists only when `evalSchedule` is set, and a dev deploy with the source mock adds 1 more) bundle their pinned AWS SDK clients. Artefacts are larger and an SDK security fix requires redeploying every function, which we accept so runtime versions stay pinned.
+In production, all 9 Node Lambdas (query, Budget watcher and the 7 ingestion Lambdas; the eval runner adds a 10th only when `evalSchedule` is set, and a dev deploy with the source mock adds 1 more) bundle their pinned AWS SDK clients. Artefacts are larger and an SDK security fix requires redeploying every function, which we accept so runtime versions stay pinned.
 
 ## AWS limits the design depends on
 
@@ -201,6 +201,7 @@ Each item names the claim, the page that holds it and what would settle it.
 
 ### Figures that the repository does not record
 
+- The Owner states that another project, `project-agent`, deploys into the same AWS account and Region ([Sharing the AWS account](aws-resources.md#sharing-the-aws-account)). Nothing in the repository confirms it. A listing of the stacks in the account settles it.
 - ADR-0026 describes a check of 7 cases on the dev Knowledge Base, each with 1 ingestion job. No file in the repository records the cases. Running them again records them.
 - ADR-0028 says application inference profiles permit 64 characters. The repository does not cite an AWS page for the figure. The AWS documentation or a `CreateInferenceProfile` call with a longer name settles it.
 - ADR-0029 says the API Gateway response-size limit applies to each file of the docs site. The deployed verification of the [cutover rehearsal](../deploy/rename-cutover.md#recovery-and-dev-rehearsal) settles it.
@@ -210,7 +211,6 @@ Each item names the claim, the page that holds it and what would settle it.
 
 ### Failure modes
 
-- Basic auth with a scoped Confluence service-account token on the gateway URL ([Sources and tokens](../sources-and-tokens.md)). A request against a live Confluence site settles it.
 - Whether each action in the read-only Owner role table is correct ([Hand over](../deploy/hand-over.md)). A check against the IAM reference settles it.
 - The importer rate settings ([D3.5](failure-modes-document-path.md)) and a large document body in the Knowledge Base ([D4.1](failure-modes-document-path.md)). The first real run settles the rate settings: read `ASK_HIBA_INGEST_SCOPE_DONE` and `REPORT Duration` in the importer log. Probe R11 settles the body size.
 - Feedback delivery while the DynamoDB stream view type changes to `NEW_IMAGE` ([AWS resources](aws-resources.md#amazon-dynamodb)). A changed [stream view type](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-dynamodb-table-streamspecification.html) creates a new stream, and a changed [Pipe source requires replacement](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pipes-pipe.html#cfn-pipes-pipe-source). AWS does not document what happens to records written meanwhile. A dev update with thumbs-down reports before, during and after the change settles it.
@@ -285,4 +285,4 @@ A real pipeline run settles each claim below ([GitLab CI pipeline](../ci-pipelin
 
 ### Semantic chunking
 
-- The dev measurements of repeated text in adjacent chunks are recorded only in the ADR table ([ADR-0021](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md#consequences)).
+- The dev measurements of repeated text in adjacent chunks are recorded only in the ADR text ([ADR-0021](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md#consequences)).
