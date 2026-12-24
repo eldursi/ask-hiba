@@ -83,7 +83,7 @@ interface IndexSourceProps {
   readonly knowledgeBaseId: string;
   /** Every configured source and its data source. */
   readonly sources: readonly { readonly name: string; readonly dataSourceId: string }[];
-  /** The control table: ownership records and last complete syncs. */
+  /** The Freshness table: ownership records and last complete syncs. */
   readonly freshnessTable: ITable;
   readonly opsTopic: ITopic;
 }

@@ -1,4 +1,4 @@
-// Test doubles for the control path (the control table and the inspections). No AWS: each fake answers `send(command)` for the real SDK v3 command
+// Test doubles for the control path (the Freshness table and the inspections). No AWS: each fake answers `send(command)` for the real SDK v3 command
 // classes and throws the real SDK v3 error classes, built with their constructors.
 import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
@@ -102,7 +102,7 @@ const evaluate = (item: Item | undefined, expression: string | undefined, values
 type CommandKind = 'Get' | 'Put' | 'Delete' | 'TransactWrite';
 
 /**
- * The control table, 1 item per `pk`, behind a document-client `send`. TransactWrite is all-or-nothing
+ * The Freshness table, 1 item per `pk`, behind a document-client `send`. TransactWrite is all-or-nothing
  * and, like DynamoDB, refuses 2 actions on 1 item. `conditions` records every ConditionExpression sent
  * by a write (each transaction action too), in order.
  */

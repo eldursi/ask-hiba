@@ -1,6 +1,6 @@
 // The importer handlers, switched to the scope run. Both entry points (`gitlab-import.ts`,
 // `confluence-import.ts`) run through their `run` function with the AWS clients replaced by the fake S3 and
-// the fake control table, and the source over a fake `fetch`. Every environment holds exactly the variables
+// the fake Freshness table, and the source over a fake `fetch`. Every environment holds exactly the variables
 // the construct sets, so a body that read another variable would fail here.
 // Covers: the allowlist, secrets, https, read scopes, a scope that cannot be listed, pacing, the log line,
 // no document text in a log, and layering.

@@ -205,7 +205,7 @@ icon("AmazonBedrock", 1608, 456, 36)
 text(1652, 470, ["Embedding model", "Titan Text Embeddings V2", "(embeddingModelArn)"], size=12, weight="first-bold", gap=15)
 service("AmazonSimpleStorageServiceS3Vectors", 1600, 580, ["Amazon S3 Vectors", "vector index"], size=48)
 
-# Control table.
+# Freshness table.
 box(560, 864, 722, 100, stroke="#C925D1", width=2)
 icon("AmazonDynamoDB", 572, 884)
 text(640, 892, ["Amazon DynamoDB FreshnessTable, per source: lock#<source> and source#<source>",

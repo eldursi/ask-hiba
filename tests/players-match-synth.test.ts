@@ -287,6 +287,40 @@ describe('the ops player matches the cost, alarm and feedback constructs', () =>
         alarms.some((id) => id.startsWith(name.replace(/Alarm$/, ''))),
         name,
       ).toBe(true);
-    expect(shown).toContain(`pk=${SPEND_STOP_KEY}`);
+  });
+
+  it('shows the Spend stop item exactly as the cost guard reads it and the budget watcher writes it', () => {
+    // Source text is read because the item shape has no runtime link to the player text.
+    const guard = readFileSync(repoPath('src/implementations/dynamo/dynamo-cost-guard.ts'), 'utf8');
+    const watcher = readFileSync(repoPath('infra/lambdas/budget-watcher/index.ts'), 'utf8');
+    expect(guard).toContain('Key: { pk: SPEND_STOP_KEY }, ConsistentRead: true');
+    expect(guard).toContain('out?.Item?.engaged');
+    expect(watcher).toMatch(/pk: SPEND_STOP_KEY,\s+engaged: true,/);
+    // The table is FreshnessTable, keyed by the string attribute `pk`.
+    const freshness = Object.values(template.findResources('AWS::DynamoDB::Table')).find((r) =>
+      JSON.stringify(r.Properties).includes('"pk"'),
+    );
+    expect(freshness, 'the FreshnessTable keyed by pk').toBeDefined();
+    expect(freshness!.Properties.KeySchema).toEqual([{ AttributeName: 'pk', KeyType: 'HASH' }]);
+
+    const lines = texts(ops, ['data'])
+      .flatMap((t) => t.split('\n'))
+      .filter((l) => l.includes(SPEND_STOP_KEY));
+    const read = new RegExp(
+      `^GetItem pk=${SPEND_STOP_KEY}, ConsistentRead → (absent|\\{"pk":"${SPEND_STOP_KEY}","engaged":true\\})$`,
+    );
+    const write = `PutItem pk=${SPEND_STOP_KEY} engaged=true`;
+    for (const l of lines) expect(read.test(l) || l === write, `Spend stop line: ${l}`).toBe(true);
+    expect(
+      lines.some((l) => l === write),
+      'a PutItem line',
+    ).toBe(true);
+    expect(
+      lines.some((l) => read.test(l)),
+      'a GetItem line',
+    ).toBe(true);
+    const prose = texts(ops, ['what']).join('\n');
+    expect(prose).toContain('Spend stop item to FreshnessTable');
+    expect(prose).toContain('Spend stop item in FreshnessTable');
   });
 });

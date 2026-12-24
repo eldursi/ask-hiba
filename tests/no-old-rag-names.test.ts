@@ -36,6 +36,7 @@ const ALLOWED_IN_FILE: Record<string, readonly string[]> = {
   'tests/no-rag-names.test.ts': ['rag (request|upstream)', 'no old rag names', 'or rag log message'], // the narrower guard names the old log wording it bans
   'docs/when-you-change-something.md': ['old `rag` name forms'], // says what this test looks for
   'docs/system/status-and-risks.md': [...LEGACY_STACKS, 'rag-s3v-kb'], // open risk; the old dev Knowledge Base
+  'tests/anim-labels-match-code.test.ts': ['RagFlow'], // the deck component RagFlow.vue (RAG pipeline), under presentation/, which this test skips
 };
 
 const THIS_FILE = 'tests/no-old-rag-names.test.ts';

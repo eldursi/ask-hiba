@@ -115,7 +115,7 @@ describe('architecture: the deployed ownership expiries are IMPORT_LOCK and INDE
       INDEX_OWNERSHIP_SECONDS: String(INDEX_LOCK.toSeconds()),
       DRAIN_SECONDS: String(SYNC_TIMING.drainWait.toSeconds()),
     });
-    expect(owners[0].FRESHNESS_TABLE_NAME, 'ownership expiries without a control table').toBeDefined();
+    expect(owners[0].FRESHNESS_TABLE_NAME, 'ownership expiries without a Freshness table').toBeDefined();
     expect(vars.filter((v) => v.SOURCE_LOCK_SECONDS !== undefined)).toEqual([]);
   });
 });

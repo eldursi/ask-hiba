@@ -42,9 +42,9 @@ describe('architecture: /query IAM + Guardrail', () => {
     const queryRole = Object.entries(t.findResources('AWS::IAM::Policy'))
       .filter(([id]) => id.startsWith('QueryApiQueryFn'))
       .flatMap(([, p]) => (p as any).Properties.PolicyDocument.Statement as any[]);
-    const onStateTable = queryRole.filter((s) => JSON.stringify(s.Resource).includes('FreshnessTable'));
+    const onFreshnessTable = queryRole.filter((s) => JSON.stringify(s.Resource).includes('FreshnessTable'));
     const keysOf = (action: string) =>
-      onStateTable
+      onFreshnessTable
         .filter((s) => [s.Action].flat().includes(action))
         .map((s) => ({
           keys: Object.values(s.Condition ?? {})
@@ -61,7 +61,7 @@ describe('architecture: /query IAM + Guardrail', () => {
     expect(keysOf('dynamodb:UpdateItem')).toEqual([
       { keys: ['count#*'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } },
     ]);
-    const actions = new Set(onStateTable.flatMap((s) => [s.Action].flat()));
+    const actions = new Set(onFreshnessTable.flatMap((s) => [s.Action].flat()));
     expect(actions).toEqual(new Set(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem']));
   });
 });

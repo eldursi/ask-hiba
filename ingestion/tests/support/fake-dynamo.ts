@@ -1,4 +1,4 @@
-// A control table that answers the strongly consistent reads of the import path (`GetCommand`). The
+// A Freshness table that answers the strongly consistent reads of the import path (`GetCommand`). The
 // writers of the lock record are outside this suite; the import path only reads it.
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import type { SendClient } from '../../aws/send-client.js';

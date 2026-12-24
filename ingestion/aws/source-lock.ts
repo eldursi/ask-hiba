@@ -104,7 +104,7 @@ const readHeld = (source: string, held: Record<string, unknown>): LockItem => {
   return held as unknown as LockItem;
 };
 
-/** The ownership record of each source on the control table (`lock#<source>`). */
+/** The ownership record of each source on the Freshness table (`lock#<source>`). */
 export class DynamoSourceLock {
   private readonly times?: LockTimes;
 

@@ -91,7 +91,7 @@ post_query() {
 
 # cost_count: today's question counter in the FreshnessTable (0 when no question was asked today).
 cost_count() {
-  aws dynamodb get-item --region "$REGION" --table-name "$STATE_TABLE" --consistent-read \
+  aws dynamodb get-item --region "$REGION" --table-name "$FRESHNESS_TABLE" --consistent-read \
     --key "{\"pk\":{\"S\":\"count#$(date -u +%F)\"}}" --output json 2>/dev/null \
     | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("Item",{}).get("count",{}).get("N","0"))' \
     2>/dev/null || echo -1
@@ -159,7 +159,7 @@ fi
 say "account:  $ACCOUNT"
 API_URL="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$RETRIEVAL_STACK" \
   --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text 2>/dev/null || true)"
-STATE_TABLE="$(stack_resource "$INGESTION_STACK" AWS::DynamoDB::Table FreshnessTable 2>/dev/null || true)"
+FRESHNESS_TABLE="$(stack_resource "$INGESTION_STACK" AWS::DynamoDB::Table FreshnessTable 2>/dev/null || true)"
 QUERY_FN="$(stack_resource "$RETRIEVAL_STACK" AWS::Lambda::Function QueryApiQueryFn 2>/dev/null || true)"
 DAILY_CAP="$(aws lambda get-function-configuration --region "$REGION" --function-name "$QUERY_FN" \
   --query 'Environment.Variables.DAILY_CAP' --output text 2>/dev/null || echo '?')"
@@ -188,7 +188,7 @@ pause
 # ── 3 ───────────────────────────────────────────────────────────────────────
 stage "Same question twice"
 say "This step sends 1 question twice and reads the daily counter after each call."
-note "The response does not show the counter, so the step reads it from the FreshnessTable ($STATE_TABLE)."
+note "The response does not show the counter, so the step reads it from the FreshnessTable ($FRESHNESS_TABLE)."
 C0="$(cost_count)"
 post_query "$OUT_OF_CORPUS_QUESTION" q4a; H1="$HTTP"
 C1="$(cost_count)"
@@ -197,7 +197,7 @@ C2="$(cost_count)"
 say "counter before: $C0, after call 1 (HTTP $H1): $C1, after call 2 (HTTP $H2): $C2"
 say "call 1 spent $((C1 - C0)) question(s); call 2 spent $((C2 - C1)) question(s)."
 if (( C0 < 0 || C1 < 0 || C2 < 0 )); then
-  fail "Same question twice" "could not read the counter in $STATE_TABLE"
+  fail "Same question twice" "could not read the counter in $FRESHNESS_TABLE"
 elif [[ "$H1" != 200 || "$H2" != 200 ]]; then
   fail "Same question twice" "HTTP $H1 and $H2, expected 200 and 200"
 elif (( C1 - C0 >= 1 && C2 - C1 >= 1 )); then

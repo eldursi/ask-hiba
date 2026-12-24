@@ -1,4 +1,4 @@
-// The source record on the control table (ADR-0022, contracts/source-record.contract.json): the
+// The source record on the Freshness table (ADR-0022, contracts/source-record.contract.json): the
 // names, the conditions, the errors and the Last complete sync item. Pure: the DynamoDB calls live in
 // ingestion/aws/source-lock.ts. Attribute names are deliberately NOT DynamoDB reserved words (`owner` is
 // reserved; `lockOwner` is not).
