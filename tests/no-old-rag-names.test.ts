@@ -35,7 +35,7 @@ const ALLOWED_IN_FILE: Record<string, readonly string[]> = {
   'docs/deploy/rename-cutover.md': [...LEGACY_STACKS, 'RagSystem/Query', 'RagCostControl'], // the procedure that deletes the legacy stacks
   'tests/no-rag-names.test.ts': ['rag (request|upstream)', 'no old rag names', 'or rag log message'], // the narrower guard names the old log wording it bans
   'docs/when-you-change-something.md': ['old `rag` name forms'], // says what this test looks for
-  'docs/system/status-and-risks.md': [...LEGACY_STACKS, 'rag-s3v-kb'], // open risk; the old dev Knowledge Base
+  'docs/system/status-and-risks.md': ['rag-s3v-kb'], // open risk; the old dev Knowledge Base
   'tests/anim-labels-match-code.test.ts': ['RagFlow'], // the deck component RagFlow.vue (RAG pipeline), under presentation/, which this test skips
 };
 

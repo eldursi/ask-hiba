@@ -4,13 +4,20 @@ Look up the range and default of every key of `deployment/production.json`, ever
 
 ## The production file
 
-`deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks. The structure check accepts its placeholders; the review and the deploy refuse the required placeholders and half-configured sources before they call CDK.
+`deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks.
 
-The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`, an unknown key, a missing required key and a value outside its range, with an error that names the key.
+The structure check accepts its placeholders. The review and the deploy refuse the required placeholders and half-configured sources before they call CDK.
+
+The structure check refuses 4 kinds of input, each with an error that names the key:
+
+- any key whose name contains `secret`, `token`, `password`, `credential` or `private key`
+- an unknown key
+- a missing required key
+- a value outside its range
 
 ### Top-level keys
 
-All 6 are required, and each has one allowed value or form.
+All 6 are required, and each has one allowed value or form. Each row is 1 key.
 
 | Key | Value |
 |---|---|
@@ -23,13 +30,13 @@ All 6 are required, and each has one allowed value or form.
 
 ### Required context keys
 
-Each key must be in the file. A list can be empty where the table says so.
+Each key must be in the file. A list can be empty where the table says so. Each row is 1 required context key.
 
 | Key | What it does | Example |
 |---|---|---|
 | `modelArn` | The answer model: an `eu.` system inference profile, or a tagged application inference profile, in eu-west-1. A placeholder that contains `replace-me` fails the review. | `"arn:aws:bedrock:eu-west-1:123456789012:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0"` |
 | `embeddingModelArn` | The Knowledge Base embedding model: a foundation-model ARN in eu-west-1 whose output has 1024 dimensions. There is no default in the code. It cannot change in place: a change replaces the Knowledge Base, and every document must be indexed again. | `"arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0"` |
-| `dailyCap` | The org-wide number of questions per UTC day. Each question that passes the Spend stop check counts, including when it ends in a Refusal. A positive integer. | `125` |
+| `dailyCap` | The org-wide number of questions per UTC day. Each question that passes the Spend stop check counts, including when it ends in a refusal. A positive integer. | `125` |
 | `allowedOrigins` | Browser origins that can call the API directly. Keep it empty: Backstage calls the API from its backend. | `[]` |
 | `gitlabProjects` | Full GitLab project paths to import. Empty when GitLab is not a source. | `["acme/platform/handbook"]` |
 | `gitlabBaseUrl` | The root `https` address of the GitLab host, without `/api/v4`. The placeholder `https://gitlab.example.invalid/replace-me` marks GitLab as not a source. | `"https://gitlab.com"` |
@@ -40,7 +47,11 @@ Each key must be in the file. A list can be empty where the table says so.
 | `suppressDeprecated` | `true` leaves documents marked deprecated out of the search ([Importing and indexing](../system/importing-and-indexing.md#how-a-document-becomes-a-retrievable-chunk)). | `true` |
 | `opsAlertEmail` | The email address that `OpsAlerts` sends alarms, sync failure emails and thumbs-down reports to. A `.invalid` or `replace-me` address fails the review. | `"ask-hiba-ops@acme.com"` |
 
-A deploy without the production file, such as a dev deploy, can leave out some of these keys, and the code default then applies. The context keys `rerankCandidates` and `passagesToModel` are not in the production file and apply only with a reranker. The production file sets a reranker (`rerankerModelArn`), so they apply there with their code defaults.
+A deploy without the production file, such as a dev deploy, can leave out some of these keys, and the code default then applies.
+
+The context keys `rerankCandidates` and `passagesToModel` are not in the production file and apply only with a reranker. The production file sets a reranker (`rerankerModelArn`), so they apply there with their code defaults.
+
+Each row in this table is 1 key with its code default.
 
 | Key | Code default |
 |---|---|
@@ -53,7 +64,7 @@ A deploy without the production file, such as a dev deploy, can leave out some o
 
 ### Optional context keys
 
-A key that we leave unset keeps the stack default.
+A key that we leave unset keeps the stack default. Each row is 1 optional key.
 
 | Key | Default | What it does |
 |---|---|---|
@@ -72,7 +83,7 @@ A key that we leave unset keeps the stack default.
 | `generationMaxOutput` | 800 | The most output tokens of a single answer, from 64 to 4096 ([Answering](../system/answering.md#the-question-path-end-to-end)). The CDK context name is `generationMaxTokens`. |
 | `indexWarnAfterHours` | 48 | The index age in hours after which an answer reports the index as stale ([Answering](../system/answering.md#what-the-reader-sees)). A positive integer. |
 | `rerankerModelArn` | unset in the code; `deployment/production.json` and dev (`cdk.json`) set Cohere Rerank 3.5, `cohere.rerank-v3-5:0` | A foundation-model ARN in eu-central-1, the only EU Region with Rerank ([Answering](../system/answering.md#the-question-path-end-to-end)). When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. The synth, a production configuration and the model Region checks (`deploy:review` and `scripts/deploy-dev.sh`) refuse any other Region. |
-| `guardrailTier` | `classic` | `standard` puts the input-output guardrail on the Standard tier, through the EU guardrail profile `eu.guardrail.v1:0`, so its check can run in another EU Region ([Answering](../system/answering.md#the-question-path-end-to-end)). The grounding guardrail is always Standard. |
+| `guardrailTier` | `classic` | `standard` puts the input-output Guardrail on the Standard tier, through the EU Guardrail profile `eu.guardrail.v1:0`, so its check can run in another EU Region ([Answering](../system/answering.md#the-question-path-end-to-end)). The grounding Guardrail is always Standard. |
 
 ### API access
 
@@ -80,26 +91,40 @@ The AWS API accepts requests without credentials. [API access](../system/answeri
 
 ### Backstage settings
 
-The settings are `askHiba.apiBaseUrl` (required, the retrieval stack output whose key starts with `QueryApiEndpoint`) and `askHiba.timeoutMs` (optional); `frontend/packages/backstage-plugin-ask-hiba/README.md` holds the install steps.
+The settings are `askHiba.apiBaseUrl` (required, the retrieval stack output whose key starts with `QueryApiEndpoint`) and `askHiba.timeoutMs` (optional).
+
+`frontend/packages/backstage-plugin-ask-hiba/README.md` holds the install steps.
 
 ### Import rate and concurrency
 
 The key `sourceImport` sets, per source (`gitlab`, `confluence`), how fast the importer calls the source and how many importer calls run at once. Each importer call gets `requestsPerMinute / concurrency`, so a higher concurrency does not raise the rate of the source.
 
-CDK synth refuses a concurrency at which a batch of 25 documents would take longer than the 60 s margin before the duration alarm fires: `requestsPerMinute` must be at least 50 x `concurrency` for GitLab (2 requests per file) and 25 x `concurrency` for Confluence, and `concurrency` cannot exceed 40. Each refusal names the setting.
+CDK synth refuses a concurrency at which a batch of 25 documents would take longer than the 60 s margin before the duration alarm fires. Each refusal names the setting.
+
+- `requestsPerMinute` must be at least 50 x `concurrency` for GitLab (2 requests per file)
+- `requestsPerMinute` must be at least 25 x `concurrency` for Confluence
+- `concurrency` cannot exceed 40
+
+Each row in this table is 1 source with its defaults and limits.
 
 | Source | Default `requestsPerMinute` | Default `concurrency` | Rate needed per unit of concurrency | Highest `concurrency` at the default rate |
 |---|---|---|---|---|
 | GitLab | 200 | 1 | 50 | 4 |
 | Confluence | 300 | 1 | 25 | 12 |
 
-The concurrency is also the importer's reserved Lambda concurrency. Therefore the account limit must be at least 20 + both `concurrency` values + 100, as the Lambda concurrency check in [1. Prepare](prepare.md#check-the-aws-account) shows.
+The concurrency is also the importer's reserved Lambda concurrency. Therefore the account limit must be at least 20 + both `concurrency` values + 100. The Lambda concurrency check in [Prepare the deploy](prepare.md#check-the-aws-account) shows this.
 
 ## Sizing and long lists
 
 ### What one run covers
 
-`ImportSource` starts one child execution per project or space (`concurrency` at a time), looping 15-minute importer calls with no call cap until the 12-hour machine timeout or the 25,000-event history limit. The limits are in [Limits and trade-offs](../system/sync-lock-state-and-limits.md#limits-and-trade-offs). Only changed documents are read, and saved progress in each scope's state file survives a timeout ([How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends)). When `ImportSource` times out, the source stays locked for about 12 h 46 min and the schedules run at 03:00 and 12:00 UTC, so a first import loses about 1 day per timeout. To resume sooner than the next scheduled run, start `ImportSource` by hand once per source, as [Run the first sync](hand-over.md#run-the-first-sync) shows.
+`ImportSource` starts one child execution per project or space (`concurrency` at a time). Each child loops 15-minute importer calls with no call cap until the 12-hour machine timeout or the 25,000-event history limit. The limits are in [Limits and trade-offs](../system/sync-lock-state-and-limits.md#limits-and-trade-offs).
+
+Only changed documents are read, and saved progress in each scope's state file survives a timeout ([How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends)).
+
+When `ImportSource` times out, the source stays locked for the time that [How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends) gives. The schedules run twice a day ([times](../system/importing-and-indexing.md#how-a-sync-starts)), so a first import loses about 1 day per timeout.
+
+To resume sooner than the next scheduled run, start `ImportSource` by hand once per source, as [Run the first sync](hand-over.md#run-the-first-sync) shows.
 
 ??? example "What happens when an importer call fails or times out"
 
@@ -120,13 +145,15 @@ The concurrency is also the importer's reserved Lambda concurrency. Therefore th
 
 ### Long project and space lists
 
-The lists live only in the production deploy file. CDK bundles each list into the importer package as `allowed-projects.json` or `allowed-spaces.json` (bypassing the 4 KB Lambda environment-variable limit), so a list change requires a redeploy. A missing or malformed file fails the importer at start-up (`GitLabImportErrorsAlarm` or `ConfluenceImportErrorsAlarm`) and never falls back to indexing everything.
+The lists live only in the production deploy file. CDK bundles each list into the importer package as `allowed-projects.json` or `allowed-spaces.json` (bypassing the 4 KB Lambda environment-variable limit), so a list change requires a redeploy.
+
+A missing or malformed file fails the importer at start-up (`GitLabImportErrorsAlarm` or `ConfluenceImportErrorsAlarm`) and never falls back to indexing everything.
 
 Synth refuses a list when Step Functions state data passes 200,000 bytes (about 1,145 GitLab paths of 48 characters).
 
 ??? note "State-data byte estimate and sizing commands"
 
-    The estimate is `4096 + (list bytes) + 120 x (entries)`:
+    The estimate is `4096 + (list bytes) + 120 x (entries)`. Each row in this table is 1 list size.
 
     | List size | Fits? |
     |---|---|
@@ -146,6 +173,8 @@ Synth refuses a list when Step Functions state data passes 200,000 bytes (about 
 
 ## Secrets
 
+Each row in this table is 1 secret.
+
 | Logical id | Stack | Holds |
 |---|---|---|
 | `GitlabToken` | `AskHibaIngestionStack` | The GitLab token, filled after the deploy. A dev deploy with the source mock creates both secrets with fake values, which the mock accepts. |
@@ -153,7 +182,7 @@ Synth refuses a list when Step Functions state data passes 200,000 bytes (about 
 
 ## Context keys outside the production file
 
-The production deploy job sets `env` itself; the other keys below apply to code defaults, dev deploys or optional stacks.
+The production deploy job sets `env` itself. The other keys below apply to code defaults, dev deploys or optional stacks. Each row is 1 key.
 
 | Key | What it does |
 |---|---|
@@ -169,7 +198,11 @@ To find where the code reads the query keys and the other keys, read the [Code p
 
 ## What is fixed in the code
 
-These values have no configuration key, and changing one takes a code change and a deploy. Chunking also needs the index rebuilt; see "Cannot change in place" in `AGENTS.md`. The guardrail filters, the citation check and the 6 types of masked personal data (address, password, AWS access key, AWS secret key, card number, UK National Insurance number; `infra/constructs/query-guardrails.ts`) are in [Answering](../system/answering.md) and [AWS resources](../system/aws-resources.md); the refusal texts are in [Chat messages](../system/chat-messages.md).
+These values have no configuration key, and changing one takes a code change and a deploy. Chunking also needs the index rebuilt; see "Cannot change in place" in `AGENTS.md`.
+
+The Guardrail filters, the citation check and the 6 types of masked personal data (address, password, AWS access key, AWS secret key, card number, UK National Insurance number; `infra/constructs/query-guardrails.ts`) are in [Answering](../system/answering.md) and [AWS resources](../system/aws-resources.md). The refusal texts are in [Chat messages](../system/chat-messages.md).
+
+Each row in this table is 1 fixed value with the file that holds it.
 
 | Value | Where it lives |
 |---|---|
@@ -186,6 +219,8 @@ The query function reads 26 environment variables that the retrieval stack write
 
 ### The other functions and scripts
 
+Each row in this table is 1 function or script with the variables it reads.
+
 | Reader | Variables |
 |---|---|
 | Budget watcher | `FRESHNESS_TABLE_NAME`, `BUDGET_TOPIC_ARN`, `EXPECTED_ACCOUNT_ID` |
@@ -200,11 +235,15 @@ The query function reads 26 environment variables that the retrieval stack write
 | `pnpm run eval:draft` | `DRAFT_MODEL_ARN` |
 | `pnpm run eval:live` | `ASK_HIBA_BASE_URL`, `ASK_HIBA_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |
 
-The 2 rate settings of each importer come from `sourceImport.<source>`, which has only these 2 keys. The importer has no path-prefix setting: it imports every `.md` path in a configured project.
+The 2 rate settings of each importer come from `sourceImport.<source>`, which has only these 2 keys.
+
+The importer has no path-prefix setting: it imports every `.md` path in a configured project.
 
 ## Endpoint discovery
 
-The retrieval stack publishes standard String parameters. The Backstage owner reads the query parameter and supplies its URL value as `askHiba.apiBaseUrl`; the plugin does not resolve SSM names. Development branch copies append their deployment suffix to each parameter name.
+The retrieval stack publishes standard String parameters. The Backstage owner reads the query parameter and supplies its URL value as `askHiba.apiBaseUrl`; the plugin does not resolve SSM names.
+
+Development branch copies append their deployment suffix to each parameter name. Each row in this table is 1 parameter.
 
 | Parameter | Value | Availability |
 |---|---|---|

@@ -15,7 +15,7 @@ A second language for ingestion would add a second toolchain, a second test runn
 
 ## Decision
 
-In order to keep one language across the system, we run the ingestion Lambdas on Node.js 24, write them in TypeScript, which the team knows best, and bundle them like every other Lambda in the system.
+We run the ingestion Lambdas on Node.js 24, write them in TypeScript, which the team knows best, and bundle them like every other Lambda in the system, so that the system keeps one language.
 
 We keep all ingestion code in one top-level folder, `ingestion/`. [Code](../system/code.md) lists what each folder owns, and the handlers are the only files that read the process environment.
 

@@ -4,7 +4,7 @@ hide: [toc]
 
 # Alarms
 
-In order to respond to an alarm email, find its id in the table below and do what the row says first. [Failure modes](system/failure-modes.md) lists what each failure returns. The [repo explorer](system/repo-explorer.html#ops) shows how alarms, feedback and cost reach the alert inbox.
+Find the id of the alarm email in the table below and do what the row says first. [Failure modes](system/failure-modes.md) lists what each failure returns. The [repo explorer](system/repo-explorer.html#ops) shows how alarms, feedback and cost reach the alert inbox.
 
 | Alarm | Meaning | What to check or do first |
 |---|---|---|
@@ -28,7 +28,7 @@ In order to respond to an alarm email, find its id in the table below and do wha
 | [`IndexSourceQueueAgeAlarm`](#an-index-request-waits-in-the-queue) | An index request has waited over 1 hour: the consumer is not running. | Read the consumer log and its event source mapping. |
 | [`IndexSourceSourceFreshnessAlarmconfluence`](#a-source-has-no-recent-complete-sync) | Confluence has no verified last complete sync in about 22 hours. | Check the last ImportSource and IndexSource runs. |
 | [`IndexSourceSourceFreshnessAlarmgitlab`](#a-source-has-no-recent-complete-sync) | GitLab has no verified last complete sync in about 22 hours. | Check the last ImportSource and IndexSource runs. |
-| [`IndexSourceTimedOutExecutionsAlarm`](#an-indexsource-run-times-out) | An IndexSource run hit its 24-hour timeout. | Read the source lock section of the operations page. Do not redrive. |
+| [`IndexSourceTimedOutExecutionsAlarm`](#an-indexsource-run-times-out) | An IndexSource run hit its 24-hour timeout. | Read the Source lock section of the operations page. Do not redrive. |
 | [`ObservabilityAuditDeliveryFailedAlarm`](#an-audit-record-cannot-be-written) | The query Lambda could not write an audit record. | Read the log line in the query Lambda's log group. |
 | [`ObservabilityBedrockThrottlesAlarm`](#bedrock-throttles-model-calls) | Bedrock refused 5 or more model calls in 5 minutes for a rate limit. | Check `QueryApiApi5xxAlarm`. |
 | [`ObservabilityCapReachedAlarm`](#the-daily-question-cap-is-spent) | The daily question cap is spent, and every user gets 429 until 00:00 UTC. | Find the senders in the audit log. |
@@ -43,17 +43,27 @@ In order to respond to an alarm email, find its id in the table below and do wha
 
 ## Alarm names, periods and alert emails
 
-In the AWS console, search for the id that the alarm email shows. The console name starts with the stack name (`AskHibaIngestionStack` or `AskHibaRetrievalStack`) and the id from the table, and then continues with a generated hash and a random suffix. An exact-name lookup therefore fails; search for the start of the name. The number of alarms depends on which sources are configured.
+In the AWS console, search for the id that the alarm email shows. The console name starts with the stack name (`AskHibaIngestionStack` or `AskHibaRetrievalStack`) and the id from the table, and then continues with a generated hash and a random suffix.
 
-Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. An alarm returns to `OK` after 1 quiet period of its own length. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
+An exact-name lookup therefore fails; search for the start of the name. The number of alarms depends on which sources are configured.
 
-Every alarm goes to the shared `OpsAlerts` topic in `AskHibaIngestionStack`, which sends alert emails through SNS. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
+Most alarms fire on the first event, which is a count of 1 or more in 5 minutes.
+
+An alarm returns to `OK` after 1 quiet period of its own length. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event.
+
+The alarms on the Budget watcher log lines use a period of 1 minute.
+
+Every alarm goes to the shared `OpsAlerts` topic in `AskHibaIngestionStack`, which sends alert emails through SNS.
+
+Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes.
+
+A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
 ??? example "Step through the alert paths"
 
     <div class="hiba-player" data-player="ops"></div>
 
-In order to notify the team when the retrieval stack fails, CloudWatch alarms watch the API, query Lambda and audit log (10 alarms in the diagram below; the feedback and cost alarms appear in the diagrams under [Feedback emails](#feedback-emails) and in [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
+CloudWatch alarms notify the team when the retrieval stack fails. They watch the API, the query Lambda and the audit log (10 alarms in the diagram below; the feedback and cost alarms appear in the diagrams under [Feedback emails](#feedback-emails) and in [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
 
 ??? example "Alarms of the retrieval stack"
 
@@ -124,7 +134,7 @@ The check is a test `/query` (or `pnpm run quick-check`) that returns HTTP 200 w
 
 ### The Grounding check fails
 
-The [Grounding](glossary.md#answers-and-refusals) check itself fails (`errorKind = grounding/backend-unavailable`), because the grounding guardrail is missing, the `GROUNDING` filter did not run, or `ApplyGuardrail` returned an error. Every answer path then fails with 502, and no answer goes out unchecked.
+The [Grounding](glossary.md#answers-and-refusals) check itself fails (`errorKind = grounding/backend-unavailable`), because the grounding Guardrail is missing, the `GROUNDING` filter did not run, or `ApplyGuardrail` returned an error. Every answer path then fails with 502, and no answer goes out unchecked.
 
 1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Check the query Lambda env `GUARDRAIL_ID` and `GUARDRAIL_VERSION`.
@@ -135,7 +145,7 @@ The check is no new `grounding/backend-unavailable` record.
 
 ### An audit record cannot be written
 
-The query Lambda could not write an audit record, and it logged `audit-delivery-failed`. An answered question then got 502 `audit/backend-unavailable` instead of the answer ([Diagnose a user report](operations.md#diagnose-a-user-report)).
+The query Lambda logged `audit-delivery-failed`. An answered question then got 502 `audit/backend-unavailable` instead of the answer ([Diagnose a user report](operations.md#diagnose-a-user-report)).
 
 1. Read the log line in the query Lambda's log group.
 2. Check that `/ask-hiba/audit-retrieval` exists.
@@ -151,11 +161,11 @@ The alarm fires when the number of refused questions in `refusalAlarmMinutes` (d
 2. Read `steps` in the refused audit records ([Audit record queries](operations.md#audit-record-queries)).
 3. If a deploy came just before, [roll back](operations-change-and-recover.md#roll-back).
 
-`steps` holds the refusal reason, which can sit at any position in the list (`guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`), and `retrievedSources` holds the retrieved keys, scores and a `cited` flag. A single guardrail block fires no alarm ([A refusal with the block text](operations.md#a-refusal-with-the-block-text)). After the fix, a known-answerable question returns `"refused":false` with citations, and refused questions stay below `refusalAlarmCount` for 1 full `refusalAlarmMinutes` window.
+`steps` holds the refusal reason, which can sit at any position in the list (`guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`), and `retrievedSources` holds the retrieved keys, scores and a `cited` flag. A single Guardrail block fires no alarm ([A refusal with the block text](operations.md#a-refusal-with-the-block-text)). After the fix, a known-answerable question returns `"refused":false` with citations, and refused questions stay below `refusalAlarmCount` for 1 full `refusalAlarmMinutes` window.
 
 ### Bedrock throttles model calls
 
-Bedrock refused 5 or more model calls in 5 minutes for a rate limit. The alarm counts every model in the Region, including other workloads.
+The alarm counts every model in the Region, including other workloads.
 
 1. Check `QueryApiApi5xxAlarm`.
 2. If users are affected, compare the load with the Bedrock quotas in Service Quotas.
@@ -164,7 +174,7 @@ Confirm recovery by checking that `AWS/Bedrock` `InvocationThrottles` drops belo
 
 ### The API returns server errors
 
-The API returned 5 or more server errors (HTTP 5xx) in 5 minutes, and users see failed answers.
+Users see failed answers.
 
 1. Read the audit records with `status` 500 to 504 and their `errorKind` ([Audit record queries](operations.md#audit-record-queries)).
 2. If no audit record exists, the Lambda did not run or failed start-up (throttle 500 or cold-start failure 502): read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
@@ -174,7 +184,7 @@ The check is fewer than 5 errors in 5 minutes.
 
 ### The query Lambda fails
 
-The query Lambda failed 5 or more times in 5 minutes. The cause is a crash, a timeout or a start-up configuration error.
+The cause is a crash, a timeout or a start-up configuration error.
 
 1. Read the query Lambda's log.
 2. A start-up error names the missing setting. Fix it and redeploy `AskHibaRetrievalStack`.
@@ -184,7 +194,7 @@ The check is fewer than 5 errors in 5 minutes.
 
 ### All query Lambda instances are busy
 
-All reserved query Lambda instances were busy. API Gateway then returns HTTP 500, so `QueryApiApi5xxAlarm` usually fires too.
+When all reserved query Lambda instances are busy, API Gateway returns HTTP 500, so `QueryApiApi5xxAlarm` usually fires too.
 
 1. Search `/ask-hiba/audit-retrieval` for the senders by `sourceIp` ([Audit record queries](operations.md#audit-record-queries)).
 2. If it is real demand, report it, because more concurrency is a code change.
@@ -193,7 +203,7 @@ The stage burst does not stop a sudden parallel burst; the Backstage backend ret
 
 ### Answers are slow
 
-The slowest 5 % of questions took 20 s or more over 5 minutes, which is 80 % of the query Lambda timeout.
+The threshold of 20 s is 80 % of the query Lambda timeout.
 
 1. Check `ObservabilityBedrockThrottlesAlarm`.
 2. Open an X-Ray trace of a slow request to see which call was slow.
@@ -213,7 +223,11 @@ No alarm covers this failure. The Backstage backend writes the warning "ask-hiba
 | `timeout` | The API did not answer within `askHiba.timeoutMs` (default 35 seconds). | The chat itself stops waiting after 35 seconds, so this value normally appears only when `askHiba.timeoutMs` is set lower. Check that setting, then follow [Answers are slow](#answers-are-slow). |
 | `invalid-body` | Something answered, but the body is not JSON, for example an HTML page from a proxy. | Check that `askHiba.apiBaseUrl` is the API address, and whether a proxy answers in its place. |
 
-The line holds the route and failure type, never the question or the user identity. When the API returns an error as JSON, the backend writes "ask-hiba request forwarded" with the `status` instead. A user who closes the chat or stops a question does not cause this line. After the fix, the log shows "ask-hiba request forwarded" with `status` 200.
+The line holds the route and failure type, never the question or the user identity.
+
+When the API returns an error as JSON, the backend writes "ask-hiba request forwarded" with the `status` instead. A user who closes the chat or stops a question does not cause this line.
+
+After the fix, the log shows "ask-hiba request forwarded" with `status` 200.
 
 ## Cost alarms
 
@@ -228,15 +242,13 @@ The alarm returns to `OK` even while the Spend stop stays engaged. After a manua
 
 ### The Budget watcher fails
 
-The Budget watcher Lambda failed, so a budget breach does not set the Spend stop.
-
 1. Read the Budget watcher's log.
 2. During a breach, set the [Spend stop](operations.md#spend-stop) by hand and read it back as that section describes.
 3. Report the error to the Developer.
 
 ### The Budget watcher cannot read a message
 
-The Budget watcher could not identify a message as a Budgets notification and logged `ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage.
+The Budget watcher logged `ASK_HIBA_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage.
 
 1. Read the log line.
 2. If it was a real breach, set the [Spend stop](operations.md#spend-stop) by hand and read it back as that section describes.
@@ -259,8 +271,6 @@ After fixing the Pipe fault and deleting handled messages from `FeedbackNotifyDl
 To see how each run ends, read [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends).
 
 ### An importer fails
-
-The GitLab or Confluence importer Lambda failed, and the import fails.
 
 1. Read the importer log and the "import failed" email.
 2. Follow the row of its `error` in [Sync failure emails](#sync-failure-emails).
@@ -332,7 +342,7 @@ A Knowledge Base ingestion job could not index 1 or more documents: `number_of_r
      --ingestion-job-id "$JOB_ID" --query 'ingestionJob.[status,statistics,failureReasons]'
    ```
 
-2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `AskHibaIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. The field that holds the reason for each document is not yet known from a deployed system.
+2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `AskHibaIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. The field that holds the reason is not known from a deployed system ([Status and risks](system/status-and-risks.md#alarms)).
 3. If a reason names `identifiers`, stop and report it with the document keys, because code would need to change ([When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy) holds the cause list).
 4. Otherwise fix the document at the source, then [start ImportSource](operations.md#start-a-sync-by-hand).
 
@@ -340,7 +350,7 @@ Confirm the fix on the next sync: `get-ingestion-job` returns `COMPLETE` with `n
 
 ### An ImportSource run times out
 
-An ImportSource run hit its 12-hour timeout. No email went out, because a step function cannot catch its own timeout. Its source lock stays until its expiry plus 960 s.
+An ImportSource run hit its 12-hour timeout. No email went out, because a step function cannot catch its own timeout.
 
 1. Read the last child executions in the run history.
 2. Do not redrive (`SyncNoRedrive` denies redrive; start a new run instead). To see why redrive breaks the fixed lock expiry, read [Limits and trade-offs](system/sync-lock-state-and-limits.md#limits-and-trade-offs).
@@ -349,12 +359,12 @@ The next schedule recovers the lock after its expiry plus the 960 s drain ([When
 
 ### An ImportSource run is stopped
 
-Someone stopped an ImportSource run. Its source lock and the old last complete sync stay.
+Someone stopped an ImportSource run. Its Source lock and the old last complete sync stay.
 
 1. Confirm that the stop was intended.
 2. Stop any child execution that still runs, as step 4 of [Stop the sync](operations.md#stop-the-sync) describes.
 
-The lock recovers after the expiry plus 960 s. Confirm `list-executions --status-filter RUNNING` for Map runs prints nothing.
+The lock recovers after its expiry and the drain ([The Source lock and its recovery](system/sync-lock-state-and-limits.md#the-source-lock-and-its-recovery)). Confirm `list-executions --status-filter RUNNING` for Map runs prints nothing.
 
 ### The schedule cannot start ImportSource
 
@@ -367,7 +377,7 @@ Confirm `ApproximateNumberOfMessages` on `ScheduleDlq` is `0`, and the run from 
 
 ### An IndexSource run times out
 
-An IndexSource run hit its 24-hour timeout. Its ingestion job can still be running, and its source lock stays until the next schedule reads Bedrock.
+An IndexSource run hit its 24-hour timeout. Its ingestion job can still be running, and its Source lock stays until the next schedule reads Bedrock.
 
 1. Read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 2. Do not redrive: redrive is denied.
@@ -376,7 +386,7 @@ Confirm recovery when no Bedrock ingestion job is active and IndexSource ends `"
 
 ### An IndexSource run is stopped
 
-Someone stopped an IndexSource run. Its source lock and the old last complete sync stay, and its ingestion job can still be running.
+Someone stopped an IndexSource run. Its Source lock and the old last complete sync stay, and its ingestion job can still be running.
 
 1. Stop the ingestion job, or leave it: the next schedule skips the source while a job of that source is active.
 
@@ -384,7 +394,7 @@ Confirm with `aws bedrock-agent get-ingestion-job` that the ingestion job has en
 
 ### An index request reaches the dead-letter queue
 
-An index request reached `IndexSourceDlq` because the consumer could not start IndexSource in 5 tries. The import still holds the source lock.
+An index request reached `IndexSourceDlq` because the consumer could not start IndexSource in 5 tries. The import still holds the Source lock.
 
 1. Read the message and the consumer log.
 2. Fix the cause, then follow [Replay an index request](operations.md#replay-an-index-request).
@@ -393,7 +403,7 @@ After replaying and deleting the message from `IndexSourceDlq`, confirm `Approxi
 
 ### An index request waits in the queue
 
-An index request has waited over 1 hour in `IndexSourceRequests`, so the consumer is not running. The import lock expires 45,000 s after the import started.
+An index request has waited over 1 hour in `IndexSourceRequests`, so the consumer is not running. [The Source lock and its recovery](system/sync-lock-state-and-limits.md#the-source-lock-and-its-recovery) gives the import lock expiry.
 
 1. Read the consumer log and its event source mapping, and fix the fault. The waiting requests then run.
 
@@ -443,18 +453,18 @@ In the rows for `StateCorruptError`, `LockLost`, `ScopeOwned`, `AccessDenied` or
 | `ListingUnavailable` | No project or space could be listed, most often a rejected token (HTTP 401). The stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`) fires with it. | Released at once | Read `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log. For 401, replace the token (see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret)), then start ImportSource. |
 | `StateCorruptError` | A state file does not parse, has an unknown shape, or names another scope. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup Lambda, which deletes documents of removed projects or spaces after an import, with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-a-scope-or-a-source), then start ImportSource. |
 | `LockLost` | An importer call or the cleanup found another owner, an expired lock, or the `draining` mark. | Released after the drain, if this run still owns it | Nothing when another run owns the source. Otherwise wait for the next schedule. |
-| `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or the response to an earlier write was lost). | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
-| `AccessDenied` or `NoSuchBucket` | S3 refused a state write before it applied it, in an importer call or in the cleanup when it takes the owner mark of a removed scope. The Lambda role cannot write the Corpus bucket, or the bucket does not exist. The cleanup call fails, and the removed scopes after the failing one wait for the next call. | Released after the drain | Read the importer or cleanup log. Check the Lambda role's S3 permissions on the Corpus bucket and the bucket name in the deployment. The next scheduled import resumes from the state files. |
-| `CorpusWriteRefused` | A conditional write or delete of a document object was refused, and the importer could not adopt the stored bytes (they differ from the new bytes). | Released after the drain | Find the key in the importer log. Check for a second writer on the corpus bucket (a manual upload, an older run). The next call reads the object again; reset the scope if it repeats. |
+| `ScopeOwned` | An importer call or the cleanup found a live Owner mark of another call on the same project or space, or a state write was refused (another writer, or the response to an earlier write was lost). | Released after the drain | Nothing: the Owner mark expires before the next schedule, and the next call reads the state file as it is. |
+| `AccessDenied` or `NoSuchBucket` | S3 refused a state write before it applied it, in an importer call or in the cleanup when it takes the Owner mark of a removed scope. The Lambda role cannot write the Corpus bucket, or the bucket does not exist. The cleanup call fails, and the removed scopes after the failing one wait for the next call. | Released after the drain | Read the importer or cleanup log. Check the Lambda role's S3 permissions on the Corpus bucket and the bucket name in the deployment. The next scheduled import resumes from the state files. |
+| `CorpusWriteRefused` | A conditional write or delete of a document object was refused, and the importer could not adopt the stored bytes (they differ from the new bytes). | Released after the drain | Find the key in the importer log. Check for a second writer on the Corpus bucket (a manual upload, an older run). The next call reads the object again; reset the scope if it repeats. |
 | `ImportRequestInvalid` | An importer call got an invalid event: a source that is not this Lambda's, an owner that does not start with `import#`, or a project or space that is not in the bundled list. | Released after the drain | Read the importer log. A list change needs a redeploy; a call from outside ImportSource is not expected. |
 | `CleanupUnsafe` | Cleanup found a removed project or space whose name overlaps a configured one (one is a `/`-prefix of the other). | Released after the drain | Report it to the Developer with the cleanup Lambda log. The cleanup Lambda has no alarm. |
-| `CleanupDeferred` | Cleanup finished, but it skipped at least 1 removed scope because another call holds a live owner mark on it. Removed content can still sit in the corpus, so no index request is sent. | Released after the drain | Nothing: the next scheduled import cleans the scope after the owner mark expires. |
+| `CleanupDeferred` | Cleanup finished, but it skipped at least 1 removed scope because another call holds a live Owner mark on it. Removed content can still sit in the corpus, so no index request is sent. | Released after the drain | Nothing: the next scheduled import cleans the scope after the Owner mark expires. |
 | `InvalidImportResult` | An importer call or the cleanup returned a result of an unknown shape. | Released (after the drain when an importer call returned it) | Report it to the Developer with the execution history. |
 | A timeout, such as `Sandbox.Timedout`, or another Lambda error | An importer call, the cleanup or the Map failed. The errors alarm of that importer (`GitLabImportErrorsAlarm` or `ConfluenceImportErrorsAlarm`) fires for an importer error. | Released after the drain | Read the importer log, and see [An importer call runs long](#an-importer-call-runs-long). The next run resumes from the state files. |
-| `LockRecordInvalid` | `AcquireSourceLock` found a source lock record that it cannot read: no owner, execution or expiry, a time that is not a time, or an unknown owner. The record is not overwritten and no import starts. Every scheduled import fails the same way until the record is fixed. | The unreadable record stays (the release deletes only a record this run owns) | Follow [A lock record that cannot be read](#a-lock-record-that-cannot-be-read). |
+| `LockRecordInvalid` | `AcquireSourceLock` found a Source lock record that it cannot read: no owner, execution or expiry, a time that is not a time, or an unknown owner. The record is not overwritten and no import starts. Every scheduled import fails the same way until the record is fixed. | The unreadable record stays (the release deletes only a record this run owns) | Follow [A lock record that cannot be read](#a-lock-record-that-cannot-be-read). |
 | An error from `AcquireSourceLock` | The ownership check failed before any import (acceptance Lambda `IndexSourceAcceptFn`). | Released at once, if it was taken | Read the acceptance Lambda log. |
 | An SQS error | `SendIndexRequest` failed after 3 retries. If the message did arrive, an "index failed: `LockLost`" email follows. | Released at once | Check the queue and its permissions. |
-| `error` ends with `(ReleaseSourceLock failed with <error name>: the source lock may still be held)`, after the original error | The import failed for the original error, and the delete of the source lock then failed after its retries. | Kept, unless the delete was applied and only its response was lost. After a drain, the next schedule recovers the lock. Without a drain, it stays until its expiry plus 960 s | Follow the row of the original error. Do not delete the lock (see below). |
+| `error` ends with `(ReleaseSourceLock failed with <error name>: the source lock may still be held)`, after the original error | The import failed for the original error, and the delete of the Source lock then failed after its retries. | Kept, unless the delete was applied and only its response was lost. After a drain, the next schedule recovers the lock. Without a drain, it stays until its expiry plus 960 s | Follow the row of the original error. Do not delete the lock (see below). |
 | `error` ends with `(MarkLockDraining failed with <error name>: the source lock stays held until its expiry plus 960 s)`, after the original error | `MarkLockDraining` failed, so there is no wait and no release. | Kept until expiry plus 960 s | Nothing at once: the sync resumes after that time. Do not delete the lock (see below). |
 
 ### A lock record that cannot be read
@@ -462,7 +472,7 @@ In the rows for `StateCorruptError`, `LockLost`, `ScopeOwned`, `AccessDenied` or
 The code never writes an unreadable time, so report the item to the Developer. The record cannot show who holds the source, so the Owner checks from outside before anyone deletes it:
 
 1. In Step Functions, confirm that no ImportSource or IndexSource execution of that source is running. The command in [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs) lists the running executions of both machines.
-2. In Bedrock, confirm that no ingestion job of the data source of that source is active (`aws bedrock-agent list-ingestion-jobs` for the knowledge base and the data source; no job `STARTING`, `IN_PROGRESS` or `STOPPING`).
+2. In Bedrock, confirm that no ingestion job of the data source of that source is active (`aws bedrock-agent list-ingestion-jobs` for the Knowledge Base and the data source; no job `STARTING`, `IN_PROGRESS` or `STOPPING`).
 3. Read the item (`aws dynamodb get-item` with `--consistent-read`, as on the same page) and note its `lockOwner`.
 4. Delete the item with a condition that `lockOwner` still equals the value you read: `--condition-expression "lockOwner = :o"` with `:o` set to that value. When the item has no `lockOwner`, use `--condition-expression "attribute_not_exists(lockOwner)"`. A refused condition means the record changed: start again at step 1.
 
@@ -489,9 +499,17 @@ A successful commit whose freshness metric failed is not an email. The log has `
 
 ## Feedback emails
 
-The EventBridge Pipe `FeedbackNotify`, which reads the stream of `FeedbackTable`, publishes a message to the `OpsAlerts` topic, which emails the alert address. The Pipe sets no subject, so the email subject is the SNS default, "AWS Notification Message"; a mail rule can match `"report": "thumbs-down"` in the body. Only items with `verdict = down` pass the filter. The body is JSON: `{"report": "thumbs-down", "traceId", "timestamp", "category", "comment"}`. A missing `category` or `comment` is `""`. The email never shows an IP address or the question, and Feedback stores no IP address.
+The EventBridge Pipe `FeedbackNotify`, which reads the stream of `FeedbackTable`, publishes a message to the `OpsAlerts` topic, which emails the alert address.
 
-A repeated thumbs-down on the same answer sends another email. There is no daily cap. To read the full report, open `FeedbackTable` in the console and get the item `pk = <traceId>`. To read the question, search `/ask-hiba/audit-retrieval` for the `traceId`, as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
+The Pipe sets no subject, so the email subject is the SNS default, "AWS Notification Message"; a mail rule can match `"report": "thumbs-down"` in the body.
+
+Only items with `verdict = down` pass the filter. The body is JSON: `{"report": "thumbs-down", "traceId", "timestamp", "category", "comment"}`. A missing `category` or `comment` is `""`.
+
+The email never shows an IP address or the question, and Feedback stores no IP address.
+
+A repeated thumbs-down on the same answer sends another email. There is no daily cap.
+
+To read the full report, open `FeedbackTable` in the console and get the item `pk = <traceId>`. To read the question, search `/ask-hiba/audit-retrieval` for the `traceId`, as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
 
 A record that cannot be delivered goes to `FeedbackNotifyDlq` ([A thumbs-down email is lost](#a-thumbs-down-email-is-lost)). The Pipe writes errors to its own log group at level `ERROR`, without the record, so no comment text goes into logs.
 

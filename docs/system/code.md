@@ -28,9 +28,11 @@ The application code that holds the rules knows nothing about AWS. It calls AWS 
 
 An interface to an outside service has 1 production implementation and a fake for the tests in `src/implementations/fake/`. We call an interface swappable only when it has 2 production implementations ([ADR-0012](../adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md)), and no interface meets that rule. A replacement of an interface is one new file plus one line in the wiring file (a second generation path also needs a switch there), and `modules/` and `core/` do not change. The retriever inside `AnswerGeneration` is a function type, `Retriever`, in `retriever.ts`: it has 1 production function, `hybridRetriever`, and no fake, so the rule above does not apply to it.
 
+Each row names an interface, its method and its production implementation:
+
 | Interface | Method | Production implementation |
 |---|---|---|
-| `AnswerGeneration` | `generate(question, history)` → `Draft` (answer text, Evidence and retrieved sources for `AnswerPolicy.finalise`) | `ConverseGeneration` |
+| `AnswerGeneration` | `generate(question, history)` → `Draft` (answer text, evidence and retrieved sources for `AnswerPolicy.finalise`) | `ConverseGeneration` |
 | `CostGuard` | `authorizeAnswer()` → `Result<void, CostGuardError>`: checks the Spend stop and counts 1 question against the Daily question cap | `DynamoCostGuard` |
 | `FreshnessCheck` | `readIndex()` → the index age and an optional `readError` | `DynamoFreshnessCheck` |
 | `Grounding` | `check(question, answerText, evidenceText)` | `GuardrailsGrounding` |
@@ -38,6 +40,8 @@ An interface to an outside service has 1 production implementation and a fake fo
 | `AuditLog` | `recordQuery(event)`: source IP, time, Question text, outcome, status, error kind | `CloudWatchAuditLog` |
 | `Feedback` | stores 1 verdict per answer | `DynamoFeedback` |
 | `ConversationStore` | `recent(sessionId)`, `save(sessionId, turns)` | `DynamoConversationStore` |
+
+Each row names a part of the interfaces and its exact name:
 
 | What | Exact name |
 |---|---|
@@ -54,6 +58,8 @@ Only the wiring file names the concrete implementations. It wires the query Lamb
 
 The feedback email has no code in `src/`. Instead, an EventBridge Pipe reads the feedback table's stream and sends the email.
 
+Each row names a part of the wiring and its exact name:
+
 | What | Exact name |
 |---|---|
 | Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ answerPath, auditLog, feedback, trustedOrigins }`, and declares `ProductionApp` |
@@ -64,6 +70,8 @@ The feedback email has no code in `src/`. Instead, an EventBridge Pipe reads the
 ### How errors are returned
 
 Every interface that can fail returns a `Promise` of a `Result`, and the errors are discriminated unions, so nothing throws across a module boundary. The index age read is the one exception: it returns the index status and an optional read failure, because a failed read still answers. The serving layer maps every error kind, the `kind` value that names each error, to an HTTP status and a message in one table, and the compiler checks that the table lists every kind.
+
+Each row names a part of the error handling and its exact name:
 
 | What | Exact name |
 |---|---|
@@ -87,6 +95,8 @@ The configured-source list and the embedding model ARN are not imports: both sta
 
 Ingestion never depends on retrieval.
 
+Each row names a part of the 2 stacks and its exact name:
+
 | What | Exact name |
 |---|---|
 | The 2 stacks | `infra/ingestion-stack.ts` (`AskHibaIngestionStack`), `infra/retrieval-stack.ts` (`AskHibaRetrievalStack`); the 4 imported values: `RetrievalStackProps` |
@@ -95,11 +105,11 @@ Ingestion never depends on retrieval.
 
 ## What each folder owns
 
-The source, ingestion, infrastructure, frontend, evaluation and test folders each have their own `AGENTS.md`. The [repo explorer](repo-explorer.html) describes each file.
+The source, ingestion, infrastructure, frontend, evaluation and test folders each have their own `AGENTS.md`. The [repo explorer](repo-explorer.html) describes each file. Each row below names a folder and what it owns:
 
 | Folder | What it owns |
 |---|---|
-| `src/core/` | The domain words and rules with no AWS: `Result`, the entities, the error union, `assertNever`, the passage header line (`passage-header.ts`) and the helper that puts steps in front of a Draft's steps (`prepend-draft-steps.ts`) |
+| `src/core/` | The domain words and rules with no AWS: `Result`, the entities, the error union, `assertNever`, the passage header line (`passage-header.ts`) and the helper that puts steps in front of a draft's steps (`prepend-draft-steps.ts`) |
 | `src/modules/` | The application: the answer path, the Answer policy, the conversation, the request handlers and the interfaces |
 | `src/implementations/` | The AWS code, 1 folder per service (`bedrock`, `s3vectors`, `dynamo`, `cloudwatch`, `serving`), plus `fake` and `test-support` |
 | `src/compose.ts` | The wiring file |
@@ -122,7 +132,7 @@ In dev, a source mock (one HTTP API and one Lambda with fixed data, plus 2 fake 
 
 The core (`core/`) sits in the middle, the interfaces (`src/modules/interfaces`) around it and the implementations (`src/implementations`) outside, and every arrow reads as "depends on". The rules behind these dependencies are in [The shape of the code](#the-shape-of-the-code).
 
-### Who depends on whom: the API entry, the wiring file and the application
+### Who depends on whom
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -257,7 +267,7 @@ graph LR
 
 ### The query Lambda's wiring file names the implementations
 
-In tests, a separate file, `tests/support/fake-answer-path.ts`, builds the answer path from 5 of the fakes, including the Conversation store, so no AWS call is made. The other 3 fakes (audit log, feedback and Non-answer check) are used directly by unit tests.
+In tests, a separate file, `tests/support/fake-answer-path.ts`, builds the answer path from 5 of the fakes, including the conversation store, so no AWS call is made. The other 3 fakes (audit log, feedback and Non-answer check) are used directly by unit tests.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 30, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -310,20 +320,20 @@ graph LR
 
 ## The rules that tests check
 
-These 6 rules must always hold, and a test checks each one.
+These 6 rules must always hold, and a test checks each one:
 
 | Invariant | Rule | Evidence |
 |---|---|---|
-| C1, citation integrity | Every ResponseCitation points to a passage that is really in the Evidence, and an answer whose citations resolve to nothing is refused. | Requirement ANS-5 in [Requirements](requirements.md#answering) |
-| G1, grounding | An Answer passes the Grounding check or is refused. The check only blocks and never edits the Answer. It runs once, after generation, with all 3 inputs: source, query and answer. The in-call guardrail checks the input and personal data only, and it is not a grounding check. The threshold is provisional. | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; [ADR-0008](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
-| R1, refusal | When the Evidence is not enough, the system says "I couldn't find an answer to this in the docs." instead of guessing, and writes the reason to the audit log as a Step. A non-answer shows the model's reply and counts as refused. A question that the input guardrail blocks gets "I can't help with this request." and also counts as refused. | `AnswerPolicy.finalise` |
-| F1, freshness | A deleted document stops being cited only after a successful Ingestion job; until then, old vectors can still appear in answers. For urgent removal, use the [withdrawal procedure](../operations.md#withdrawn-content), and use the Spend stop when every answer must stop at once. A stale or unreadable index still answers, the response reports the index age and completeness, and the audit record keeps a failed status read. | [ADR-0027](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |
-| I1, incremental ingestion | The importers write an S3 object only when a SHA check shows that its content changed, so we never start a re-embed of an unchanged document. How fast the Knowledge Base stops returning a deleted document is AWS behaviour, and we do not guarantee it. | `ingestion/core/scope-run.ts`; deletion speed is left out by decision in [Requirements](requirements.md#left-out-by-decision) |
+| C1, citation integrity | Every ResponseCitation points to a passage that is really in the evidence, and an answer whose citations resolve to nothing is refused. | Requirement ANS-5 in [Requirements](requirements.md#answering) |
+| G1, grounding | An answer passes the Grounding check or is refused. The check only blocks and never edits the answer. It runs once, after generation, with all 3 inputs: source, query and answer. The in-call Guardrail checks the input and personal data only, and it is not a Grounding check. The threshold is provisional. | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; [ADR-0008](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
+| R1, refusal | When the evidence is not enough, the system says "I couldn't find an answer to this in the docs." instead of guessing, and writes the reason to the audit log as a step. A non-answer shows the model's reply and counts as refused. A question that the input Guardrail blocks gets "I can't help with this request." and also counts as refused. | `AnswerPolicy.finalise` |
+| F1, freshness | A deleted document stops being cited only after a successful ingestion job; until then, old vectors can still appear in answers. For urgent removal, use the [withdrawal procedure](../operations.md#withdrawn-content), and use the Spend stop when every answer must stop at once. A stale or unreadable index still answers, the response reports the index age and completeness, and the audit record keeps a failed status read. | [ADR-0027](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |
+| I1, incremental ingestion | The importers write an S3 object only when a SHA check shows that its content changed, so we never start a re-embed of an unchanged document. How fast the Knowledge Base stops returning a deleted document is AWS behaviour, and we do not guarantee it. | `ingestion/core/scope-run.ts`; deletion speed is listed under [Not built by decision](requirements.md#not-built-by-decision) in Requirements |
 | B1, budget | The org-wide daily question cap cannot be exceeded. It is an atomic counter, not a cost estimate per call. | Context `dailyCap`; [ADR-0007](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
 ## Where each glossary term is built
 
-The [AWS architecture](architecture.md) page shows the question and sync paths across the AWS services.
+The [AWS architecture](architecture.md) page shows the question and sync paths across the AWS services, and the [code tour](code-tour.md) follows 1 question through the code layer by layer. Each row below names a glossary term and the code that builds it:
 
 | Term | Built by |
 |---|---|
@@ -350,7 +360,7 @@ The [AWS architecture](architecture.md) page shows the question and sync paths a
 | Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
 | Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` |
 | Session id | `sessionId` in the response, header `x-ask-hiba-session-id`; audit hashing in `src/modules/serving/session-hash.ts`; audit field `sessionHash` |
-| Guardrail | the guardrail with the config key `inputOutputGuardrail` (environment variables `IO_GUARDRAIL_ID` and `IO_GUARDRAIL_VERSION`), sent in the `Converse` call by `ConverseGeneration` |
+| Guardrail | the Guardrail with the config key `inputOutputGuardrail` (environment variables `IO_GUARDRAIL_ID` and `IO_GUARDRAIL_VERSION`), sent in the `Converse` call by `ConverseGeneration` |
 | Audit record | Log group `/ask-hiba/audit-retrieval`; `toAuditRecord`; types `Step` and `RetrievedSource`; fields `steps`, `retrievedSources`, `indexReadError` |
 | Trace id | `traceId` in the `/query` response and in `POST /feedback` |
 | Feedback | `POST /feedback` (`src/modules/serving/feedback-handler.ts`); the Pipe `FeedbackNotify` |
@@ -369,7 +379,9 @@ The query Lambda reads every setting through one reader, which lists each variab
 
 At cold start, 15 variables are required. Synth runs without `MODEL_ARN`, but a cold start fails. The other 11 are optional: an empty `FRESHNESS_REQUIRED_SOURCES` means no source.
 
-The `groundingThreshold` and `guardrailTier` context keys have no variable of their own: they change a guardrail, and the stack passes the new guardrail version. The embedding model setting also replaces the Knowledge Base, because the embedding model cannot change in place.
+The `groundingThreshold` and `guardrailTier` context keys have no variable of their own: they change a Guardrail, and the stack passes the new Guardrail version. The embedding model setting also replaces the Knowledge Base, because the embedding model cannot change in place.
+
+Each row names a part of the settings and its exact name:
 
 | What | Exact name |
 |---|---|

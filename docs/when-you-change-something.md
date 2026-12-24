@@ -1,8 +1,10 @@
 # When you change something
 
-In order to keep the docs in line with the code, update the files that each row below names for the kind of change you made, and run the test that checks it. The rules for a folder are in its `AGENTS.md`.
+Update the files and run the test that the row for your change names. The rules for a folder are in its `AGENTS.md`.
 
 ## Where to change the code
+
+Each row names a change, the files to edit and the test that checks the change:
 
 | I want to… | File | Test that checks it |
 |---|---|---|
@@ -25,11 +27,11 @@ In order to keep the docs in line with the code, update the files that each row 
 
 ## Update a dependency
 
-To update a dependency, we run `pnpm update <package>` in the install root that declares it (the repository root, or `frontend/`), and commit the changed lock file. pnpm applies the 7-day release age, so it picks the newest release that is at least 7 days old. A new package needs the Owner's approval. Then we run the [green checkpoint](developer-getting-started.md#run-the-green-checkpoint) (with the frontend checks for a frontend package) and `pnpm audit --prod --audit-level=high` in the changed root, as the `dependency-audit` CI job does.
+To update a dependency, run `pnpm update <package>` in the install root that declares it (the repository root, or `frontend/`), and commit the changed lock file. pnpm applies the 7-day release age, so it picks the newest release that is at least 7 days old. A new package needs the Owner's approval. Then run the [green checkpoint](developer-getting-started.md#run-the-green-checkpoint) (with the frontend checks for a frontend package) and `pnpm audit --prod --audit-level=high` in the changed root, as the `dependency-audit` CI job does.
 
 ### Maintain vendored assets
 
-We store 2 third-party assets in the repository, because the docs must render offline and behind a firewall. `pnpm audit` cannot see them, and a refresh is a manual copy.
+We store 2 third-party assets in the repository, because the docs must render offline and behind a firewall. `pnpm audit` cannot see them, and a refresh is a manual copy. Each row below names an asset, its version and how it loads or refreshes:
 
 | Asset | Version | Detail |
 |---|---|---|
@@ -52,7 +54,7 @@ Where a test checks the update, it fails when you forget a page. After the updat
 | Rename the service or a name prefix (stack, construct, header, environment variable, package) | Every tracked file that uses the old name form, including docs and tests. | `tests/no-old-rag-names.test.ts` scans every tracked file for the old `rag` name forms; extend its patterns for a new rename. |
 | Change a step, message, status or alarm on the question, sync or alarm path | The matching steps in the step-by-step view for a question, a sync or an alarm in `docs/javascripts/players.js`. | No check: you must remember. |
 | Add, rename or remove an alarm | Its row and its section in the [alarms page](RUNBOOK.md). | `tests/architecture/alarm-names.architecture.test.ts` (each alarm id has a row on the alarms page). |
-| Add or change a setting | Its row in the [configuration reference](deploy/configuration-reference.md). A query Lambda setting also needs its row in `contracts/query-settings.ts`. A production setting the Owner chooses also needs [1. Prepare](deploy/prepare.md). | `tests/architecture/env-contract.architecture.test.ts` and `contracts/query-settings.test.ts` for the code; `tests/doc-drift.test.ts` checks `configuration-reference.md` keys and query defaults. |
+| Add or change a setting | Its row in the [configuration reference](deploy/configuration-reference.md). A query Lambda setting also needs its row in `contracts/query-settings.ts`. A production setting the Owner chooses also needs [Prepare the deploy](deploy/prepare.md). | `tests/architecture/env-contract.architecture.test.ts` and `contracts/query-settings.test.ts` for the code; `tests/doc-drift.test.ts` checks `configuration-reference.md` keys and query defaults. |
 | Change a message a user sees | [Chat messages and when they show](system/chat-messages.md), the page that lists the wording, and its screenshot in `docs/assets/chat-messages/` when the change is visible. The [glossary](glossary.md) when the message is a defined term, such as the refusal text. | The frontend tests check the text in the code. No test checks the page. |
 | Change a limit or a default | The page that owns that fact, and each page that the table [Where each fact is written](#where-each-fact-is-written) names for it. Then search the repo for the old value in case a copy was added. | Sync hours, CI jobs, and `configuration-reference.md` keys and query defaults are checked (`tests/doc-drift.test.ts`). Other values: no check. |
 | Add a docs page | A menu entry in `mkdocs.yml`, a link in its section under All pages on the [docs home](index.md), and at least one link from another page. | `tests/docs-site-links.test.ts` (menu, docs home and inbound link) |
@@ -74,7 +76,7 @@ Each fact has one home page ([Writing style](writing-style.md#pages-and-links)).
 | The freshness alarm window of about 22 hours | [Alarms](RUNBOOK.md#a-source-has-no-recent-complete-sync) | `FRESHNESS_ALARM_WINDOW_HOURS` in `infra/constructs/sync-timing.ts`, derived from `SYNC_SCHEDULE_HOURS_UTC` and `HEALTHY_RUN_HOURS` |
 | Import rates, the default concurrency and its cap | [Configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) | `SOURCE_IMPORT_DEFAULTS`, `MAX_IMPORT_CONCURRENCY` in `infra/source-import-settings.ts` |
 | Code defaults of the query settings, the budgets and the alarm settings | [Configuration reference](deploy/configuration-reference.md) | `contracts/query-settings.ts`, `infra/config.ts` |
-| Production values: the daily cap, the grounding threshold, the budgets | [1. Prepare](deploy/prepare.md#fill-the-deployment-file) | `deployment/production.json` |
+| Production values: the daily cap, the grounding threshold, the budgets | [Prepare the deploy](deploy/prepare.md#fill-the-deployment-file) | `deployment/production.json` |
 | The Cost Anomaly alert amount | [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) | `infra/constructs/cost-control-construct.ts` |
 | Question path limits: stage throttle, reserved slots, Lambda timeout, question length, the Backstage limits and deadline | [Question path reference](system/question-path-reference.md#limits-on-the-question-path) | `infra/constructs/query-api-construct.ts`, `src/modules/serving/query-handler.ts`, `frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts` |
 | Retention of logs, feedback, conversations, queues and old S3 versions | [Personal data and retention](system/data-flow-inventory.md) | the stacks and `src/implementations/dynamo/` |
@@ -86,20 +88,20 @@ Each fact has one home page ([Writing style](writing-style.md#pages-and-links)).
 | The wording of every chat message | [Chat messages](system/chat-messages.md) | `frontend/packages/backstage-plugin-ask-hiba/src/chat/`, `src/modules/answering/answer-policy.ts` |
 | What works in a live account and what is outstanding | [Status and risks](system/status-and-risks.md) | none |
 | Cost control failures and their gaps | [Cost](system/cost.md#what-the-limits-do-not-cover) | `infra/constructs/cost-control-construct.ts` |
-| The probe commands and their R ids | [Probe recipes](probe-recipes.md) | none |
+| The failure test commands and their R ids | [Test failures in dev](failure-tests.md) | none |
 
-These facts are also written on other pages on purpose, because a step, a quoted output, a calculation or a wait needs the value. When you change one, update the home page and every page in the last column.
+These facts are also written on other pages on purpose, because a step, a quoted output, a calculation or a wait needs the value. When you change one, update the home page and every page in the last column:
 
 | Fact | Also stated on, and why |
 |---|---|
-| The sync schedule hours | [AWS architecture](system/architecture.md#how-a-sync-keeps-the-index-up-to-date), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the sync resumes), [Importing and indexing](system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
-| Sync timing | [Alarms](RUNBOOK.md), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the lock frees), [Sync machines](system/sync-machines.md#sync-machines-state-by-state) (state labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
-| Import rates and the highest concurrency | [1. Prepare](deploy/prepare.md); [Failure modes: document path](system/failure-modes-document-path.md). |
+| The sync schedule hours | [AWS architecture](system/architecture.md#how-a-sync-keeps-the-index-up-to-date), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes of the document path](system/failure-modes-document-path.md) (when the sync resumes), [Importing and indexing](system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
+| Sync timing | [Alarms](RUNBOOK.md), [Operations](operations.md) and [Failure modes of the document path](system/failure-modes-document-path.md) (when the lock frees), [Sync machines](system/sync-machines.md#sync-machines-state-by-state) (state labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
+| Import rates and the highest concurrency | [Prepare the deploy](deploy/prepare.md); [Failure modes of the document path](system/failure-modes-document-path.md). |
 | Daily cap code default 40 | [Update the dev account](deploy-dev-from-a-laptop.md) and `scripts/quick-check.mjs`, which prints it. |
 | Grounding threshold 0.6 | [Update the dev account](deploy-dev-from-a-laptop.md) and [Set up a new dev account](new-dev-account.md) (the `--context` flag); [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md). |
 | Production cap 125 and budget 263 USD; conversation window 6; 20 passages and 100 Rerank candidates; temperature 0.2 and 800 output tokens; 512 tokens per chunk; 4,000 characters; 25 s | [Cost](system/cost.md) (the cost calculation). |
-| The reranker model (home: [Configuration reference](deploy/configuration-reference.md), the `rerankerModelArn` row) | [1. Prepare](deploy/prepare.md), [Set up a new dev account](new-dev-account.md) and [Cost](system/cost.md) (the Rerank price row). |
-| Budget defaults 84 and 20 USD; the budget rules: monthly (`dailyCap` × 30 × 0.07 USD, keep 84 if ≤ 84) and daily (`dailyCap` × 0.07 USD, keep 20 if ≤ 20) (home: [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)) | [1. Prepare](deploy/prepare.md) (the Owner computes production budgets); [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md). |
+| The reranker model (home: [Configuration reference](deploy/configuration-reference.md), the `rerankerModelArn` row) | [Prepare the deploy](deploy/prepare.md), [Set up a new dev account](new-dev-account.md) and [Cost](system/cost.md) (the Rerank price row). |
+| Budget defaults 84 and 20 USD; the budget rules: monthly (`dailyCap` × 30 × 0.07 USD, keep 84 if ≤ 84) and daily (`dailyCap` × 0.07 USD, keep 20 if ≤ 20) (home: [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)) | [Prepare the deploy](deploy/prepare.md) (the Owner computes production budgets); [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md). |
 
 ## Update the repo explorer and walkthrough players
 
@@ -107,6 +109,8 @@ The [repo explorer](system/repo-explorer.html) is generated from `map.json`, `co
 
 - `map.json` holds the Files tab. Each entry has a `path`, a `type` (`file` or `folder`), a `summary`, `details` and a `key` list of symbols (or test titles, or headings for a Markdown file) that occur in that file.
 - `code-path-map.json` holds the Code path map tab. Each citation names a file and an anchor string that must occur on exactly 1 line of that file.
+
+Each row names what you change, the file to edit and whether a rebuild is needed:
 
 | What you want to change | File to edit | Rebuild needed |
 |---|---|---|
@@ -130,6 +134,8 @@ The pre-commit hook (`scripts/git-hooks/pre-commit`, installed by `pnpm install`
 ## Where a new page goes
 
 A new page goes in the menu section whose readers ask its question (the menu entry, docs home link and inbound link are in the table above).
+
+Each row names a menu section and the readers whose question a page there answers:
 
 | Section | The page answers a question of |
 |---|---|

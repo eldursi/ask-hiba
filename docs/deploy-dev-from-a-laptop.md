@@ -3,13 +3,13 @@
 !!! warning "Dev accounts only"
     A laptop deploys to a dev account only. Never deploy to the production account from a laptop: a production deploy starts at the [deployment guide](deployer-guide.md).
 
-In order to update a dev AWS account from a laptop, a developer or a coding agent deploys the new code, tests it and, when a deploy goes wrong, recovers the account. Use it after the first deploy, when the account already holds the ingestion stack, `AskHibaIngestionStack`, and the answering stack, `AskHibaRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
+A Developer or a coding agent updates a dev AWS account from a laptop by deploying the new code, testing it and, when a deploy goes wrong, recovering the account. Use this procedure after the first deploy, when the account already holds the ingestion stack, `AskHibaIngestionStack`, and the answering stack, `AskHibaRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
 
 Run every command from the repo root, in one zsh terminal. If a check fails, stop at that step.
 
 ## Rules that protect the account
 
-In order to keep a laptop from touching anything but the dev stacks, follow these rules in every command here and in [Set up a new dev account](new-dev-account.md).
+Follow these rules in every command here and in [Set up a new dev account](new-dev-account.md), so that a laptop touches only the dev stacks.
 
 - The dev deploy script is the only deploy path. It runs CDK, the AWS tool that builds and deploys the stacks. Do not run `cdk deploy` or `pnpm run deploy:production` yourself, and do not set `GITLAB_CI`.
 - Deploy only `AskHibaIngestionStack` and `AskHibaRetrievalStack`, each with the suffix of your branch copy (see [One copy per branch](#one-copy-per-branch)). The script names them. Never use `--all`.
@@ -19,9 +19,13 @@ In order to keep a laptop from touching anything but the dev stacks, follow thes
 
 ## One copy per branch
 
-In order to let several branches run side by side in 1 dev account, each git branch deploys its own copy of HIBA, with its own stacks, Knowledge Base, vector index, buckets, tables, log groups, guardrails, API and alarms.
+Each git branch deploys its own copy of HIBA, with its own stacks, Knowledge Base, vector index, buckets, tables, log groups, Guardrails, API and alarms, so that several branches run side by side in 1 dev account.
 
-The script `./scripts/deploy-dev.sh` reads the current git branch and turns it into a short suffix of at most 16 characters: lower case letters, digits and single hyphens. When the branch name has other characters or is longer than 16 characters, the suffix ends in a 6-character hash of the full branch name, so `feat/x` and `feat-x` are different copies. The suffix goes after the base name of every fixed name: `AskHibaIngestionStack-<suffix>`, `AskHibaRetrievalStack-<suffix>`, the Knowledge Base `ask-hiba-docs-<suffix>`, the audit log group `/ask-hiba/audit-retrieval-<suffix>`, the query API `ask-hiba-query-api-<suffix>`, the 2 guardrails, the 2 sync machines `AskHibaIngestionStack-<suffix>-import-source` and `AskHibaIngestionStack-<suffix>-index-source`, and the CloudWatch metric namespaces (`AskHiba/Ingestion-<suffix>` and the others). Production has no suffix and keeps its names.
+The script `./scripts/deploy-dev.sh` reads the current git branch and turns it into a short suffix of at most 16 characters: lower case letters, digits and single hyphens.
+
+When the branch name has other characters or is longer than 16 characters, the suffix ends in a 6-character hash of the full branch name, so `feat/x` and `feat-x` are different copies.
+
+The suffix goes after the base name of every fixed name: `AskHibaIngestionStack-<suffix>`, `AskHibaRetrievalStack-<suffix>`, the Knowledge Base `ask-hiba-docs-<suffix>`, the audit log group `/ask-hiba/audit-retrieval-<suffix>`, the query API `ask-hiba-query-api-<suffix>`, the 2 Guardrails, the 2 sync machines `AskHibaIngestionStack-<suffix>-import-source` and `AskHibaIngestionStack-<suffix>-index-source`, and the CloudWatch metric namespaces (`AskHiba/Ingestion-<suffix>` and the others). Production has no suffix and keeps its names.
 
 You can override the name:
 
@@ -49,7 +53,7 @@ What a copy shares and what it costs:
 
 ## Deploy a change
 
-In order to deploy new code to an existing dev account, run the 7 steps below in order.
+To deploy new code to an existing dev account, run the 7 steps below in order.
 
 Each deploy replaces the whole configuration because CDK does not remember earlier `--context` values. `./scripts/deploy-dev.sh` supplies `env`, `modelArn`, `deploymentName` (when a branch suffix is set), `embeddingModelArn` (when `EMBEDDING_MODEL_ARN` is set), `opsAlertEmail` (from `OPS_ALERT_EMAIL`) and `nonAnswerCheckModelArn` (when `NON_ANSWER_CHECK_MODEL_ARN` is set). Pass all remaining settings in `$CTX` on every deploy, because omitting source settings deletes `ImportSource` and `IndexSource`.
 
@@ -71,7 +75,7 @@ The last command prints the 12-digit account id. If CDK later says `Unable to re
 
 ### Set the deploy inputs
 
-In order to pass the alert address to the deploy without typing it, the commands read it from the email subscription of the ops topic, the SNS topic that emails the alert address, and print only `alert email loaded`. The deploy needs it because without it the deploy deletes the alert subscription.
+The commands below read the alert address from the email subscription of the ops topic, the SNS topic that emails the alert address, and print only `alert email loaded`, so that you do not type the address. The deploy needs it because without it the deploy deletes the alert subscription.
 
 ```bash
 export EXPECTED_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
@@ -131,7 +135,7 @@ The last line is `pre-deploy checks: all checks passed`.
 
 ### Preview
 
-In order to see what a deploy would change, the preview runs `cdk diff`, and it changes nothing.
+The preview runs `cdk diff` to show what a deploy would change, and it changes nothing.
 
 ```bash
 ./scripts/deploy-dev.sh $CTX
@@ -160,11 +164,11 @@ The 2 stacks of your copy show `UPDATE_COMPLETE`, or `CREATE_COMPLETE` on a firs
 
 ## Delete a copy
 
-In order to stop paying for a copy whose branch is merged or abandoned, tear down its stacks. Follow "Tear down the dev stacks" in the [operations procedures](operations-change-and-recover.md#tear-down-the-dev-stacks) with the names of the copy: replace `AskHibaIngestionStack` and `AskHibaRetrievalStack` in its commands with `$INGESTION_STACK` and `$RETRIEVAL_STACK`, and add `--context deploymentName=$SUFFIX` to the `cdk destroy` command, so that CDK builds the stacks with the names of the copy. The retrieval stack owns its optional docs bucket. Check that every name you delete ends in your suffix. Never delete the stacks of another branch.
+To stop paying for a copy whose branch is merged or abandoned, tear down its stacks. Follow "Tear down the dev stacks" in the [operations procedures](operations-change-and-recover.md#tear-down-the-dev-stacks) with the names of the copy: replace `AskHibaIngestionStack` and `AskHibaRetrievalStack` in its commands with `$INGESTION_STACK` and `$RETRIEVAL_STACK`, and add `--context deploymentName=$SUFFIX` to the `cdk destroy` command, so that CDK builds the stacks with the names of the copy. The retrieval stack owns its optional docs bucket. Check that every name you delete ends in your suffix. Never delete the stacks of another branch.
 
 ## When a deploy fails on an export in use
 
-In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read; an example is `FreshnessTable` after a key change. The full message is:
+To recover a dev account from a failed deploy, delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read; an example is `FreshnessTable` after a key change. The full message is:
 
 ```text
 Cannot update export AskHibaIngestionStack:ExportsOutputRef<name> as it is in use by AskHibaRetrievalStack
@@ -227,11 +231,11 @@ When `/query` behaves badly after a deploy, redeploy `AskHibaRetrievalStack` fro
 
 ## Test a deployed account
 
-In order to check a deployed dev account, run the quick check after each deploy, and also the Bruno collection and a sync when you changed query or sync code.
+To check a deployed dev account, run the quick check after each deploy, and also the Bruno collection and a sync when you changed query or sync code.
 
 ### Quick check
 
-In order to confirm that the deployed API answers, refuses and accepts feedback correctly, the quick check script, `pnpm run quick-check`, sends requests to `/query` and `/feedback`. It asks 2 questions that count against the daily question cap, so run it once. With the mock, first [run a sync](#run-a-sync), so that the mock pages are in the index.
+The quick check script, `pnpm run quick-check`, sends requests to `/query` and `/feedback` and confirms that the deployed API answers, refuses and accepts feedback correctly. It asks 2 questions that count against the daily question cap, so run it once. With the mock, first [run a sync](#run-a-sync), so that the mock pages are in the index.
 
 1. Set the 2 questions. The default grounded question is about the sample corpus, which the deploy does not upload when a GitLab project or the mock is set. With the mock, use these:
 
@@ -296,13 +300,13 @@ Against the sample corpus, every request passes. Against the dev source mock, al
 
 ### Run a sync
 
-In order to test a sync against a configured source or the dev source mock, start `ImportSource` for each configured source and check both `ImportSource` and `IndexSource` using the commands in [Start a sync by hand](operations.md#start-a-sync-by-hand) (or step 1 of [Run the first sync](deploy/hand-over.md#run-the-first-sync)).
+To test a sync against a configured source or the dev source mock, start `ImportSource` for each configured source and check both `ImportSource` and `IndexSource` using the commands in [Start a sync by hand](operations.md#start-a-sync-by-hand) (or step 1 of [Run the first sync](deploy/hand-over.md#run-the-first-sync)).
 
 Confirm `ImportSource` ends `SUCCEEDED` without `"acquired":false` (a skipped run also prints `SUCCEEDED`) and `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed"`. If either run ends `FAILED`, stop and read the [alarm runbook](RUNBOOK.md).
 
 ### Run the evaluation
 
-In order to score the deployed system, the Evaluation asks every case of the evaluation set to the deployed `/query` and scores the citations and the refusals. It blocks nothing, and each case uses 1 unit of the daily question cap.
+The Evaluation scores the deployed system: it asks every case of the evaluation set to the deployed `/query` and scores the citations and the refusals. It blocks nothing, and each case uses 1 unit of the daily question cap.
 
 1. Use the `ASK_HIBA_BASE_URL` of the quick check, and set `EVAL_OBSERVATIONS_OUT` to the file that keeps the run. The command sets `ASK_HIBA_AUDIT_LOG_GROUP` so that the run reads each audit record too, which needs `logs:FilterLogEvents` on the log group; leave it out to skip that.
 
@@ -322,7 +326,7 @@ The sample cases and pass marks are placeholders; `eval/README.md` describes how
 
 ## Try it with the wizard
 
-In order to test HIBA in the dev account without typing each command, you run the wizard, which goes through the test one stage at a time. Each stage says what it does, runs, shows the lines its result depends on and says PASS or FAIL with the reason. At the end it prints a summary table and the number of questions it spent.
+To test HIBA in the dev account without typing each command, run the wizard, which goes through the test one stage at a time. Each stage says what it does, runs, shows the lines its result depends on and says PASS or FAIL with the reason. At the end it prints a summary table and the number of questions it spent.
 
 Before you start:
 
@@ -340,6 +344,8 @@ The wizard waits for Enter after each stage, and you can stop it at any time wit
 
 Each question the wizard sends uses one unit of the daily question cap that the whole organisation shares, and at the cap the API answers 429 until midnight UTC ([cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Stage 1 shows the cap. A normal run spends 4 questions: 2 in the quick check of stage 2 and 2 in stage 3.
 
+Each row below names a stage, what it does and what PASS means:
+
 | Stage | What it does | PASS means |
 | --- | --- | --- |
 | 1 | Checks who you are signed in as and finds the API address (the output of the retrieval stack of your copy whose key starts with `QueryApiEndpoint`). | You are in account `EXPECTED_ACCOUNT_ID`, and the API address exists. |
@@ -353,7 +359,7 @@ Stages 1 to 5 only read from AWS, apart from the questions they spend and the 1 
 
 ## Publish the docs site to dev
 
-In order to read documentation under the API address, the retrieval stack uploads the built site to a private S3 bucket and API Gateway reads its objects. The flag enables the docs routes; the presence of `site/` alone changes nothing.
+The retrieval stack uploads the built site to a private S3 bucket, and API Gateway reads its objects, so that the documentation is readable under the API address. The flag enables the docs routes; the presence of `site/` alone changes nothing.
 
 1. Build the site. Synth with the flag fails when the build folder is absent.
 

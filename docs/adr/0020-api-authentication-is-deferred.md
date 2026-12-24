@@ -11,7 +11,7 @@ Backstage provides the website sign-in. The chat backend uses the host's user cr
 
 The API indexes employee-readable GitLab and Confluence content. Anyone with its URL can ask questions, read answers and citations, and post feedback. Anyone holding a conversation session ID can continue that conversation. A caller can also exhaust the organisation's shared daily question limit.
 
-Authentication requirements remain undecided. Implementing a shared credential or user-bound session scheme would select part of the trust model before that decision. The existing shared capacity and cost limits bound load and spend, but do not restrict access to indexed content.
+We have not decided the authentication requirements. Implementing a shared credential or user-bound session scheme would select part of the trust model before that decision. The existing shared capacity and cost limits bound load and spend, but do not restrict access to indexed content.
 
 ## Decision
 

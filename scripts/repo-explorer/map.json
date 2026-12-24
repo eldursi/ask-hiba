@@ -1706,7 +1706,7 @@
     "path": "skills/ask-hiba/SKILL.md",
     "type": "file",
     "summary": "Skill that tells a coding agent how to ask the internal docs API and read the cited answer.",
-    "details": "Gives the curl call to POST /query, a table of what each HTTP status means and how to present the answer and its sources. The API address comes from the environment variable ASK_THE_DOCS_URL. It works without API credentials.",
+    "details": "Gives the curl call to POST /query, a table of what each HTTP status means and how to present the answer and its sources. It reads the API address from the SSM parameter /ask-hiba/query-api-url with the AWS profile dunai; the API itself needs no credentials.",
     "key": []
   },
   {
@@ -4645,7 +4645,7 @@
     "path": "docs/system/requirements.md",
     "type": "file",
     "summary": "What the system must do and how well, how we meet each requirement and where it is checked, grouped by theme.",
-    "details": "1 table per theme with the requirement id, the requirement and its target, how we meet it and the test that checks it. Then what is left out by decision and future work.",
+    "details": "1 table per theme with the requirement id, the requirement and its target, how we meet it and the test that checks it. Then what is not built by decision and future work.",
     "key": []
   },
   {
@@ -4768,10 +4768,10 @@
     "key": []
   },
   {
-    "path": "docs/probe-recipes.md",
+    "path": "docs/failure-tests.md",
     "type": "file",
     "summary": "The commands that show a failure on purpose on the dev deployment, and how to restore after each.",
-    "details": "Each recipe has an R id that the failure pages cite. It also holds the deploy and cost probe commands.",
+    "details": "Each failure test has an R id that the failure pages cite. It also holds the deploy and cost check commands.",
     "key": ["R0 Setup", "R1 100-question burst", "Deploy and cost checks"]
   },
   {
@@ -4903,14 +4903,14 @@
   {
     "path": "docs/system/failure-modes-document-path.md",
     "type": "file",
-    "summary": "Lists where the sync can fail (D1 to D7), what it does then, what the Owner sees and how to probe each failure in dev.",
-    "details": "1 section per sync stage, from the schedule to the last complete sync, each ending with a table of reports, probes and gaps.",
+    "summary": "Lists where the sync can fail (D1 to D7), what it does then, what the Owner sees and how to cause each failure in dev with a failure test.",
+    "details": "1 section per sync stage, from the schedule to the last complete sync, each ending with a table of reports, failure tests and gaps.",
     "key": ["How a source run ends", "D2. Source lock", "D6. Index request and ingestion job"]
   },
   {
     "path": "docs/system/failure-modes-question-path.md",
     "type": "file",
-    "summary": "Lists where a question can fail (Q1 to Q10), the status and error kind the reader gets, and how to probe each failure in dev.",
+    "summary": "Lists where a question can fail (Q1 to Q10), the status and error kind the reader gets, and how to cause each failure in dev with a failure test.",
     "details": "1 section per question stage, from the chat client to the response.",
     "key": ["Q5. Cost guard", "Q7. Generation", "Q8. Answer policy"]
   },

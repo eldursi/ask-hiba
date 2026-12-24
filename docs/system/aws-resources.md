@@ -1,8 +1,8 @@
 # AWS resources
 
-We read the resources from the CDK code, not from a deployed account. The [AWS architecture](architecture.md) shows how the services fit together. The [code path map](repo-explorer.html#code-path-map) in the repo explorer shows the code that runs in them.
+HIBA runs on the AWS resources that its CDK code declares in 2 stacks, `AskHibaIngestionStack` and `AskHibaRetrievalStack`. We read the list from the CDK code, not from a deployed account. The [AWS architecture](architecture.md) shows how the services fit together, and the [code path map](repo-explorer.html#code-path-map) in the repo explorer shows the code that runs in them.
 
-The names in this page are the names that the stacks `AskHibaIngestionStack` and `AskHibaRetrievalStack` create. A dev branch copy puts its suffix after the base name of every fixed name, for example `AskHibaIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `ask-hiba-query-api-<suffix>` and `/ask-hiba/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
+The names on this page are the names that the 2 stacks create. A dev branch copy puts its suffix after the base name of every fixed name, for example `AskHibaIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `ask-hiba-query-api-<suffix>` and `/ask-hiba/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
 
 ## Amazon Bedrock Knowledge Bases
 
@@ -69,7 +69,7 @@ We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retri
 
 | Construct ID | Stack | Purpose |
 |---|---|---|
-| `CorpusBucket` | `AskHibaIngestionStack` | The Corpus bucket. `gitlab/` and `confluence/` hold the indexed documents, and `ingestion-state/` holds the state files (`<source>/<project or space>.json`). S3-managed encryption, all public access blocked, SSL enforced. Versioned; old versions expire after 30 days. Auto-delete in dev only |
+| `CorpusBucket` | `AskHibaIngestionStack` | The Corpus bucket. `gitlab/` and `confluence/` hold the indexed documents, and `ingestion-state/` holds the state files (`<source>/<project or space>.json`). S3-managed encryption, all public access blocked, SSL enforced. Versioned; [Personal data and retention](data-flow-inventory.md#6-s3-retention) gives how long old versions stay. Auto-delete in dev only |
 | `SeedCorpus` | `AskHibaIngestionStack`, conditional | A bucket deployment of `sample-corpus/` to `gitlab/meridian/handbook`, in dev only and only while no GitLab project is configured |
 | `DocsSite/Bucket` | `AskHibaRetrievalStack` | Private documentation bucket, read by API Gateway with `docsSite=true` |
 
@@ -83,7 +83,7 @@ The 3 tables are all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 
 | Construct ID | Stack | Purpose |
 |---|---|---|
-| `FreshnessTable` | `AskHibaIngestionStack`, imported by `AskHibaRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
+| `FreshnessTable` | `AskHibaIngestionStack`, imported by `AskHibaRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery |
 | `FeedbackTable` | `AskHibaRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. Production has point-in-time recovery, as for `FreshnessTable`. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
 | `ConversationTable` | `AskHibaRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (`conversationWindowTurns`), with a `ttl`. No point-in-time recovery |
 
@@ -216,7 +216,7 @@ We declare a monthly budget, a daily budget and Cost Anomaly Detection. The 2 bu
 | Monthly budget | Notices to the ops topic at 50 % and 80 % actual and 100 % forecast; the Spend stop at 100 % actual | `CostControl/MonthlyBudget`, `budgetType: COST`, `timeUnit: MONTHLY`; context `monthlyBudgetUsd` |
 | Daily budget | 1 alert at 100 % actual | `CostControl/DailyBudget`, `timeUnit: DAILY`; context `dailyBudgetUsd` |
 | Anomaly detection | Each anomaly over the fixed amount goes to the ops topic immediately; the monitor watches AWS services, or the project tag in a management account, or reuses an existing monitor | `CostControl/AnomalyMonitor`, context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`IMMEDIATE`) |
-| Tag filter | `project=ask-hiba` | `costFilters: { TagKeyValue: ['user:project$ask-hiba'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>` |
+| Tag filter | `project=ask-hiba` | The AWS Budgets cost filter on the tag, `user:project$ask-hiba`, in the form `user:<TagKey>$<TagValue>` |
 
 ## Documentation hosting and endpoint parameters
 
@@ -240,7 +240,7 @@ SSM Parameter Store holds the query API URL and the optional docs URL as standar
 
 ## AWS IAM
 
-The scopes a deployer needs are these:
+The stacks grant these permissions:
 
 - The Knowledge Base service role trusts Bedrock only for this account (`aws:SourceAccount`) and only for Knowledge Base ARNs (`ArnLike aws:SourceArn` on `knowledge-base/*`), which guards against the confused deputy problem.
 - Each sync machine's execution role trusts Step Functions only for this account and only for that 1 machine, by its fixed name (`stateMachine:AskHibaIngestionStack-import-source` or `stateMachine:AskHibaIngestionStack-index-source`), for the same reason.
@@ -256,7 +256,7 @@ The dev deploy script calls `aws sts get-caller-identity` to fail early on inval
 
 The opt-in Eval judge (`pnpm run eval:score --judge agentcore`) scores a run offline on a laptop. No stack deploys anything for it.
 
-In order to score the answers offline, a person can run AgentCore Evaluations (the AWS evaluation service) on a laptop on the output of the eval runner. Context setting `invocationLogging=on` switches on logging of the Bedrock model calls of the account and Region, `evalSchedule` switches on scheduled questions through `/query`, and `docsSite=true` serves the Zensical site through API Gateway.
+To score the answers offline, a person can run AgentCore Evaluations (the AWS evaluation service) on a laptop on the output of the eval runner. Context setting `invocationLogging=on` switches on logging of the Bedrock model calls of the account and Region, `evalSchedule` switches on scheduled questions through `/query`, and `docsSite=true` serves the Zensical site through API Gateway.
 
 ??? example "The opt-in parts and the docs site"
 
@@ -303,7 +303,7 @@ In order to score the answers offline, a person can run AgentCore Evaluations (t
 
 ## Sharing the AWS account
 
-The Owner states that another project, `project-agent`, deploys into the same AWS account and Region; nothing in the repository confirms it ([Status and risks](status-and-risks.md#figures-that-the-repository-does-not-record)). In order to keep the 2 projects apart, every stack name here carries the `AskHiba` prefix. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack named `IngestionStack`.
+The Owner states that another project, `project-agent`, deploys into the same AWS account and Region; nothing in the repository confirms it ([Status and risks](status-and-risks.md#figures-that-the-repository-does-not-record)). Every stack name here carries the `AskHiba` prefix to keep the 2 projects apart. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack named `IngestionStack`.
 
 A budget with no cost filter covers the whole account in AWS Budgets, so project-agent's spend would count against this project's monthly budget, and at 100 % the Budget watcher would set the Spend stop and block every answer. The project tag filter and the project tag on every resource prevent this, once the tag is active in the Billing console.
 
@@ -316,7 +316,7 @@ The tag does not affect the account-level quotas below. Only separate AWS accoun
 | Service quotas (stacks, buckets, secrets, topics) | Per account | Quota exhaustion by either project fails the other's deploy |
 | IAM | 1 account, 1 set of principals | An over-broad deploy role in either project can reach the other's resources |
 
-## What the system does not use
+## AWS services the system does not use
 
 - No WAF.
 - No customer-managed KMS key by default: the buckets use S3-managed encryption, and only the opt-in invocation logging creates 1 KMS key for its log group.

@@ -2,7 +2,7 @@
 
 ## Set up the machine
 
-In order to work on the code, we need Node.js 24 or newer, pnpm at the version that `packageManager` in `package.json` pins, Python 3.11 or newer for the documentation build and CloudFormation linter, the AWS CLI and git. We run every command from the repository root in one zsh terminal, except the docs site, which runs in a second one.
+To work on the code, you need Node.js 24 or newer, pnpm at the version that `packageManager` in `package.json` pins, Python 3.11 or newer for the documentation build and CloudFormation linter, the AWS CLI and git. Run every command from the repository root in one zsh terminal, except the docs site, which runs in a second one.
 
 1. Clone the repository and go into it. The repository address comes from the person who gave you access.
 
@@ -50,6 +50,8 @@ We write the query Lambda, ingestion Lambdas, CDK stacks, scripts and Backstage 
       F --> BB["backstage-plugin-ask-hiba-backend<br/>backend plugin"]
     ```
 
+Each row names a concern, our choice and the file that declares it:
+
 | Concern | Choice | Declared in |
 |---|---|---|
 | Release age | `minimumReleaseAge: 10080` (10080 minutes, 7 days) | `pnpm-workspace.yaml`, `frontend/pnpm-workspace.yaml` |
@@ -61,7 +63,7 @@ Run `pnpm run format` in the repository root or `frontend/` to format that works
 
 ## Run the green checkpoint
 
-In order to know that a change is complete, we run 3 commands one at a time, because the suite is not safe to run in parallel. None of them needs AWS credentials.
+The green checkpoint is 3 commands that show a change is complete. Run them one at a time, because the suite is not safe to run in parallel. None of them needs AWS credentials.
 
 ```bash
 pnpm run check
@@ -69,7 +71,7 @@ pnpm run lint:cfn
 zensical build --strict
 ```
 
-`pnpm run check` runs Biome format check, the type check, Biome lint, the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `pnpm run lint:cfn` synthesises the `default`, `configured` and `eval` CDK contexts and runs `cfn-lint` against `eu-west-1`. 3 checks cover documentation links: `zensical build --strict`, `tests/docs-site-links.test.ts` (menu, docs home and links from files outside `docs/`) and `tests/doc-cited-paths.test.ts` (cited paths). Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
+`pnpm run check` runs Biome format check, the type check, Biome lint, the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `pnpm run lint:cfn` synthesises the `default`, `configured` and `eval` CDK contexts and runs `cfn-lint` against `eu-west-1`. Documentation links have 3 checks: `zensical build --strict`, `tests/docs-site-links.test.ts` (menu, docs home and links from files outside `docs/`) and `tests/doc-cited-paths.test.ts` (cited paths). Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
 
 For a change to `ingestion/`, `pnpm run test:coverage:ingestion` prints a line and branch coverage table. The target is 90 %; the config only reports coverage and enforces no threshold.
 
@@ -81,14 +83,14 @@ A change to the frontend also runs this line (or run `pnpm run check:all` from t
 
 ## Deploy a change to dev
 
-In order to test a change on AWS, we deploy it to a dev account from the laptop with `./scripts/deploy-dev.sh`.
+Deploy a change to a dev account from the laptop with `./scripts/deploy-dev.sh` in order to test it on AWS.
 
 - The first time, set up the dev account by following [Set up a new dev account](new-dev-account.md), which takes a fresh clone to a deployed system that answers questions about the sample pages.
 - After that, follow [Update the dev account](deploy-dev-from-a-laptop.md) for each deploy. The script previews the change unless you give it `--deploy`.
 
 ## Block deploys from the agent shell
 
-In order to stop a coding agent from deploying by any route except `./scripts/deploy-dev.sh`, add the hook `scripts/block-non-dev-deploy.sh` to Claude Code as a `PreToolUse` hook with the matcher `Bash`, whose command is `"$CLAUDE_PROJECT_DIR"/scripts/block-non-dev-deploy.sh`. The wiring lives in the `settings.json` of your local `.claude` folder, which git ignores, so each developer adds it once on their own machine.
+Add the hook `scripts/block-non-dev-deploy.sh` to Claude Code as a `PreToolUse` hook with the matcher `Bash`, whose command is `"$CLAUDE_PROJECT_DIR"/scripts/block-non-dev-deploy.sh`, in order to stop a coding agent from deploying by any route except `./scripts/deploy-dev.sh`. The wiring lives in the `settings.json` of your local `.claude` folder, which git ignores, so each developer adds it once on their own machine.
 
 The hook matches text: it blocks any command that contains the CDK deploy, a package script named `deploy` or `deploy:production`, `deploy-production.ts deploy`, `GITLAB_CI=` or `env=prod`. A search or a message that only names such a command is blocked too, so search for a shorter string. The hook does not see what a package script expands to, so it is a convenience: production protection stays in CI and IAM.
 
@@ -98,7 +100,7 @@ Work starts from a ticket, and its "Done when" list is the check that the work i
 
 ## Read the code and working rules
 
-Once your machine and checks are green, follow these pages to navigate the codebase and keep docs and architecture rules in step with your change:
+Once your machine and checks are green, use these links to navigate the code and to keep the docs and architecture rules in line with your change:
 
 - Walk through a real document and question end to end in the [Code tour](system/code-tour.md), or browse every file in the [Repo explorer Files view](system/repo-explorer.html#repo) and follow the code on the [Code path map](system/repo-explorer.html#code-path-map).
 - Before editing or opening a commit, check [When you change something](when-you-change-something.md) for the docs and checks tied to your area.

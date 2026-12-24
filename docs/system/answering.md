@@ -4,7 +4,7 @@ hide: [toc]
 
 # Answering
 
-In order to answer an employee's question, the query Lambda runs 1 fixed path for every question. Each reply is an answer with cited sources or a Refusal. For exact settings, follow-up rules, model grants and per-hop limits, read the [Question path reference](question-path-reference.md).
+The query Lambda runs 1 fixed path for every question. Each reply is an answer with cited sources or a refusal. For exact settings, follow-up rules, model grants and per-hop limits, read the [Question path reference](question-path-reference.md).
 
 ??? example "Step through a question"
 
@@ -16,7 +16,9 @@ In order to answer an employee's question, the query Lambda runs 1 fixed path fo
 
 The [Ask a question](repo-explorer.html#question) view of the repo explorer steps through the layers that a question passes.
 
-In order to ask a question, the employee types it in the chat inside Backstage, and the browser posts the question text to the Backstage backend plugin, which passes it on to API Gateway, the AWS service that receives the HTTP call. A follow-up question also sends the session id of the last answer. API Gateway passes the request to the query Lambda, whose entry sends feedback to the feedback handler and every question to the query handler.
+The employee types the question in the chat inside Backstage. The browser posts the question text to the Backstage backend plugin, which passes it on to API Gateway, the AWS service that receives the HTTP call. A follow-up question also sends the session id of the last answer.
+
+API Gateway passes the request to the query Lambda, whose entry sends feedback to the feedback handler and every question to the query handler.
 
 ??? example "The question path through Backstage, API Gateway and the query Lambda"
 
@@ -26,10 +28,10 @@ The query handler rejects a bad request before it costs anything and assigns a t
 
 ### The answer path
 
-In order to treat every question the same way, the answer path runs 6 fixed steps and turns every failure into a typed outcome instead of raising an error:
+The answer path runs 6 fixed steps, so that every question is treated the same way. Every failure becomes a typed outcome instead of a raised error:
 
 1. Read the index age from `FreshnessTable`.
-2. Check the Spend stop (the item that closes `/query` until someone clears it) and the Daily question cap; either block returns HTTP 429 with no model call ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
+2. Check the Spend stop (the item that closes `/query` until someone clears it) and the daily question cap; either one returns HTTP 429 with no model call ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
 3. Open the conversation (starting a new conversation on a first question).
 4. Retrieve passages and generate the answer.
 5. Run the Answer policy.
@@ -41,11 +43,15 @@ In order to treat every question the same way, the answer path runs 6 fixed step
       <a href="../assets/diagrams/answer-generation.svg"><img src="../assets/diagrams/answer-generation.svg" alt="Answer generation on AWS: API Gateway, the steps of 1 query Lambda run, S3 Vectors, Bedrock and the DynamoDB tables" style="width: 1900px; max-width: none;"></a>
     </div>
 
-In order to find the passages that answer the question, the generation step embeds the search text with the embedding model of the Knowledge Base and runs a hybrid search on the S3 Vectors index, which combines vector search with keyword search. When the deploy sets a reranker model, Bedrock Rerank in eu-central-1 reorders the passages and keeps a configured number of them. The generation step then sends the numbered passages and the question to the model through Converse, and the model cites the passages by their numbers. The input-output guardrail, a Bedrock filter that blocks harmful questions and masks personal data in the answer, runs inside the same Converse call.
+To find the passages that answer the question, the generation step embeds the search text with the embedding model of the Knowledge Base. It then runs a hybrid search on the S3 Vectors index, which combines vector search with keyword search.
+
+When the deploy sets a reranker model, Bedrock Rerank in eu-central-1 reorders the passages and keeps a configured number of them. The generation step then sends the numbered passages and the question to the model through Converse, and the model cites the passages by their numbers.
+
+The input-output Guardrail, a Bedrock filter that blocks harmful questions and masks personal data in the answer, runs inside the same Converse call.
 
 With answered conversation history, generation first runs a [follow-up rewrite](../glossary.md#follow-up-rewrite) so search has the subject of the latest question. [Follow-ups](question-path-reference.md#follow-ups) gives the exact inputs and rules; [Why we rewrite before search](question-path-reference.md#why-we-rewrite-before-search) gives the reasons.
 
-We answer each question with one retrieval pass and a fixed set of calls, not an agentic loop. [Calls per question](cost.md#calls-per-question) lists every call that a first question and a follow-up make, and they all use the same 1 unit of the daily cap.
+We answer each question with one retrieval pass and a fixed set of calls, with no agentic loop. [Calls per question](cost.md#calls-per-question) lists every call that a first question and a follow-up make, and they all use the same 1 unit of the daily cap.
 
 ??? example "The single pass: 1 search, 1 answer, then the checks"
 
@@ -59,9 +65,9 @@ We answer each question with one retrieval pass and a fixed set of calls, not an
 
     No arrow goes back to the search: a question that fails a check ends as a refusal.
 
-In order to release only answers that the passages support, the Answer policy first resolves citations (refusing if nothing resolves), then runs the [Grounding](../glossary.md#grounding) check and, when enabled, the [Non-answer check](../glossary.md#non-answer-check). Any failed check returns a [Refusal](../glossary.md#refusal) (HTTP 200, not an error). To see each check and the 3 refusal texts, read [Stage 8: Answer policy](question-path-reference.md#stage-8-answer-policy).
+The Answer policy releases only answers that the passages support. It first resolves citations (refusing if nothing resolves), then runs the [Grounding](../glossary.md#grounding) check and, when enabled, the [Non-answer check](../glossary.md#non-answer-check). Any failed check returns a [refusal](../glossary.md#refusal) (HTTP 200, not an error). To see each check and the 3 refusal texts, read [Stage 8: Answer policy](question-path-reference.md#stage-8-answer-policy).
 
-The grounding threshold (`groundingThreshold`, 0.6 in the production file), whether the Non-answer check runs (`nonAnswerCheck`) and the answer model (`modelArn`) are deployment settings, listed with the others in the [configuration reference](../deploy/configuration-reference.md). The citation check, the screening of the question and the masking of personal data are fixed in the code.
+The grounding threshold (`groundingThreshold`), whether the Non-answer check runs (`nonAnswerCheck`) and the answer model (`modelArn`) are deployment settings, listed with the others in the [configuration reference](../deploy/configuration-reference.md). The citation check, the screening of the question and the masking of personal data are fixed in the code.
 
 ??? example "Each check can end the request with a refusal"
 
@@ -73,7 +79,7 @@ The grounding threshold (`groundingThreshold`, 0.6 in the production file), whet
 
 ### The reply and the audit record
 
-In order to answer the caller and keep a record of every question, the serving module writes the audit record to CloudWatch before sending the HTTP response. If that write fails on an answered request, the caller gets an error instead of the answer. To see all response and audit fields, read [The audit record and the response](question-path-reference.md#the-audit-record-and-the-response).
+The serving module writes the audit record of every question to CloudWatch before it sends the HTTP response. If that write fails on an answered request, the caller gets an error instead of the answer. To see all response and audit fields, read [The audit record and the response](question-path-reference.md#the-audit-record-and-the-response).
 
 ??? example "The runtime sequence of one question, from the API to the reply"
 
@@ -85,11 +91,11 @@ In order to answer the caller and keep a record of every question, the serving m
 
 ### Feedback on an answer
 
-In order to rate an answer, the employee sends its trace id with an up or down verdict, and the query Lambda stores the verdict in the feedback table. The verdict never touches retrieval, cost or the answer path. To see how a down verdict reaches the ops email, read [Feedback on an answer](question-path-reference.md#feedback-on-an-answer).
+To rate an answer, the employee sends its trace id with an up or down verdict, and the query Lambda stores the verdict in the feedback table. The verdict does not affect retrieval, cost or the answer path. To see how a down verdict reaches the ops email, read [Feedback on an answer](question-path-reference.md#feedback-on-an-answer).
 
 ## What the reader sees
 
-Each reply holds either the answer text with numbered citations to the source pages, or a Refusal ([Chat messages](chat-messages.md) gives each text). The reply also says when the index was last complete, whether it is late and whether a source was only partly imported, and a late, partial or unreadable index still answers, with a warning or an unknown age. [How the answer reports the index age](question-path-reference.md#how-the-answer-reports-the-index-age) gives the rule of each field.
+Each reply holds either the answer text with numbered citations to the source pages, or a refusal ([Chat messages](chat-messages.md) gives each text). The reply also says when the index was last complete, whether it is late and whether a source was only partly imported. A late, partial or unreadable index still answers, with a warning or an unknown age. [How the answer reports the index age](question-path-reference.md#how-the-answer-reports-the-index-age) gives the rule of each field.
 
 ## API access
 

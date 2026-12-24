@@ -1,10 +1,10 @@
 # Chat messages and when they show
 
-A Refusal, a warning and the errors that are not faults show in the amber warning colours: the Daily limit reached, Paused: spending limit, HIBA is busy and Request stopped errors. Every other error shows in red.
+A refusal, a warning and the errors that are not faults show in the amber warning colours: the Daily limit reached, Paused: spending limit, HIBA is busy and Request stopped errors. Every other error shows in red.
 
 ## Replies
 
-Each reply (an answer, a Refusal or a Guardrail block) carries the feedback buttons and the age line underneath.
+Each reply (an answer, a refusal or a Guardrail block) carries the feedback buttons and the age line underneath.
 
 <a id="answer-with-citations"></a>
 
@@ -18,7 +18,7 @@ The answer carries numbered markers such as `[1]` and matching source chips unde
 
 <a id="refusal-couldnt-find-an-answer"></a>
 
-### Refusal: "Couldn't find an answer"
+### The refusal "Couldn't find an answer"
 
 ![A refusal titled "Couldn't find an answer"](../assets/chat-messages/refusal.png)
 
@@ -26,7 +26,7 @@ The chat refuses with `"I couldn't find an answer to this in the docs."` when on
 
 1. Search found no passages, or the model wrote nothing or cited none of the passages it was given.
 2. The [Grounding](../glossary.md#answers-and-refusals) check found that the passages do not support the answer.
-3. The generated answer was longer than 5,000 characters, which exceeds the grounding check's input limit, so the system refuses rather than returning an unchecked answer.
+3. The generated answer was longer than 5,000 characters, which exceeds the Grounding check's input limit, so the system refuses rather than returning an unchecked answer.
 
 When the [Non-answer check](../glossary.md#answers-and-refusals) finds that the model's reply says it could not find the answer, the chat shows that reply under the same title ("Couldn't find an answer") and hint ("Try different phrasing, or use the words the page uses."), with no sources. If that reply equals the Guardrail block text, the chat shows `"I couldn't find an answer to this in the docs."` If a refusal arrives with no text at all, the chat shows `"This question could not be answered from the docs."`
 
@@ -34,7 +34,7 @@ Ask again with different phrasing, or use the words the page itself uses, such a
 
 <a id="guardrail-block-outside-what-i-can-answer"></a>
 
-### Guardrail block: "Outside what I can answer"
+### The Guardrail block "Outside what I can answer"
 
 The [Guardrail](../glossary.md#answers-and-refusals) blocks a harmful question and masks personal data in the answer. When the Guardrail blocks a question, the chat shows the title "Outside what I can answer" and the sentence "I can't help with this request." It has no hint and no sources.
 
@@ -74,7 +74,7 @@ The line reads "Docs not refreshed yet" (always paired with the out-of-date warn
 
 This warning shows on every reply while the index age is unknown or older than `indexWarnAfterHours` ([Configuration reference](../deploy/configuration-reference.md#optional-context-keys)). It never blocks answers.
 
-The warning clears on the next question once every configured source completes a sync that started within that age. A failed sync keeps the previous record, so the warning remains until a later sync completes. Before readers see this warning, a freshness alarm alerts the Owner ([Alarms](../RUNBOOK.md#a-source-has-no-recent-complete-sync)).
+The warning clears on the next question once every configured source completes a sync that started within that age. A failed sync keeps the previous record, so the warning remains until a later sync completes. Before readers see this warning, a source freshness alarm alerts the Owner ([Alarms](../RUNBOOK.md#a-source-has-no-recent-complete-sync)).
 
 <a id="some-docs-could-not-be-refreshed"></a>
 
@@ -90,7 +90,7 @@ An error box replaces the reply: its title names the problem and the message und
 
 | Title shown | Message | When it shows | What the reader does | Layer | Daily cap unit | Who fixes the cause |
 |---|---|---|---|---|---|---|
-| Daily limit reached | "HIBA has reached its daily question limit. It resets tomorrow." | The org-wide count for today (UTC) has reached the [Daily question cap](../glossary.md#cost-limits). | Ask again after 00:00 UTC. | API | No | The Owner (changes `dailyCap` if the cap is too low). |
+| Daily limit reached | "HIBA has reached its daily question limit. It resets tomorrow." | The org-wide count for today (UTC) has reached the [daily question cap](../glossary.md#cost-limits). | Ask again after 00:00 UTC. | API | No | The Owner (changes `dailyCap` if the cap is too low). |
 | Paused: spending limit | "HIBA has reached its spending limit and is not answering right now." | The Spend stop is on because the monthly budget was reached or an authorised person set it by hand ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). | Wait. The Owner announces when it is back. | API | No | The Owner, after a cost review. |
 | HIBA is busy | "HIBA is busy. Try again in a few seconds." | Backstage already has 18 questions in flight, or the API had no free slot on the first try and still none on the 1 retry. | Wait a few seconds. | Plugin | No | The Owner, if it is frequent. |
 | HIBA is busy | "HIBA is busy. Try again in N seconds." (or "in a few seconds") | The API Gateway request limit (its 429 carries this sentence), or a gateway error or timeout that returned no message. | Wait and ask again. | Browser | No for API Gateway throttling; yes for a gateway error or timeout after the API ran. | The Owner, if it is frequent. |
@@ -110,7 +110,7 @@ An error box replaces the reply: its title names the problem and the message und
 
 Selecting "New conversation" while a question runs also cancels the request and clears the conversation, so no error box shows. Errors raised after the index status read (such as "Daily limit reached") still show the age line and warnings underneath, except the timeout error; errors from the browser, plugin or API request checks show none.
 
-Every question that passes the cost guard (after the index status read) uses 1 unit of the Daily question cap, whether it ends in an answer, a Refusal, a Guardrail block or a later fault. A busy response from the Backstage or API Gateway limit, a daily cap stop and a Spend stop use no unit. A gateway error or timeout after the API ran counts when the question had passed the cost guard.
+Every question that passes the Cost guard (after the index status read) uses 1 unit of the daily question cap, whether it ends in an answer, a refusal, a Guardrail block or a later fault. A busy response from the Backstage or API Gateway limit, a daily cap stop and a Spend stop use no unit. A gateway error or timeout after the API ran counts when the question had passed the Cost guard.
 
 ### Screenshots of errors
 

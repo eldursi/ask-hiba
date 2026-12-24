@@ -1,11 +1,15 @@
-# Deployment guide: deploy HIBA to the production AWS account
+# Deploy HIBA to the production account
 
-The Owner configures HIBA, deploys it to the production AWS account and operates it there without changing any code, and an agent can assist the Owner. A Developer with a dev account follows [Update the dev account][dev-guide] instead, and never uses it for the production account. Once HIBA is live, the [alarm runbook][runbook] explains each alert.
+The Owner configures HIBA, deploys it to the production AWS account and operates it there without changing any code. An agent can assist the Owner.
+
+A Developer with a dev account follows [Update the dev account][dev-guide] instead, and never uses that guide for the production account. Once HIBA is live, the [alarm runbook][runbook] explains each alert.
 
 <a id="prepare-deploy-and-hand-over"></a>
 ## Prepare, deploy and verify
 
-We deploy to the production account only through the company GitLab pipeline, and a laptop deploys to a dev account only. The 3 phases create the 2 stacks below and run in order. If the production account already runs a deployment under another name, follow [Rebuild the production stacks under the service name][cutover] first.
+We deploy to the production account only through the company GitLab pipeline. A laptop deploys to a dev account only.
+
+The 3 phases below run in order and create `AskHibaIngestionStack` and `AskHibaRetrievalStack`. If the production account already runs a deployment under another name, follow [Rebuild the production stacks under the service name][cutover] first.
 
 1. [Prepare][prepare]: settle the [decisions][decisions], check the AWS account and produce a checked `deployment/production.json`.
 2. [Deploy][deploy]: run `deployment:review`, approve the diff in writing, then run `deployment:production`.
@@ -13,7 +17,9 @@ We deploy to the production account only through the company GitLab pipeline, an
 
 ## What takes waiting time
 
-Start these waits early. The figures below are AWS limits or our estimates, except that the review artifact expires after 1 day. Record each other duration as [Checks to run after the rebuild][todo] lists.
+Start these waits early. The figures below are AWS limits or our estimates, except that the review artifact expires after 1 day.
+
+Record each other duration as [Checks to run after the rebuild][todo] lists.
 
 | What you wait for | How long | Started at | Needed at |
 |---|---|---|---|
@@ -26,7 +32,7 @@ Start these waits early. The figures below are AWS limits or our estimates, exce
 
 ## Who does what
 
-A step that names no other person is the Owner's. You need these people for the steps that need rights you do not hold:
+A step that names no other person is the Owner's. You need these people for the steps that need rights you do not hold; [Decisions and values to settle][decisions] records who each person is:
 
 - A person with AWS admin rights runs the AWS actions that need admin access, such as the CDK bootstrap, the CI identity and the IAM roles, if you do not hold those rights yourself.
 - A person with the Maintainer role in the company GitLab project sets up the runner, the project settings and the CI/CD variables.
@@ -64,7 +70,9 @@ A permissions boundary is an IAM limit on what a role can do. A bootstrap qualif
 
 When you stop, report the page and the step, the exact command and its full output. Do not guess, and do not work around a check that refuses.
 
-When a step says that we have not measured or checked something in the production account yet, such as a duration, you continue with the step and report what you observed, because that is not a reason to stop. [Checks to run after the rebuild][todo] lists every such item, with the tests that have not run there yet.
+When a step says that we have not measured or checked something in the production account yet, such as a duration, continue with the step and report what you observed. That is not a reason to stop.
+
+[Checks to run after the rebuild][todo] lists every such item, with the tests that have not run there yet.
 
 [dev-guide]: deploy-dev-from-a-laptop.md
 [todo]: system/status-and-risks.md#checks-to-run-after-the-rebuild

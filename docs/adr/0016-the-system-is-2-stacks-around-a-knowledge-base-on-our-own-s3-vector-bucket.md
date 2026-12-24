@@ -17,7 +17,7 @@ The system serves about 25 daily users under 1 org-wide Daily question cap and S
 
 The cost difference between S3 Vectors and a Managed Knowledge Base is unknown, because we have not measured it, so cost does not decide between the two. Owning the index does.
 
-In order to deploy the engine, we group its resources into CDK stacks. A CDK stack is one unit of deployment: CloudFormation deploys, changes and removes its resources together. The index changes often, because the importers, the Lambdas that copy GitLab and Confluence pages into the corpus bucket, run on a schedule, and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in one stack, each change to the importers or the Knowledge Base would deploy together with the API, the REST API that receives questions, and the query Lambda, the Lambda that answers a question, and removing one part would remove the other with it.
+We group the resources of the engine into CDK stacks. A CDK stack is one unit of deployment: CloudFormation deploys, changes and removes its resources together. The index changes often, because the importers, the Lambdas that copy GitLab and Confluence pages into the Corpus bucket, run on a schedule, and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in one stack, each change to the importers or the Knowledge Base would deploy together with the API, the REST API that receives questions, and the query Lambda, the Lambda that answers a question, and removing one part would remove the other with it.
 
 A sync also has to fit within a time limit. An ingestion job is the Knowledge Base's run that indexes new or changed documents, and it can run longer than 5 minutes. In addition, a Knowledge Base accepts 1 job at a time, so parallel calls to start a job fail with a conflict error.
 
@@ -37,7 +37,7 @@ We own the S3 vector bucket. This gives us 3 things:
 
 ### The answer path
 
-In order to answer a question with hybrid search, the query Lambda queries S3 Vectors itself, because the Knowledge Base APIs offer no hybrid search on S3 Vectors. Hybrid search combines full-text and semantic retrieval, and there is no separate semantic-only retrieval option.
+The query Lambda queries S3 Vectors itself to answer a question with hybrid search, because the Knowledge Base APIs offer no hybrid search on S3 Vectors. Hybrid search combines full-text and semantic retrieval, and there is no separate semantic-only retrieval option.
 
 The [answer path](../system/answering.md) and the [question path reference](../system/question-path-reference.md) describe what the query Lambda does with the passages. Every question takes this path, and none uses the Knowledge Base retrieve-and-generate API.
 
@@ -51,13 +51,13 @@ Without a reranker model, retrieval returns a fixed number of passages and no Re
 
 ### The ingestion and retrieval stacks
 
-In order to deploy ingestion and answering separately, we build 2 stacks, ingestion and retrieval, with a one-way dependency from retrieval to ingestion. The retrieval stack also serves optional documentation from a private S3 bucket through the REST API.
+We build 2 stacks, ingestion and retrieval, so that ingestion and answering deploy separately, with a one-way dependency from retrieval to ingestion. The retrieval stack also serves optional documentation from a private S3 bucket through the REST API.
 
-The ingestion stack builds the index (the corpus, the Knowledge Base, the importers and the state machines `ImportSource` and `IndexSource`). The retrieval stack serves questions (the REST API, the query Lambda, the stores, the budgets and the alarms). [AWS resources](../system/aws-resources.md) lists every resource with its stack, and [AWS architecture](../system/architecture.md) shows how a sync runs.
+The ingestion stack builds the index (the Corpus bucket, the Knowledge Base, the importers and the sync workflows), and the retrieval stack serves questions (the REST API, the query Lambda, the tables, the budgets and the alarms). [AWS resources](../system/aws-resources.md) lists every resource with its stack.
 
 The retrieval stack reads the ingestion stack's identifiers across stacks. It does not receive the Knowledge Base id.
 
-In order to let an ingestion job run longer than 5 minutes, the sync workflows use the Standard type of Step Functions, which has no 5-minute limit. The Express type stops after 5 minutes.
+The sync workflows use the Standard type of Step Functions, which has no 5-minute limit, so that an ingestion job can run longer than 5 minutes. The Express type stops after 5 minutes.
 
 ### Options we did not choose
 

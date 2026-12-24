@@ -1,8 +1,10 @@
 # Configure sources and tokens
 
-We import GitLab repositories as Markdown files and Confluence spaces as pages. There is no Jira source. Each source needs non-secret settings and a Secrets Manager secret that holds its token. To add or remove a project or space, change the setting and deploy again ([Add a project or a space](deploy/change-a-running-system.md#add-a-project-or-a-space)).
+We import GitLab repositories as Markdown files and Confluence spaces as pages. There is no Jira source.
 
-We index only projects and spaces that every employee can already read ([ADR-0010](adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md)). An empty list means that the source does not run.
+Each source needs non-secret settings and a Secrets Manager secret that holds its token. To add or remove a project or space, change the setting and deploy again ([Add a project or a space](deploy/change-a-running-system.md#add-a-project-or-a-space)).
+
+We index only projects and spaces that every employee can already read ([the decision on employee-readable content](adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md)). An empty list means that the source does not run.
 
 ## GitLab
 
@@ -10,16 +12,22 @@ We index only projects and spaces that every employee can already read ([ADR-001
 
 To import a repository, put its full path in the GitLab list and deploy. In production the list is `gitlabProjects` in `deployment/production.json`.
 
-- `gitlabProjects` holds full project paths (`group/subgroup/repo`): a JSON list in the production file, a comma-separated list on a dev command line. Empty means GitLab import is off. Setting it also stops the dev deploy from uploading the sample corpus, the small set of example documents that a dev deploy uploads while no GitLab project is configured.
+- `gitlabProjects` holds full project paths (`group/subgroup/repo`): a JSON list in the production file, a comma-separated list on a dev command line. Empty means GitLab import is off.
+- Setting `gitlabProjects` also stops the dev deploy from uploading the sample corpus, the small set of example documents that a dev deploy uploads while no GitLab project is configured.
 - `gitlabBaseUrl` is the root address of the GitLab host. Do not add `/api/v4`, because the code adds it.
 - We import only Markdown (`.md`) files, and each `.md` file becomes one citable document.
-- A file can set `title`, `identifiers` and deprecation (`status: deprecated`, or `deprecated:` set to `true`, `yes`, `1` or `deprecated`) in its front matter to feed the metadata file. The edit date of the document comes from the file's last commit date, not front matter.
+- A file can set `title`, `identifiers` and deprecation (`status: deprecated`, or `deprecated:` set to `true`, `yes`, `1` or `deprecated`) in its front matter to feed the metadata file.
+- The edit date of the document comes from the file's last commit date, not front matter.
 
-To remove a project, take it out of the list and deploy. While GitLab keeps at least 1 other project, the next sync marks the removed documents for removal, and a successful Knowledge Base ingestion job removes their vectors. Removing the last project of a source is not supported, because that deployment has no sync steps for the source and no sync marks its documents. For an urgent removal, follow [Withdrawn content](operations.md#withdrawn-content).
+To remove a project, take it out of the list and deploy. While GitLab keeps at least 1 other project, the next sync marks the removed documents for removal, and a successful Knowledge Base ingestion job removes their vectors.
+
+Removing the last project of a source is not supported, because that deployment has no sync steps for the source and no sync marks its documents. For an urgent removal, follow [Withdrawn content](operations.md#withdrawn-content).
 
 ### The GitLab token
 
-The GitLab token is the credential the importer uses to read the configured projects. Create a group access token on a group that holds all configured projects (preferred; requires the Group Owner role, and on gitlab.com requires Premium or Ultimate) or a project access token, never a personal access token.
+The GitLab token is the credential the importer uses to read the configured projects.
+
+Create a group access token on a group that holds all configured projects (preferred; requires the Group Owner role, and on gitlab.com requires Premium or Ultimate) or a project access token, never a personal access token.
 
 1. Follow GitLab's UI steps to create a [group access token](https://docs.gitlab.com/ee/user/group/settings/group_access_tokens.html) or [project access token](https://docs.gitlab.com/ee/user/project/settings/project_access_tokens.html).
 2. Assign role **Reporter** and scope **`read_api`** only. Set an expiry date (GitLab caps group and project tokens at 365 days by default; once expired, syncs fail with HTTP 401 until replaced).
@@ -43,11 +51,15 @@ The GitLab token is the credential the importer uses to read the configured proj
 
 ### Add or remove spaces
 
-To import a space, put its key in the Confluence list and deploy. In production the list is `confluenceSpaces` in `deployment/production.json`. To put the space's token into its secret, follow [Put a token into its secret](#put-a-token-into-its-secret).
+To import a space, put its key in the Confluence list and deploy. In production the list is `confluenceSpaces` in `deployment/production.json`.
 
-- `confluenceSpaces` holds space keys, the short key in a space URL such as `ENG`, not the space names. Empty means Confluence import is off. It does not change whether the dev deploy uploads the sample corpus.
-- To remove a space, take it out of the list and deploy. The next sync deletes its pages from S3. As for GitLab, removing the last space of the source is not supported.
-- `confluenceBaseUrl` depends on the token type. The importer accepts both forms, and the wrong form for the token gives HTTP 401 on every sync.
+To put the space's token into its secret, follow [Put a token into its secret](#put-a-token-into-its-secret).
+
+- `confluenceSpaces` holds space keys, the short key in a space URL such as `ENG`, not the space names. Empty means Confluence import is off.
+- `confluenceSpaces` does not change whether the dev deploy uploads the sample corpus.
+- To remove a space, take it out of the list and deploy. The next sync deletes its pages from S3.
+- As for GitLab, removing the last space of the source is not supported.
+- `confluenceBaseUrl` depends on the token type. The importer accepts both forms. The wrong form for the token gives HTTP 401 on every sync.
   - Scoped API token, the default: `https://api.atlassian.com/ex/confluence/<cloudId>`. Read the cloud id with `curl -s https://<site>.atlassian.net/_edge/tenant_info`, which prints `{"cloudId":"<uuid>"}`.
   - Classic API token: `https://<site>.atlassian.net`.
 - The importer reads each page as Confluence's rendered HTML (`body-format=export_view`), with macros expanded and absolute links. Page attachments are not imported.
@@ -56,10 +68,14 @@ To import a space, put its key in the Confluence list and deploy. In production 
 
 The Confluence token belongs to a service account with read access to exactly the configured spaces.
 
-1. Ask an organisation admin to create the token, because a service account does not sign in to `id.atlassian.com`. In Atlassian Administration, the admin selects the organisation, opens **Directory** then **Service accounts**, selects the service account, chooses **Create credentials** and picks **API token**, following [Manage API tokens for service accounts](https://support.atlassian.com/user-management/docs/manage-api-tokens-for-service-accounts/). The service account must exist and have view access to the configured spaces. A service-account token works only with `https://api.atlassian.com/ex/confluence/<cloudId>`, so set `confluenceBaseUrl` to that form.
+1. Ask an organisation admin to create the token, because a service account does not sign in to `id.atlassian.com`. In Atlassian Administration, the admin selects the organisation, opens **Directory** then **Service accounts**, selects the service account, chooses **Create credentials** and picks **API token**, following [Manage API tokens for service accounts](https://support.atlassian.com/user-management/docs/manage-api-tokens-for-service-accounts/). The service account must exist and have view access to the configured spaces.
+
+   A service-account token works only with `https://api.atlassian.com/ex/confluence/<cloudId>`, so set `confluenceBaseUrl` to that form.
 
    If the importer uses an ordinary user account instead, that user opens [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens) and follows [Manage API tokens for your Atlassian account](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/). A scoped token from that user also needs the gateway URL, and only a classic token works with `https://<site>.atlassian.net`.
-2. Name the token, set an expiry (1 to 365 days) and select exactly 2 scopes: `read:space:confluence` and `read:page:confluence`. The importer's label reads need no third scope: the Confluence API reference lists `read:space:confluence` for the space labels call and `read:page:confluence` for the pages-with-label call. The scopes cannot be changed after creation, and the token is shown once.
+2. Name the token, set an expiry (1 to 365 days) and select exactly 2 scopes: `read:space:confluence` and `read:page:confluence`. The importer's label reads need no third scope: the Confluence API reference lists `read:space:confluence` for the space labels call and `read:page:confluence` for the pages-with-label call.
+
+   The scopes cannot be changed after creation, and the token is shown once.
 3. Verify the token against a configured space key (use `https://api.atlassian.com/ex/confluence/<cloudId>` for a scoped token, or `https://<site>.atlassian.net` for a classic token):
 
    ```bash
@@ -70,11 +86,15 @@ The Confluence token belongs to a service account with read access to exactly th
    unset TOKEN
    ```
 
-   Expect HTTP `200` and `"results"` holding 1 space object with an `"id"`. An empty `"results": []` means a wrong space key or missing space view permission; `401` means a wrong token, email or `confluenceBaseUrl` form. Status and risks records that Basic auth with a scoped service-account token on the gateway URL is [untested against a live Confluence site](system/status-and-risks.md#claims-we-have-not-verified).
+   Expect HTTP `200` and `"results"` holding 1 space object with an `"id"`. An empty `"results": []` means a wrong space key or missing space view permission; `401` means a wrong token, email or `confluenceBaseUrl` form.
+
+   Status and risks records that Basic auth with a scoped service-account token on the gateway URL is [untested against a live Confluence site](system/status-and-risks.md#claims-we-have-not-verified).
 
 ## Production needs at least 1 source
 
-The deploy review checks both configured lists (`gitlabProjects` and `confluenceSpaces`) and their base URLs (`gitlabBaseUrl` and `confluenceBaseUrl`), and refuses a production file without at least 1 configured source. The placeholder URL is the base URL value the file holds until a real one is set. Each source is in one of these states:
+The deploy review checks both configured lists (`gitlabProjects` and `confluenceSpaces`) and their base URLs (`gitlabBaseUrl` and `confluenceBaseUrl`), and refuses a production file without at least 1 configured source. The placeholder URL is the base URL value the file holds until a real one is set.
+
+Each row in this table is 1 state that a source can be in:
 
 | Source state | List | Base URL | Review result |
 |---|---|---|---|
@@ -88,4 +108,10 @@ The review lists every unconfigured field at once. A separate structure check, w
 
 ## Put a token into its secret
 
-Tokens go only into Secrets Manager. CDK creates one secret for each source with a random placeholder value during the deploy, and after the deploy we replace the value of each source we use. When Confluence gets its first space, the token goes into its secret before the deploy. The secret of an unused source can stay a placeholder. The procedure, which keeps the token out of shell history and the process list, is the step "Put the tokens into their secrets" in [3. Verify and go live](deploy/hand-over.md#put-the-tokens-into-their-secrets). To rotate a token, run the same commands again. No deploy is needed.
+Tokens go only into Secrets Manager. CDK creates one secret for each source with a random placeholder value during the deploy, and after the deploy we replace the value of each source we use.
+
+When Confluence gets its first space, the token goes into its secret before the deploy. The secret of an unused source can stay a placeholder.
+
+The procedure, which keeps the token out of shell history and the process list, is the step "Put the tokens into their secrets" in [Verify and go live](deploy/hand-over.md#put-the-tokens-into-their-secrets).
+
+To rotate a token, run the same commands again. No deploy is needed.

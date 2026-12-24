@@ -1,6 +1,6 @@
 # Query the API directly
 
-In order to check a deploy, or to read the raw response to a question or to feedback, we call the HIBA API directly, without the Backstage chat, with [Bruno](https://www.usebruno.com/). The repository holds a Bruno collection of 7 requests, and each request checks that its reply has the expected status and body.
+The repository holds a [Bruno](https://www.usebruno.com/) collection of 7 requests that call the HIBA API directly, without the Backstage chat. Use it to check a deploy, or to read the raw response to a question or to feedback. Each request checks that its reply has the expected status and body.
 
 ## Before you start
 
@@ -40,10 +40,10 @@ Each request that passes the [Daily question cap](deploy/configuration-reference
 | 3 | `Query - identifier` | A question with an error code gets status 200. It is a follow-up that sends request 1's `sessionId` in `x-ask-hiba-session-id`. | yes |
 | 4 | `Query - empty text` | A body with empty text gets 400 with the error code `request/malformed` from the query Lambda, before any question is answered. | no |
 | 5 | `Feedback - thumbs up` | `POST /feedback` accepts the `traceId` from request 1 and answers `ok: true`. | no |
-| 8 | `Query - prompt attack blocked` | The input guardrail blocks a prompt-attack question: status 200, `refused: true`, no citations, and the sentence "I can't help with this request." | yes |
+| 8 | `Query - prompt attack blocked` | The input Guardrail blocks a prompt-attack question: status 200, `refused: true`, no citations, and the sentence "I can't help with this request." | yes |
 | 9 | `Feedback - thumbs down` | `POST /feedback` accepts a thumbs-down with a `category` and a `comment` and answers `ok: true`. It also sends an email to the ops topic within about 1 minute. Check the inbox of the address in `opsAlertEmail` by hand. A second run with the same `traceId` sends another email. | no |
 
-Request 4 sends empty text on purpose, so it answers 400 and spends none, because validation precedes the cost guard.
+Request 4 sends empty text on purpose, so it answers 400 and spends none, because validation precedes the Cost guard.
 
 ## The session id header
 

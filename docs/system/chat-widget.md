@@ -25,7 +25,7 @@ The plugin does 5 things:
 1. It calls the API from server to server. In production we list no browser origin as allowed in `allowedOrigins`, so the API accepts no cross-origin call from a browser, and API Gateway, the AWS service in front of the API, has no CORS route. The frontend plugin talks only to its own Backstage backend, and the API URL never reaches the code the browser loads.
 2. It checks the Backstage sign-in. Only a signed-in user gets through. The plugin builds new headers, so nothing the browser sent reaches the API, including its `Origin`, `Cookie` and `Authorization` headers.
 3. It limits questions in flight on `/query` across all users, leaving some Lambda slots free for other callers. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the values. At capacity, the plugin answers 429 with `Retry-After: 5`. Each backend process keeps its own count.
-4. It retries once when API Gateway reports a throttle. When all reserved slots are busy, API Gateway answers 500 with its own body, and the query Lambda never ran, so nothing counted the question against the Daily question cap. The plugin waits 1 to 2 seconds and tries again. A second throttle answer becomes 503 with `Retry-After: 5`.
+4. It retries once when API Gateway reports a throttle. When all reserved slots are busy, API Gateway answers 500 with its own body, and the query Lambda never ran, so nothing counted the question against the daily question cap. The plugin waits 1 to 2 seconds and tries again. A second throttle answer becomes 503 with `Retry-After: 5`.
 5. It aborts the API call when the browser tab closes. API Gateway does not stop a Lambda that already runs, so the question keeps counting in the plugin's limit on questions in flight across all users for 30 seconds. The plugin also stops waiting at its deadline.
 
 The AWS API accepts direct requests without credentials, as [API access](answering.md#api-access) describes.
@@ -68,7 +68,7 @@ On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; be
 
 ## Light and dark theme
 
-In order to follow light and dark mode with no extra setup, the chat takes its colours, spacing and fonts from the Backstage Material UI v4 theme through `makeStyles`. The warning and error boxes (`Notice`) take their colours from the theme's warning and error palettes with the formula of the Material UI v4 Alert, which differs between light and dark mode. The test `test/Notice.test.tsx` checks the text of both boxes at 4.5:1 (the WCAG AA text contrast) in the default light and dark themes. The other colour pairs, and the 3:1 contrast of focus rings and borders (WCAG 1.4.11), have no test.
+The chat takes its colours, spacing and fonts from the Backstage Material UI v4 theme through `makeStyles`, so it follows light and dark mode with no extra setup. The warning and error boxes (`Notice`) take their colours from the theme's warning and error palettes with the formula of the Material UI v4 Alert, which differs between light and dark mode. The test `test/Notice.test.tsx` checks the text of both boxes at 4.5:1 (the WCAG AA text contrast) in the default light and dark themes. The other colour pairs, and the 3:1 contrast of focus rings and borders (WCAG 1.4.11), have no test.
 
 ## How the chat behaves
 
@@ -93,9 +93,9 @@ From top to bottom, an answer has these parts:
 
 Each question stays above its answer, so the panel shows the whole conversation. "New conversation" stops a request in flight, clears the conversation and moves focus to the box.
 
-### A Refusal, a warning or an error
+### A refusal, a warning or an error
 
-A Refusal keeps the feedback buttons and age line without citations. Index warnings appear beneath the answer, which stays visible. An error replaces the reply with a box whose title comes from the error kind ([Chat messages](chat-messages.md) gives the wording and conditions).
+A refusal keeps the feedback buttons and age line without citations. Index warnings appear beneath the answer, which stays visible. An error replaces the reply with a box whose title comes from the error kind ([Chat messages](chat-messages.md) gives the wording and conditions).
 
 ### Feedback
 

@@ -8,7 +8,7 @@ We record each rule of the system, with the reasoning behind it, as an architect
 
 ## Answering
 
-- [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md): every answer passes 1 grounding check, the Answer policy, which refuses an answer that the cited sources do not support, and a Refusal is a normal reply.
+- [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md): every answer passes 1 Grounding check, the Answer policy, which refuses an answer that the cited sources do not support, and a refusal is a normal reply.
 - [ADR-0027](0027-a-stale-or-unreadable-index-still-answers-and-says-so.md): an index that is stale (older than the warning limit) or unreadable still answers and says so.
 
 ## Ingestion

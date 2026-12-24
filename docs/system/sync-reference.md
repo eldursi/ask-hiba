@@ -1,25 +1,25 @@
 # Sync reference
 
-The sync reference lists the parts of the sync, its schedules and stages 1 to 4 of the RAG pipeline. [Sync machines](sync-machines.md) holds the states of the 2 state machines, and [Sync lock, state file and limits](sync-lock-state-and-limits.md) holds the lock, the state file of a scope and the limits.
+A sync copies the changed documents of each configured source into S3 and indexes them. The parts of the sync and its schedules come first, then stages 1 to 4 of the 8-stage RAG pipeline (ingestion to index).
 
-Stages 1 to 4 of the 8-stage RAG pipeline (ingestion to index) are below; the [Question path reference](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline) holds stages 5 to 8.
+[Sync machines](sync-machines.md) holds the states of the 2 state machines, and [Sync lock, state file and limits](sync-lock-state-and-limits.md) holds the lock, the state file of a scope and the limits. The [Question path reference](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline) holds stages 5 to 8.
 
 ## The parts of the sync
 
 The [Sync view](repo-explorer.html#sync) of the repo explorer steps through a sync.
 
-A sync relies on these parts:
+A sync has these parts:
 
 - ImportSource is the AWS Step Functions state machine, the AWS service that runs workflows as a set of states, that copies the changed documents of one source into S3. It has 15 states. For each project or space it starts a child execution, which runs a child state machine with 5 states; the ImportSource run that starts the children is the parent execution.
 - IndexSource is the state machine that indexes one source in the Knowledge Base and records its last complete sync. It has 10 states.
-- The source lock is one item per source in `FreshnessTable`, the DynamoDB table of the system. It names its owner, and only the owner writes the documents of the source or indexes them.
+- The Source lock is one item per source in `FreshnessTable`, the DynamoDB table of the system. It names its owner, and only the owner writes the documents of the source or indexes them.
 - An index request is the message, in Amazon SQS (the AWS message queue service), that ImportSource sends after a usable import, an import that finished without an unsafe result and without deferred cleanup. It has 5 keys.
 
 | Part | Exact name |
 |---|---|
 | ImportSource in the console | `AskHibaIngestionStack-import-source` |
 | IndexSource in the console | `AskHibaIngestionStack-index-source` |
-| Key of the source lock | `lock#<source>` |
+| Key of the Source lock | `lock#<source>` |
 | Owner of the lock during an import | `import#<execution name>` |
 | Owner of the lock during indexing | `index#<run name>` |
 | Keys of an index request | `source`, `importId`, `snapshotCapturedAt`, `importComplete`, `partial` |
@@ -108,7 +108,9 @@ Each source has its own schedule, ImportSource execution, importer and cleanup L
 
 ## Schedules
 
-Each source has its own EventBridge Scheduler schedule, which starts one ImportSource execution at fixed times. The schedules are disabled until a context setting turns them on. When a schedule cannot start the machine, [D1.1](failure-modes-document-path.md#d11-the-schedule-cannot-start-importsource) gives the retries.
+Each source has its own EventBridge Scheduler schedule, which starts 1 ImportSource execution at 03:00 and 12:00 UTC. The schedules are disabled until a context setting turns them on.
+
+When a schedule cannot start the machine, [the schedule failure case](failure-modes-document-path.md#d11-the-schedule-cannot-start-importsource) gives the retries.
 
 | Item | Exact name or value |
 |---|---|
@@ -123,18 +125,27 @@ Each source has its own EventBridge Scheduler schedule, which starts one ImportS
 
 ### Stage 1: Ingestion
 
-Every source runs on one shared scope run. A scope is one GitLab project or one Confluence space, and the scope run is the loop that imports one scope. Each source is an adapter, the source-specific code that the scope run calls through 2 operations, listing and reading. The machines that run the loop are in [Sync machines, state by state](sync-machines.md#sync-machines-state-by-state).
+Every source runs on 1 shared scope run. A scope is 1 GitLab project or 1 Confluence space, and the scope run is the loop that imports 1 scope.
 
-We index only content that every employee can read ([the ADR on employee-readable content](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md)). Every importer is closed by default: with no configured projects or spaces, the Lambda refuses each invocation, and the sync machines do not exist. The seed corpus loads only in dev, and only while no GitLab project is configured. Production needs at least one configured source and refuses a configuration with none. There is no document-level access control.
+Each source is an adapter, the source-specific code that the scope run calls through 2 operations, listing and reading. The machines that run the loop are in [Sync machines, state by state](sync-machines.md#sync-machines-state-by-state).
+
+We index only content that every employee can read ([the ADR on employee-readable content](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md)), and there is no document-level access control.
+
+Every importer is closed by default: with no configured projects or spaces, the Lambda refuses each invocation, and the sync machines do not exist. The seed corpus loads only in dev, and only while no GitLab project is configured. Production needs at least 1 configured source and refuses a configuration with none.
 
 The scope run keeps these rules:
 
 - The importer normalises the text (line endings and trailing whitespace), hashes it and writes only changed bytes, so the Knowledge Base never embeds unchanged bytes again.
-- A key that a finished inventory does not list loses its object and its metadata file, body first; after a GitLab compare, a key goes only on an explicit removal. The data source deletes the vectors of a removed object (`dataDeletionPolicy: 'DELETE'`). A project or space that the source cannot list ends its call `failed` with `ListingUnavailable` before any removal, so a source outage never deletes the corpus. A state file that does not parse also stops the call (`StateCorruptError`).
-- GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), fetches only the paths that the compare reports, and walks the tree only when it must. When the HEAD SHA matches the cursor, no compare runs and the project takes 2 source calls, the project and branch lookups. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed, and also lists the pages that carry the deprecated label. The parent id is not a change token.
+- A key that a finished inventory does not list loses its object and its metadata file, body first. After a GitLab compare, a key goes only on an explicit removal.
+- The data source deletes the vectors of a removed object (`dataDeletionPolicy: 'DELETE'`).
+- A project or space that the source cannot list ends its call `failed` with `ListingUnavailable` before any removal, so a source outage never deletes the corpus. A state file that does not parse also stops the call (`StateCorruptError`).
+- GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), fetches only the paths that the compare reports, and walks the tree only when it must. When the HEAD SHA matches the cursor, no compare runs and the project takes 2 source calls, the project and branch lookups.
+- Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed, and also lists the pages that carry the deprecated label. The parent id is not a change token.
 - The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget ([stage 4](#stage-4-index)). It keeps any stored older version, marks it `deprecated: true` and writes one log line (`ASK_HIBA_INGEST_HELD_BACK`). A held-back document makes `partial` true but does not make the import incomplete. The retry rules are in [Failures and held-back documents](sync-lock-state-and-limits.md#failures-and-held-back-documents).
 
-Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer keeps identifier metadata from the front matter for evaluation drafting.
+Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope. 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal.
+
+The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer keeps identifier metadata from the front matter for evaluation drafting.
 
 The Corpus bucket has 3 prefixes, and each importer touches only its own prefix and its own state folder:
 
@@ -150,7 +161,7 @@ Bedrock does the chunking, and we configure it, so the repository has no chunkin
 
 ### Stage 3: Embedding
 
-The embedding model is configuration, with no default in the code. The context setting `embeddingModelArn` sets it ([configuration reference](../deploy/configuration-reference.md)). Both `cdk.json` and `deployment/production.json` set Amazon Titan Text Embeddings V2, with 1024 dimensions. The model cannot change in place: a new model replaces the Knowledge Base and needs a full Ingestion job.
+The embedding model is configuration, with no default in the code. The context setting `embeddingModelArn` sets it ([configuration reference](../deploy/configuration-reference.md)). Both `cdk.json` and `deployment/production.json` set Amazon Titan Text Embeddings V2, with 1024 dimensions. The model cannot change in place: a new model replaces the Knowledge Base and needs a full ingestion job.
 
 Bedrock calls the model under the Knowledge Base service role, which can invoke only that model ARN (`bedrock:InvokeModel`). The query Lambda embeds only the question, with the same model, which it reads from the environment variable `EMBEDDING_MODEL_ARN`.
 
@@ -160,10 +171,16 @@ Bedrock calls the model under the Knowledge Base service role, which can invoke 
 
 The index lives in Amazon S3 Vectors, declared natively: a vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic `VECTOR` Knowledge Base.
 
-A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count. Therefore the importer holds back a document whose metadata file is over 921 bytes or is not valid JSON, so the byte limit always applies before the 35-key limit. For a Confluence page, the importer first replaces a long address with the short address of the page (`/pages/viewpage.action?pageId=<id>`), then, only when the metadata is still over the size limit, removes characters from the end of the title one at a time and ends the title with `…`, so a long title does not hold the page back.
+A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count.
+
+Therefore the importer holds back a document whose metadata file is over 921 bytes or is not valid JSON, so the byte limit always applies before the 35-key limit.
+
+For a Confluence page, the importer first replaces a long address with the short address of the page (`/pages/viewpage.action?pageId=<id>`). Only when the metadata is still over the size limit does it remove characters from the end of the title one at a time and end the title with `…`, so a long title does not hold the page back.
 
 The Knowledge Base writes the chunk body and its own metadata into every vector, and the index declares both of these keys (`AMAZON_BEDROCK_TEXT` and `AMAZON_BEDROCK_METADATA`), plus `url`, `title` and `commit`, as non-filterable (`nonFilterableMetadataKeys`). Without them the Knowledge Base rejects the chunks. This list is fixed when the index is created, and a change replaces the index.
 
-We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because, as a code comment in the construct records, the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode. A `CLASSIC` index changes in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`. A CLI too old to have that command answers `invalid choice`; CI pins 2.44.5.
+We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because, as a code comment in the construct records, the native CloudFormation property fails in eu-west-1 with a 403.
+
+Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode. A `CLASSIC` index changes in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`. A CLI too old to have that command answers `invalid choice`; CI pins 2.44.5.
 
 A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data source per prefix. The Knowledge Base sends its per-document ingestion results to CloudWatch Logs, and a metric filter on the failed count (`number_of_resources_failed`) raises an alarm, which catches a job that ends `COMPLETE` while some documents failed to embed.

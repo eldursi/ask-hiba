@@ -2,12 +2,12 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-03
-- **Decision:** A library enters the code only when it removes more code than it adds, or does work the platform already does.
+- **Decision:** A library enters the code only when it removes more code than it adds, or does work the platform already does, which limits the dependencies that we must review, update and secure.
 - **Decided by:** Hiba Eldursi
 
 ## Context
 
-In order to limit the dependencies that we must review, update and secure, we add a library only when it replaces more code than it brings in, or when it does work the platform already does.
+We add a library only when it replaces more code than it brings in, or when it does work the platform already does.
 
 For error handling, the core, the part of the code that imports no AWS SDK, keeps a result type, which holds either a value or an error, and error unions, which are sets of named error shapes. A functional library offers the same idea. However, it brings its own idioms, and it saves less code than it costs.
 
@@ -17,7 +17,7 @@ Ingestion is a deterministic workflow on Step Functions, which is an AWS service
 
 ## Decision
 
-We add a library or framework when it removes more code than it adds, or when it does work the platform already does, and we ask the owner first. The test applies to every library in the same way, and we ban no framework by name.
+We add a library or framework when it removes more code than it adds, or when it does work the platform already does, and we ask the Owner first. The test applies to every library in the same way, and we ban no framework by name.
 
 We hand-write only the result type and the error unions in the core.
 
@@ -33,7 +33,7 @@ This decision does not set the model or the answer flow. The answer path has no 
 ## Consequences
 
 - The result type and the error unions are the only hand-written core abstractions, and the team maintains them.
-- Each new dependency needs the owner's approval before we add it and must pass the same test.
+- Each new dependency needs the Owner's approval before we add it and must pass the same test.
 - Agent frameworks stay out of the answer path while it has no loop.
 - We revisit this decision if a future ADR reopens an agentic loop, or if a library would remove more code than it adds.
 

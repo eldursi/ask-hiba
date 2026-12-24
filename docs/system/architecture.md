@@ -4,7 +4,7 @@ hide: [toc]
 
 # AWS architecture
 
-HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside Backstage, and each reply is either an answer with cited sources or a Refusal (a reply saying the documentation does not support an answer). The whole system runs serverless on AWS in the EU, with both stacks in `eu-west-1`.
+HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside Backstage, and each reply is either an answer with cited sources or a refusal (a reply saying the documentation does not support an answer). The whole system runs serverless on AWS in the EU, with both stacks in `eu-west-1`.
 
 HIBA runs as 2 application stacks: the ingestion stack imports and indexes the documents, and the retrieval stack answers questions. The [glossary](../glossary.md) defines the domain terms, and [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) gives the reason for this design.
 
@@ -12,10 +12,10 @@ HIBA runs as 2 application stacks: the ingestion stack imports and indexes the d
 
 <div class="grid cards">
 <ul>
-<li><p><strong>Import</strong></p><p>Once sync schedules are turned on, a <a href="../glossary.md#sync">Sync</a> twice a day copies only new, changed or removed pages from GitLab and Confluence into the <a href="../glossary.md#corpus-bucket">Corpus bucket</a> in S3.</p></li>
+<li><p><strong>Import</strong></p><p>Once sync schedules are turned on, a <a href="../glossary.md#sync">sync</a> twice a day copies only new, changed or removed pages from GitLab and Confluence into the <a href="../glossary.md#corpus-bucket">Corpus bucket</a> in S3.</p></li>
 <li><p><strong>Index</strong></p><p>A Bedrock Knowledge Base cuts each page into chunks, embeds them and stores them in an S3 Vectors index.</p></li>
 <li><p><strong>Answer</strong></p><p>The query Lambda searches the index by keywords and meaning together (hybrid search) and asks a Bedrock model to write an answer with numbered citations.</p></li>
-<li><p><strong>Check</strong></p><p>The Answer policy runs the Grounding check to confirm the sources support the answer, returning a Refusal instead of a guess when they do not.</p></li>
+<li><p><strong>Check</strong></p><p>The Answer policy runs the Grounding check to confirm the sources support the answer, returning a refusal instead of a guess when they do not.</p></li>
 </ul>
 </div>
 
@@ -80,13 +80,13 @@ At run time, every compute unit is a Lambda function, a Step Functions state mac
 
 ## What each AWS service does
 
-[AWS resources](aws-resources.md) lists every service with its names and IAM scope. The services whose role is hard to guess are below.
+The services whose role is hard to guess are in the table. [AWS resources](aws-resources.md) lists every service with its names and IAM scope.
 
 | Service | What it does in HIBA |
 |---|---|
 | [Amazon EventBridge Scheduler and Pipes](aws-resources.md#amazon-eventbridge-scheduler-and-pipes) | Scheduler starts the import of each source twice a day, and a Pipe turns each thumbs-down record into an email. |
 | [Amazon SQS](aws-resources.md#amazon-sqs) | Carries the index requests from the import machine to the index machine and holds the deliveries that failed. |
-| [AWS Budgets and Cost Anomaly Detection](aws-resources.md#aws-budgets-and-cost-anomaly-detection) | Track the spend of this project and notify us, and at 100 % of the monthly budget the actual-spend notice starts the Budget watcher, which sets the Spend stop. The other budget notices and Cost Anomaly Detection email the ops topic. |
+| [AWS Budgets and Cost Anomaly Detection](aws-resources.md#aws-budgets-and-cost-anomaly-detection) | Track the spend of this project and notify us. At 100 % of actual spend, AWS Budgets notifies the Budget watcher, which sets the Spend stop ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). The other budget notices and Cost Anomaly Detection email the ops topic. |
 | [AWS STS](aws-resources.md#aws-sts) | A laptop tool, not part of the runtime: the dev deploy script asks it who the caller is and fails early when the credentials are invalid. |
 | [Amazon Bedrock AgentCore Evaluations](aws-resources.md#amazon-bedrock-agentcore-evaluations) | A laptop tool, not part of the runtime: the opt-in Eval judge scores a run of the eval runner offline. |
 
@@ -104,7 +104,7 @@ Another project shares the AWS account and Region, so every stack name carries t
 
 ## EU residency
 
-In order to keep data in the EU, both stacks run in `eu-west-1`. [EU residency](data-flow-inventory.md#eu-residency) gives the Region of each call, including Rerank in `eu-central-1`, and [Model configuration](question-path-reference.md#model-configuration) gives the checks that refuse a destination outside the EU. AWS Budgets is a global AWS service.
+Both stacks run in `eu-west-1` in order to keep data in the EU. [EU residency](data-flow-inventory.md#eu-residency) gives the Region of each call, including Rerank in `eu-central-1`, and [Model configuration](question-path-reference.md#model-configuration) gives the checks that refuse a destination outside the EU. AWS Budgets is a global AWS service.
 
 ## The RAG pipeline
 
@@ -141,7 +141,7 @@ The [code tour](code-tour.md) follows a question through the code.
 
 ## How a sync keeps the index up to date
 
-A scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured source independently. The import workflow (`ImportSource`) imports changed documents into the [Corpus bucket](../glossary.md#corpus-bucket), and a second workflow (`IndexSource`) runs the Knowledge Base [Ingestion job](../glossary.md#ingestion-job), records the [Last complete sync](../glossary.md#last-complete-sync) and releases the lock.
+A scheduled sync runs twice a day for each configured source independently ([How a sync starts](importing-and-indexing.md#how-a-sync-starts) gives the times). The import workflow (`ImportSource`) imports changed documents into the [Corpus bucket](../glossary.md#corpus-bucket), and a second workflow (`IndexSource`) runs the Knowledge Base [ingestion job](../glossary.md#ingestion-job), records the [last complete sync](../glossary.md#last-complete-sync) and releases the lock.
 
 ??? example "Watch a sync go through the system"
 
@@ -155,12 +155,16 @@ A scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured s
 
 ## Operations and optional resources
 
-In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that the ingestion stack creates and that emails the alert address. Both stacks publish to it. The [runbook](../RUNBOOK.md) gives each alarm's full id, meaning and first check, and a test checks that every alarm has a row there. [Failure modes](failure-modes.md) lists how each part fails, and a failed Run sends an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
+CloudWatch alarms publish to the ops topic in order to send a notification when something breaks. The ops topic is the SNS topic that the ingestion stack creates and that emails the alert address, and both stacks publish to it.
 
-The [Ops and alarms view](repo-explorer.html#ops) of the repo explorer follows an alarm to the email. The alarms of the retrieval stack are drawn in the [runbook](../RUNBOOK.md#alarm-names-periods-and-alert-emails), the thumbs-down email in [Feedback emails](../RUNBOOK.md#feedback-emails), the Budget watcher in [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget), and the opt-in parts and the docs site in [AWS resources](aws-resources.md#amazon-bedrock-agentcore-evaluations).
+The [runbook](../RUNBOOK.md) gives each alarm's full id, meaning and first check, and a test checks that every alarm has a row there. [Failure modes](failure-modes.md) lists how each part fails, and a failed run sends an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
+
+The [Ops and alarms view](repo-explorer.html#ops) of the repo explorer follows an alarm to the email.
+
+The alarms of the retrieval stack are drawn in the [runbook](../RUNBOOK.md#alarm-names-periods-and-alert-emails), the thumbs-down email in [Feedback emails](../RUNBOOK.md#feedback-emails), the Budget watcher in [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget), and the opt-in parts and the docs site in [AWS resources](aws-resources.md#amazon-bedrock-agentcore-evaluations).
 
 ## Deployment and its checks
 
 Production deploys only through CI, behind a manual approval that shows the CloudFormation diff. The [CI pipeline](../ci-pipeline.md) lists the CI jobs, and [Update the dev account](../deploy-dev-from-a-laptop.md) covers a dev deploy. The checks that run before a deploy are drawn in [Run the same checks locally](../ci-pipeline.md#run-the-same-checks-locally).
 
-In order to host the docs site in our own account, Zensical builds `docs/` into `site/` and the retrieval stack publishes it to a private S3 bucket through the query API when `docsSite=true`.
+Zensical builds `docs/` into `site/`, and the retrieval stack publishes it to a private S3 bucket through the query API when `docsSite=true`, in order to host the docs site in our own account.

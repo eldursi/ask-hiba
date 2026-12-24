@@ -1,10 +1,14 @@
-# Probe recipes
+# Test failures in dev
 
-In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14.
+A failure test is a set of commands that you run on the dev deployment to cause 1 failure on purpose and see how the system reacts. Run the tests before and after a change in order to compare the behaviour.
 
-We run these probes against the dev account only. Every question that passes the Spend stop check counts 1 against the Daily question cap (including Refusals), and a question that reaches the model also costs model tokens. A probe that changes state ends with its restore step.
+Each test has an id from R0 to R14 (R0 is the setup that the others share), and the [failure modes](system/failure-modes.md) page names each failure and cites its failure test by id.
 
-The sync probes R4 to R7 need a configured source or the dev source mock (context `sourceMock=true`), which is an HTTP API with fixed data that stands in for GitLab and Confluence. A dev deploy with no source creates no sync step functions (ImportSource and IndexSource), so `SYNC_SM` in R0 resolves to `None` and R4 to R6 cannot run. R7 then shows nothing either, because every answer already reports a stale index.
+Run failure tests against the dev account only. Every question that passes the Spend stop check counts 1 against the Daily question cap (including Refusals), and a question that reaches the model also costs model tokens. A failure test that changes state ends with its restore step.
+
+The sync failure tests R4 to R7 need a configured source or the dev source mock (context `sourceMock=true`), which is an HTTP API with fixed data that stands in for GitLab and Confluence. A dev deploy with no source creates no sync step functions (ImportSource and IndexSource), so `SYNC_SM` in R0 resolves to `None` and R4 to R6 cannot run.
+
+R7 then shows nothing either, because every answer already reports a stale index.
 
 ## R0 Setup
 
@@ -32,7 +36,7 @@ audit() { aws logs tail $AUDIT_LOG_GROUP --since 10m --format short; }
 
 ## R1 100-question burst
 
-In order to see which limit stops a burst of questions, we send 100 questions in parallel and count the status codes. The burst tests the API Gateway stage throttle, the query Lambda reserved concurrency and the Daily question cap (`dailyCap` in the [configuration reference](deploy/configuration-reference.md)).
+Send 100 questions in parallel and count the status codes in order to see which limit stops a burst. The burst tests the API Gateway stage throttle, the query Lambda reserved concurrency and the Daily question cap (`dailyCap` in the [configuration reference](deploy/configuration-reference.md)).
 
 ```bash
 seq 100 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST "${API}query" \
@@ -44,7 +48,7 @@ The first calls return `200`. A call over the stage throttle returns `429` (`req
 
 | Status | Meaning |
 |---|---|
-| `200` | An answer or a Refusal |
+| `200` | An answer or a refusal |
 | `429` | Stage throttle (`request/rate-limited`), or Daily question cap once the count reaches `dailyCap` (`cost/over-cap`) |
 | any `5xx` | All reserved Lambda slots are busy, or Bedrock throttles the model call |
 
@@ -52,7 +56,11 @@ The command prints only status codes, so it cannot tell the 2 kinds of `429` apa
 
 ## R2 DynamoDB conditional failure on a seeded counter
 
-In order to check that the next question returns `429` `cost/over-cap`, we fill the daily counter to the cap. We use an isolated dev account and stop all other query traffic for the whole probe and restore. We confirm the account and the deployed `dailyCap` before we start, and we do not run the probe across 00:00 UTC. A concurrent request or a UTC date change makes the saved counter unsafe to restore. If any command fails, we stop and restore the saved item before we allow query traffic again.
+Fill the daily counter to the cap in order to check that the next question returns `429` `cost/over-cap`. Use an isolated dev account and stop all other query traffic for the whole test and restore.
+
+Confirm the account and the deployed `dailyCap` before you start, and do not run the test across 00:00 UTC. A concurrent request or a UTC date change makes the saved counter unsafe to restore.
+
+If any command fails, stop and restore the saved item before you allow query traffic again.
 
 1. Read the existing item into a private temporary file. Check that the command succeeds before you continue.
 
@@ -88,7 +96,7 @@ A record with `errorKind` `cost/over-cap` sets the cap-reached alarm (`Observabi
 
 ## R3 A Budgets notification
 
-In order to check that the Spend stop closes answering, invoke the Budget watcher Lambda with a simulated Budgets notification, confirm `429` `cost/spend-stop`, then clear the item and remove the temp files:
+Invoke the Budget watcher Lambda with a simulated Budgets notification in order to check that the Spend stop closes answering. Confirm `429` `cost/spend-stop`, then clear the item and remove the temp files:
 
 ```bash
 printf '{"Records":[{"EventSource":"aws:sns","Sns":{"TopicArn":"%s","Message":"AWS Budget Notification November 18, 2026\\nAWS Account %s\\nYou have exceeded the budgeted amount for budget: probe."}}]}' \
@@ -109,7 +117,7 @@ The same command has 2 variants:
 
 ## R4 A bad token
 
-In order to see how an import ends when the token is invalid, write an invalid GitLab token via a file (never on the command line) and start `ImportSource`:
+Write an invalid GitLab token via a file (never on the command line) and start `ImportSource` in order to see how an import ends when the token is invalid:
 
 ```bash
 umask 077; printf '{"token":"glpat-invalid-probe"}' > bad-token.json
@@ -125,7 +133,7 @@ Restore the real token via [Put a token into its secret](sources-and-tokens.md#p
 
 ## R5 Concurrent runs
 
-In order to check that the second run of a source stops, we start 2 runs of the same source.
+Start 2 runs of the same source in order to check that the second run stops.
 
 ```bash
 aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-a-$(date +%s)" --input '{"source":"gitlab"}'
@@ -135,9 +143,11 @@ aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-b
 
 Run B ends at `Skipped` and sends no email, because run A still runs and owns `lock#gitlab`.
 
-## R6 An expired source lock
+## R6 An expired Source lock
 
-In order to check that the next run takes over an expired lock, we write an expired lock for the source. The record needs the name and the ARN of an ImportSource execution that has ended, for example an earlier R5 run. A record without `executionArn` makes `AcquireSourceLock`, the step that takes ownership of the source, fail, because `safeToRecover` in `source-lock.ts` reads it, so the run then ends in `ImportFailed` and not in a recovery.
+Write an expired lock for the source in order to check that the next run takes over an expired lock. The record needs the name and the ARN of an ImportSource execution that has ended, for example an earlier R5 run.
+
+A record without `executionArn` makes `AcquireSourceLock`, the step that takes ownership of the source, fail, because `safeToRecover` in `source-lock.ts` reads it, so the run then ends in `ImportFailed` and not in a recovery.
 
 ```bash
 OLD_NAME=<name of an ended ImportSource execution>
@@ -147,7 +157,7 @@ aws dynamodb put-item --table-name "$STATE" --condition-expression 'attribute_no
 aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-expired-$(date +%s)" --input '{"source":"gitlab"}'
 ```
 
-The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireSourceLock` takes the lock over with a single conditional write. We then repeat the probe with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
+The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireSourceLock` takes the lock over with a single conditional write. Then repeat the test with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
 
 To restore, delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME`:
 
@@ -158,7 +168,7 @@ aws dynamodb delete-item --table-name "$STATE" --key '{"pk":{"S":"lock#gitlab"}}
 
 ## R7 A last complete sync older than the stale warning age
 
-In order to check that answers report a stale index (older than `indexWarnAfterHours`, [configuration reference](deploy/configuration-reference.md#optional-context-keys)), we write an old last complete sync.
+Write an old last complete sync in order to check that answers report a stale index (older than `indexWarnAfterHours`, [configuration reference](deploy/configuration-reference.md#optional-context-keys)).
 
 ```bash
 aws dynamodb get-item --table-name "$STATE" --key '{"pk":{"S":"source#gitlab"}}' > last-sync-backup.json
@@ -173,7 +183,7 @@ To restore, put the item from `last-sync-backup.json` back, or let the next good
 
 ## R9 Requests the API rejects
 
-In order to check which requests the query API rejects before they reach the answer path, we send requests that it must reject, each with its expected status.
+Send requests that the query API must reject, each with its expected status, in order to check which requests it rejects before they reach the answer path.
 
 ```bash
 q '{"text":"hi"}' -H 'Origin: https://evil.example'             # 403 request/disallowed-origin
@@ -188,7 +198,7 @@ audit
 
 ## R11 GitLab content fixtures
 
-In order to see how document import handles a large file, a file that is not UTF-8 and a metadata file over 1 KB, we commit these 3 files to a real test project that is on the import list and then start one ImportSource run (the start-execution command in R5, without the second run). This needs a valid token, which dev does not have.
+Commit these 3 files to a real test project that is on the import list and then start 1 ImportSource run (the start-execution command in R5, without the second run) in order to see how document import handles a large file, a file that is not UTF-8 and a metadata file over 1 KB. This needs a valid token, which dev does not have.
 
 ```bash
 head -c 1100000 /dev/urandom | base64 > big.md                       # a large file: written, no size cap (D4.1)
@@ -196,15 +206,15 @@ printf '# Caf\xe9\n\nLatin-1 body.\n' > latin1.md                     # not UTF-
 { printf -- '---\ntitle: '; head -c 1100 /dev/zero | tr '\0' t; printf '\n---\n# Long title\n'; } > long-title.md   # metadata file over 1 KB (D5.1)
 ```
 
-The ids D4.1, D4.2 and D5.1 in the comments name the failures that each file shows. To see what each failure means for users and what to do about it, read the [document path failures](system/failure-modes-document-path.md).
+The ids D4.1, D4.2 and D5.1 in the comments name the failure that each file shows. To see what each failure means for users and what to do about it, read the [document path failures](system/failure-modes-document-path.md).
 
 ## R12 SNS subscription check
 
-In order to check that `OpsAlerts` has a confirmed email subscription, run the command of [FB-2](release-checks.md#fb-2-the-ops-topic-has-a-confirmed-email-subscription). Expect an `email` subscription with a subscription ARN; `PendingConfirmation` means no alarm reaches anyone (failure [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed)).
+Run the command of [FB-2](release-checks.md#fb-2-the-ops-topic-has-a-confirmed-email-subscription) in order to check that `OpsAlerts` has a confirmed email subscription. Expect an `email` subscription with a subscription ARN; `PendingConfirmation` means no alarm reaches anyone (failure [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed)).
 
 ## R13 Alarm state
 
-In order to see which alarms are firing, list alarms in `ALARM`:
+List the alarms in `ALARM` in order to see which alarms are firing:
 
 ```bash
 aws cloudwatch describe-alarms --state-value ALARM --query 'MetricAlarms[].AlarmName' --output text
@@ -214,11 +224,17 @@ Expect no output on a healthy account (aside from a source freshness alarm befor
 
 ## R14 Account concurrency
 
-In order to check that the account allows the reserved concurrency, read its Lambda concurrency limit with the command of [Check the AWS account](deploy/prepare.md#check-the-aws-account), which also gives the minimum (20 + each importer's `concurrency` + 100 unreserved, as the [AWS Lambda concurrency docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html) require). Before a first deploy, check `UnreservedConcurrentExecutions` against that minimum so existing reservations from other workloads are accounted for. On an already-deployed account, HIBA's reservations are already deducted from `UnreservedConcurrentExecutions`, so confirm `UnreservedConcurrentExecutions` stays at least 100. An account below the minimum fails stack creation.
+Read the account's Lambda concurrency limit with the command of [Check the AWS account](deploy/prepare.md#check-the-aws-account), which also gives the minimum (20 + each importer's `concurrency` + 100 unreserved, as the [AWS Lambda concurrency docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html) require). The check shows whether the account allows the reserved concurrency.
+
+Before a first deploy, check `UnreservedConcurrentExecutions` against that minimum so existing reservations from other workloads are accounted for.
+
+On an already-deployed account, HIBA's reservations are already deducted from `UnreservedConcurrentExecutions`, so confirm `UnreservedConcurrentExecutions` stays at least 100.
+
+An account below the minimum fails stack creation.
 
 ## Deploy and cost checks
 
-In order to check the failures that a deploy or the cost setup can meet, run the commands below. To see the symptoms and fixes of a failed deploy, read [When a deploy step fails](deploy/when-a-step-fails.md) for production or [Set up a new dev account](new-dev-account.md) for dev.
+Run the commands below in order to check the failures that a deploy or the cost setup can meet. To see the symptoms and fixes of a failed deploy, read [When a deploy step fails](deploy/when-a-step-fails.md) for production or [Set up a new dev account](new-dev-account.md) for dev.
 
 | What it shows | Command | Result |
 |---|---|---|

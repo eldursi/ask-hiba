@@ -1,6 +1,6 @@
 # Ask a question
 
-You ask in the chat inside Backstage, and each reply is an answer with cited sources or a [Refusal](../glossary.md#refusal), a reply that says the documentation does not support an answer.
+You ask in the chat inside Backstage, and each reply is an answer with cited sources or a [refusal](../glossary.md#refusal), a reply that says the documentation does not support an answer.
 
 ## Ask and read the answer
 
@@ -9,7 +9,7 @@ You ask in the chat inside Backstage, and each reply is an answer with cited sou
 1. Enter a question in the box at the bottom of the panel. Select the send button or press Enter.
 2. The question moves into the conversation and the chat shows a spinner and the text "Thinking…" while it waits. The send button becomes "Stop": select it to cancel the request. After a Stop or an error, the question comes back into the box, so you can send it again.
 3. Read the answer. Select a number in the text, or a source chip under the answer, to open the source page.
-4. Check the index age at the right of the row under the answer, which is the time since the oldest [Last complete sync](../glossary.md#last-complete-sync) of any source. A warning can say that recent changes or some sources are missing.
+4. Check the index age at the right of the row under the answer, which is the time since the oldest [last complete sync](../glossary.md#last-complete-sync) of any source. A warning can say that recent changes or some sources are missing.
 5. Ask a follow-up in the same conversation, or select the "New conversation" icon in the panel header to start again.
 6. Select the copy button under an answer to copy its text.
 
@@ -19,28 +19,28 @@ A follow-up question uses the latest questions and answers of your conversation.
 
 ## Give feedback
 
-Use the thumbs-up or thumbs-down button below an answer or a Refusal to say whether it helped.
+Use the thumbs-up or thumbs-down button below an answer or a refusal to say whether it helped.
 
 Thumbs-down opens a short report. Select 1 category and add a comment, both optional, then select "Send report". Feedback does not change the answer. If the submission fails, the chat shows an error.
 
 ## When the chat cannot answer
 
-[Chat messages and when they show](chat-messages.md) says what each message means (including the [Daily question cap](../glossary.md#daily-question-cap)), what to do and which questions count against the cap. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the cap, the Spend stop and the monthly budget limit use, and [Chat widget](chat-widget.md) describes how the chat behaves.
+[Chat messages and when they show](chat-messages.md) says what each message means (including the [daily question cap](../glossary.md#daily-question-cap)), what to do and which questions count against the cap. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the cap, the Spend stop and the monthly budget limit use, and [Chat widget](chat-widget.md) describes how the chat behaves.
 
-??? example "Checks and guardrails that can refuse a question"
+??? example "Checks and Guardrails that can refuse a question"
     <div role="region" aria-label="Each check can refuse the question; otherwise the answer returns with citations. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
       <a href="../assets/slides/refusal.png"><img src="../assets/slides/refusal.png" alt="Each check can refuse the question; otherwise the answer returns with citations" style="width: 1200px; max-width: none;"></a>
     </div>
 
     [View the steps](../assets/slides/refusal.gif)
 
-    The guardrails block a question that holds a prompt attack or harmful content, mask passwords, AWS keys, card numbers, addresses and UK National Insurance numbers in the answer, and refuse an answer that the pages do not support (contextual grounding, threshold 0.6 in the production file). [Amazon Bedrock Guardrails](aws-resources.md#amazon-bedrock-guardrails) lists the filters and their strengths.
+    The Guardrails block a question that holds a prompt attack or harmful content, mask passwords, AWS keys, card numbers, addresses and UK National Insurance numbers in the answer, and refuse an answer that the pages do not support (contextual grounding, threshold 0.6 in the production file). [Amazon Bedrock Guardrails](aws-resources.md#amazon-bedrock-guardrails) lists the filters and their strengths.
 
     When a policy blocks a question, the chat shows this:
 
     ![A blocked question: "Outside what I can answer"](../assets/chat-messages/blocked-crop.png)
 
-    [Chat messages and when they show](chat-messages.md#guardrail-block-outside-what-i-can-answer) lists the guardrail messages.
+    [Chat messages and when they show](chat-messages.md#guardrail-block-outside-what-i-can-answer) lists the Guardrail messages.
 
 ## What HIBA cannot answer
 

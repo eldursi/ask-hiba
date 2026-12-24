@@ -4,7 +4,9 @@ hide: [toc]
 
 # Importing and indexing
 
-In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. Each source has 1 [Source lock](../glossary.md#source-lock), held from the start of the import to the end of indexing ([The source lock and its recovery](sync-lock-state-and-limits.md#the-source-lock-and-its-recovery)).
+A [sync](../glossary.md#sync) keeps the index in line with the sources. It copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3, and a Bedrock Knowledge Base then indexes those files into the vector index that questions search.
+
+Each source has 1 [Source lock](../glossary.md#source-lock), held from the start of the import to the end of indexing ([The Source lock and its recovery](sync-lock-state-and-limits.md#the-source-lock-and-its-recovery)).
 
 ??? example "Step through a sync"
 
@@ -14,9 +16,11 @@ In order to keep the index in line with the sources, a [Sync](../glossary.md#syn
 
 The [Sync view](repo-explorer.html#sync) of the repo explorer shows a sync step by step.
 
-A sync runs twice a day for each source when the schedules are enabled: ImportSource copies changed documents, then IndexSource runs 1 Bedrock [Ingestion job](../glossary.md#ingestion-job) for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#last-complete-sync) and releases the lock.
+A sync runs twice a day for each source when the schedules are enabled. ImportSource copies changed documents, then IndexSource runs 1 Bedrock [ingestion job](../glossary.md#ingestion-job) for the source.
 
-The sync machines and the queue exist only when at least one GitLab project or Confluence space is configured for import.
+When a clean job follows a complete import, IndexSource records the [last complete sync](../glossary.md#last-complete-sync) and releases the lock.
+
+The sync machines and the queue exist only when at least 1 GitLab project or Confluence space is configured for import.
 
 ??? example "The sync on AWS"
 
@@ -26,11 +30,13 @@ The sync machines and the queue exist only when at least one GitLab project or C
 
 ## How a sync starts
 
-In order to start a sync at fixed times, each source has its own schedule in EventBridge Scheduler. At 03:00 and 12:00 UTC, the schedule of a source starts one ImportSource execution with the name of the source as its input. When a schedule cannot start the machine, EventBridge Scheduler retries and then puts the event on a dead-letter queue, an SQS queue that keeps events that could not be delivered. Because each source runs in its own execution, a GitLab failure does not stop Confluence.
+Each source has its own schedule in EventBridge Scheduler, so a sync starts at fixed times. At 03:00 and 12:00 UTC, the schedule of a source starts 1 ImportSource execution with the name of the source as its input.
+
+When a schedule cannot start the machine, EventBridge Scheduler retries and then puts the event on a dead-letter queue, an SQS queue that keeps events that could not be delivered. Each source runs in its own execution, so a GitLab failure does not stop Confluence.
 
 ## How ImportSource imports a source
 
-In order to copy the changed documents of a source into the Corpus bucket while no other run writes them, ImportSource first locks the source. It calls the acceptance Lambda, the function that guards the source lock, which writes the lock with a fixed expiry.
+ImportSource first locks the source, in order to copy the changed documents into the Corpus bucket while no other run writes them. It calls the acceptance Lambda, the function that guards the Source lock, which writes the lock with a fixed expiry.
 
 ??? example "ImportSource locks the source or skips"
 
@@ -60,7 +66,11 @@ In order to copy the changed documents of a source into the Corpus bucket while 
         end
     ```
 
-With the source locked, ImportSource starts one child execution, a separate Step Functions run, for each project or space, and a setting of each source caps how many children run at once. Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, until it answers `complete` or `failed`. A held-back document (one the importer did not write because it could not read it or its metadata was invalid) marks the result as partial. Any other answer, or an importer failure, makes the child report the scope as unsafe, because the call can still be writing ([ImportSource](sync-machines.md#importsource)).
+With the source locked, ImportSource starts 1 child execution, a separate Step Functions run, for each project or space. A setting of each source caps how many children run at once.
+
+Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, until it answers `complete` or `failed`. A held-back document (one the importer did not write because it could not read it or its metadata was invalid) marks the result as partial.
+
+Any other answer, or an importer failure, makes the child report the scope as unsafe, because the call can still be writing ([ImportSource](sync-machines.md#importsource)).
 
 ??? example "A child execution for each project or space"
 
@@ -89,11 +99,15 @@ With the source locked, ImportSource starts one child execution, a separate Step
         end
     ```
 
-When every child ends, ImportSource checks the results. If any scope returned `unsafe`, it marks the lock as draining, waits for the drain, releases the lock, emails `OpsAlerts` and ends failed. Otherwise it runs cleanup for removed projects or spaces and puts 1 index request on SQS, even when nothing changed, so the next run repairs a failed Ingestion job. When every project or space is unreadable, or a result is not valid, it sends no index request: it releases the lock and emails `OpsAlerts` instead. The lock stays held until IndexSource takes it over.
+When every child ends, ImportSource checks the results. If any scope returned `unsafe`, it marks the lock as draining, waits for the drain, releases the lock, emails `OpsAlerts` and ends failed.
+
+Otherwise it runs cleanup for removed projects or spaces and puts 1 index request on SQS, even when nothing changed, so the next run repairs a failed ingestion job. When every project or space is unreadable, or a result is not valid, it sends no index request: it releases the lock and emails `OpsAlerts` instead.
+
+The lock stays held until IndexSource takes it over.
 
 ## How an importer call resumes after a stop
 
-In order to let a large project or space span multiple Lambda calls, the importer keeps 1 conditional-write state file per project or space outside the indexed folders. Each call checks the source lock, processes changed documents in batches of 25, records in-flight keys before writing so a stop loses at most 1 batch, and exits cleanly before its timeout so the next call resumes. If a call times out or crashes, the next scheduled run recovers from the state file.
+A large project or space spans multiple Lambda calls, so the importer keeps 1 state file per project or space outside the indexed folders, and each call resumes from it. If a call times out or crashes, the next scheduled run recovers from the state file ([Resume rules of an importer call](sync-machines.md#resume-rules-of-an-importer-call)).
 
 ??? example "An importer call works on one project or space"
 
@@ -181,19 +195,25 @@ The write rules and held-back conditions are in [The state file of a scope](sync
 
 ### Why the import hands over through a queue
 
-ImportSource does not start the indexing itself. It puts 1 index request on an SQS queue when the whole import of its source has ended, and we use the queue for 3 reasons:
+ImportSource does not start the indexing itself. When the whole import of its source has ended, it puts 1 index request on an SQS queue, for these reasons:
 
-- **Indexing never reads half an import.** The importer normally writes a document before its metadata file, so a Bedrock job that started during an import would index part of it. The request goes out only after every project or space of the source has finished, and the source lock keeps the source closed until IndexSource has indexed it.
-- **A failure in one source stays in that source.** Each source sends its own request, for its own data source, so a GitLab import that fails or runs late does not hold up Confluence. The request also says whether the import was complete (`importComplete`) and whether any document was held back (`partial`). IndexSource indexes whatever the import wrote, but `FinaliseResult` advances the last complete sync only for a complete import, so a partly failed source still shows its true age in the chat.
-- **The request survives a failed hand-over.** When the consumer cannot start IndexSource, SQS delivers the request again, and after 5 failed receives moves it to the dead-letter queue `IndexSourceDlq`. An alarm fires when a request waits more than 1 hour, and another when a request reaches the dead-letter queue.
+- Indexing never reads half an import. The importer normally writes a document before its metadata file, so a Bedrock job that started during an import would index part of it. The request goes out only after every project or space of the source has finished, and the Source lock keeps the source closed until IndexSource has indexed it.
+- A failure in one source stays in that source. Each source sends its own request, for its own data source, so a GitLab import that fails or runs late does not hold up Confluence.
+- The request survives a failed hand-over. When the consumer cannot start IndexSource, SQS delivers the request again, and after 5 failed receives moves it to the dead-letter queue `IndexSourceDlq`.
+
+The request also says whether the import was complete (`importComplete`) and whether any document was held back (`partial`). IndexSource indexes whatever the import wrote, and `FinaliseResult` advances the last complete sync only for a complete import ([The outcomes of FinaliseResult](sync-machines.md#the-outcomes-of-finaliseresult)), so a partly failed source still shows its true age in the chat.
+
+An alarm fires when a request waits more than 1 hour, and another when a request reaches the dead-letter queue.
 
 The queue does not make the 2 sources take turns on the Knowledge Base. Bedrock runs 1 ingestion job at a time, and IndexSource handles that limit when it starts the job.
 
 ### How the index run works
 
-In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. When the job ends, `FinaliseResult` decides the outcome ([The outcomes of FinaliseResult](sync-machines.md#the-outcomes-of-finaliseresult)). Both sources share 1 Knowledge Base, so IndexSource retries a refused start ([IndexSource](sync-machines.md#indexsource)). The queue is described in [The index request queue](sync-machines.md#the-index-request-queue).
+A consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import, in order to index the imported documents and advance the last complete sync. IndexSource takes over the Source lock, starts 1 Bedrock ingestion job and polls it every 60 s until completion.
 
-??? example "The consumer starts IndexSource, which owns the source lock and runs the ingestion job"
+When the job ends, `FinaliseResult` decides the outcome ([The outcomes of FinaliseResult](sync-machines.md#the-outcomes-of-finaliseresult)). Both sources share 1 Knowledge Base, so IndexSource retries a refused start ([IndexSource](sync-machines.md#indexsource)), and [The index request queue](sync-machines.md#the-index-request-queue) describes the queue.
+
+??? example "The consumer starts IndexSource, which owns the Source lock and runs the ingestion job"
 
     ```mermaid
     %%{init: {"sequence": {"wrap": true, "width": 170, "actorMargin": 25, "messageMargin": 22}}}%%
@@ -225,11 +245,13 @@ In order to index imported documents and advance the last complete sync, a consu
 
 ## How a document becomes a retrievable chunk
 
-The importer writes only changed bodies and metadata files to S3, so unchanged bytes are never embedded again. The Knowledge Base runs semantic chunking and embeds the chunks into S3 Vectors; an older stored version of a held-back document carries `deprecated: true`, so questions skip it ([Answering](answering.md)). See [Stages 1 to 4](sync-reference.md#stages-1-to-4-of-the-rag-pipeline).
+The importer writes only changed bodies and metadata files to S3, so unchanged bytes are never embedded again. The Knowledge Base runs semantic chunking and embeds the chunks into S3 Vectors.
+
+An older stored version of a held-back document carries `deprecated: true`, so questions skip it ([Answering](answering.md)). [Stages 1 to 4](sync-reference.md#stages-1-to-4-of-the-rag-pipeline) of the RAG pipeline cover this part in detail.
 
 ## What Content owners and the Owner see
 
-The diagram shows which resource raises which alarm; [Alarms](../RUNBOOK.md#sync-alarms) lists every alarm id, threshold and action.
+Each resource of the ingestion stack raises its own alarms, and [Alarms](../RUNBOOK.md#sync-alarms) lists every alarm id, threshold and action. The diagram shows which resource raises which alarm.
 
 ??? example "Alarms of the ingestion stack"
 

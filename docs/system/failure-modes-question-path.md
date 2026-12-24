@@ -1,4 +1,4 @@
-# Failure modes: question path
+# Failure modes of the question path
 
 The `kind` of an error is its name in the response body, such as `cost/over-cap`. [Failure ids, table columns and severity](failure-modes.md#failure-ids-table-columns-and-severity) explains the id scheme and the table columns.
 
@@ -14,7 +14,7 @@ The chat client waits longer than API Gateway, the service that fronts the API, 
 
 A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `error`. When the body parses as JSON, a 429, 502, 503 or 504 without a string `error` becomes the client kind `busy`, which carries the `Retry-After` wait in seconds when the response named one, and a body that is not JSON becomes `network_error`. This mapping is correct for the Backstage backend plugin, which calls the API for the chat, and for the gateway.
 
-| Row | Users see | Reported by | Probe | Gap |
+| Row | Users see | Reported by | Failure test | Gap |
 |---|---|---|---|---|
 | Q1.1 | The timeout or network message | Nothing | Browser devtools offline mode | none |
 | Q1.2 | The mapped message | Nothing | None needed | none |
@@ -37,7 +37,7 @@ When all 20 reserved instances are busy, the Lambda throttles. A sudden parallel
 
 When the shared Backstage limit is full, the user gets 429 with `Retry-After: 5` and `request/rate-limited`. The ask-hiba API is not called and no audit record is written. The count is per backend process. A closed question keeps its slot for 30 s because the Lambda can still run. Backstage logs the refusal with the hashed user and status 429.
 
-| Row | Users see | Reported by | Probe | Gap |
+| Row | Users see | Reported by | Failure test | Gap |
 |---|---|---|---|---|
 | Q2.1 | 429 `request/rate-limited`, or a CORS error in a browser that calls the API directly | Nothing; only the API 4xx graph on the dashboard | R1 (100-question burst) | Alarm missing, Low. The rate assumes about 6 s per answer, which we have not checked; the p95 of `QueryFn` `Duration` after real use in production settles it. |
 | Q2.2 | 503 through Backstage; 500 for a direct caller | `QueryApiQueryFnThrottlesAlarm` | R1 | none |
@@ -45,7 +45,7 @@ When the shared Backstage limit is full, the user gets 429 with `Retry-After: 5`
 
 ## Q3. API entry
 
-The query Lambda's handler runs these checks on every request before it starts the answer path, the sequence of steps that turns a question into an answer or a Refusal.
+The query Lambda's handler runs these checks on every request before it starts the answer path, the sequence of steps that turns a question into an answer or a refusal.
 
 ### Q3.1 An untrusted browser origin
 
@@ -71,7 +71,7 @@ This write is best effort, so the 400 stays a 400. The API entry logs `audit-del
 
 When a required variable is missing, for example `MODEL_ARN`, the Lambda's start-up code throws. Every request then gets an API Gateway 502 with no `kind` and no audit record, and the chat UI reads it as busy. A deploy with no source is allowed and is not this case.
 
-| Row | Users see | Reported by | Probe | Gap |
+| Row | Users see | Reported by | Failure test | Gap |
 |---|---|---|---|---|
 | Q3.1 | 403 `request/disallowed-origin` | Nothing | R9 (bad origin) | none |
 | Q3.2 | 415 | Nothing | R9 | none |
@@ -82,21 +82,21 @@ When a required variable is missing, for example `MODEL_ARN`, the Lambda's start
 
 ## Q4. Freshness check
 
-In order to tell the reader how old the index is, the answer path reads the time of the last successful sync from DynamoDB. These failures happen in that read.
+The answer path reads the time of the last successful sync from DynamoDB, so that the reply tells the reader how old the index is. These failures happen in that read.
 
 ### Q4.3 The index status cannot be read
 
-When the read fails after 3 attempts by the AWS SDK, or DynamoDB leaves some requested items unread, answering continues with [the cost guard](#q5-cost-guard) and then with generation. The response reports an unknown index age, with `updatedAt: null`, `stale: true` and `partial: false`, and the audit record keeps the raw read failure message. This failure does not produce a 5xx response or an alarm.
+When the read fails after 3 attempts by the AWS SDK, or DynamoDB leaves some requested items unread, answering continues with [the Cost guard](#q5-cost-guard) and then with generation. The response reports an unknown index age, with `updatedAt: null`, `stale: true` and `partial: false`, and the audit record keeps the raw read failure message. This failure does not produce a 5xx response or an alarm.
 
-| Row | Users see | Reported by | Probe | Gap |
+| Row | Users see | Reported by | Failure test | Gap |
 |---|---|---|---|---|
 | Q4.3 | The stale warning | The audit field `indexReadError` only | No safe trigger on a deployment. The mock-client tests cover a failed read and a read where DynamoDB leaves some requested items unread. | none |
 
 ## Q5. Cost guard
 
-Before any model call, the cost guard checks whether the Spend stop is engaged and whether the Daily question cap is spent. To see how the cap, the Spend stop and the monthly budget work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+Before any model call, the Cost guard checks whether the Spend stop is engaged and whether the daily question cap is spent. To see how the cap, the Spend stop and the monthly budget work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
-??? example "The order of the cost guard's calls"
+??? example "The order of the Cost guard's calls"
 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 180, "nodeSpacing": 30, "rankSpacing": 26}}}%%
@@ -121,7 +121,7 @@ Before any model call, the cost guard checks whether the Spend stop is engaged a
 
 ### Q5.1 The daily counter reaches the cap
 
-When the daily counter (the item `count#<UTC date>`) reaches the cap, the condition of the counter update fails. The cap is the `dailyCap` setting ([Daily question cap](../operations.md#daily-question-cap)). The day is the UTC day, so every user gets 429 `cost/over-cap` until 00:00 UTC. The cap-reached alarm emails `OpsAlerts` when 1 audit record with this kind appears within 5 minutes.
+When the daily counter (the item `count#<UTC date>`) reaches the cap, the condition of the counter update fails. The cap is the `dailyCap` setting ([daily question cap](../operations.md#daily-question-cap)). The day is the UTC day, so every user gets 429 `cost/over-cap` until 00:00 UTC. The cap-reached alarm emails `OpsAlerts` when 1 audit record with this kind appears within 5 minutes.
 
 ### Q5.2 The Spend stop is set
 
@@ -129,13 +129,13 @@ The strongly consistent read finds the stop engaged: the field `engaged` is pres
 
 ### Q5.3 `FreshnessTable` call fails
 
-The Spend stop read fails after 3 SDK attempts. The counter update makes 1 SDK attempt, and the code retries only a throttle, at most 2 times with full jitter. A 500 or a timeout on the update could have written, so the code does not retry it. Users get 502 `cost/backend-unavailable`. When the request deadline passes while the code waits to retry a throttle, the update stops and returns the same error, but the answer path has already returned `answering/timeout` at the deadline, so users get 504.
+The read of the Spend stop or the update of the counter fails, after the attempts and retries that [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) describes: a throttle is retried at most 2 times, each after a random wait (full jitter). A 500 or a timeout on the update could have written, so the code does not retry it. Users get 502 `cost/backend-unavailable`. When the request deadline passes while the code waits to retry a throttle, the update stops and returns the same error, but the answer path has already returned `answering/timeout` at the deadline, so users get 504.
 
 ### Q5.4 A repeated request is not deduplicated
 
 Each request takes a new allowance, so a user retry after a 502 or 504 costs 1 more of the `dailyCap`. The increment also runs before generation, grounding, the timeout and the audit write (row Q5.5). [What the limits do not cover](cost.md#what-the-limits-do-not-cover) gives the detail.
 
-| Row | Users see | Reported by | Probe | Gap |
+| Row | Users see | Reported by | Failure test | Gap |
 |---|---|---|---|---|
 | Q5.1 | 429 `cost/over-cap` until 00:00 UTC | `ObservabilityCapReachedAlarm` emails `OpsAlerts` | R2, or R1 | Design: the cap value is decided at production go-live |
 | Q5.2 | 429 `cost/spend-stop` | `CostControlSpendStopSetAlarm` when the Budget watcher set the stop ([cost page](cost.md#what-the-limits-do-not-cover)); nothing for a person | R3 | none |
@@ -145,7 +145,7 @@ Each request takes a new allowance, so a user retry after a 502 or 504 costs 1 m
 
 ## Q7. Generation
 
-These failures happen in retrieval, in the conversation store and in the model calls that write the answer. The generation step turns the model reply into a Draft, which holds the answer text, the passages it cites and the steps taken. The Answer policy, the check that releases or refuses an answer, then checks the Draft, and it refuses an empty Draft.
+These failures happen in retrieval, in the conversation store and in the model calls that write the answer. The generation step turns the model reply into a draft, which holds the answer text, the passages it cites and the steps taken. The Answer policy, the check that releases or refuses an answer, then checks the draft, and it refuses an empty draft.
 
 ### Q7.1 The model goes Legacy or loses access
 
@@ -161,25 +161,25 @@ The deadline is the remaining time of the Lambda minus 4 s. When generation pass
 
 ### Q7.4 The model reply cites no passage
 
-When the model writes a reply with no citation marker, the bracketed number such as `[1]` that points to a passage, the generation step returns an empty Draft with the step `no-evidence`, and the Answer policy refuses it. Users get 200 `refused: true`. Q7.8 covers a marker that names no passage.
+When the model writes a reply with no citation marker, the bracketed number such as `[1]` that points to a passage, the generation step returns an empty draft with the step `no-evidence`, and the Answer policy refuses it. Users get 200 `refused: true`. Q7.8 covers a marker that names no passage.
 
 ### Q7.5 Converse returns no answer text
 
 Converse, the Bedrock API that writes the answer, returns no answer text for the retrieved passages, and users get 502 `generation/backend-unavailable`.
 
-### Q7.6 The input-output guardrail blocks the question
+### Q7.6 The input-output Guardrail blocks the question
 
-The input-output guardrail is the Bedrock guardrail that blocks a question that holds a prompt attack or harmful content and masks personal data in the reply. The trigger for a block is a prompt attack or harmful content in the question, and Converse stops with `guardrail_intervened`. When the input assessment is BLOCKED, or the reply is the blocked-input message, the Draft is empty and carries the step `guardrail-intervened/input`. Any other intervention gets the step `guardrail-intervened/output` and goes on: a masked answer goes to grounding, and an uncited one to `no-evidence`.
+The input-output Guardrail is the Bedrock Guardrail that blocks a question that holds a prompt attack or harmful content and masks personal data in the reply. The trigger for a block is a prompt attack or harmful content in the question, and Converse stops with `guardrail_intervened`. When the input assessment is BLOCKED, or the reply is the blocked-input message, the draft is empty and carries the step `guardrail-intervened/input`. Any other intervention gets the step `guardrail-intervened/output` and goes on: a masked answer goes to grounding, and an uncited one to `no-evidence`.
 
-Users get 200 `refused: true` with the guardrail block message instead of the ordinary refusal ([chat messages](chat-messages.md#guardrail-block-outside-what-i-can-answer)), and the audit record carries the input step. A false positive refuses a fair question. There are no denied topics, so an off-topic question is not blocked: only a prompt attack or harmful content blocks the question.
+Users get 200 `refused: true` with the Guardrail block message instead of the ordinary refusal ([chat messages](chat-messages.md#guardrail-block-outside-what-i-can-answer)), and the audit record carries the input step. A false positive refuses a fair question. There are no denied topics, so an off-topic question is not blocked: only a prompt attack or harmful content blocks the question.
 
-### Q7.7 The input-output guardrail settings are missing
+### Q7.7 The input-output Guardrail settings are missing
 
-The guardrail id or version (`IO_GUARDRAIL_ID` or `IO_GUARDRAIL_VERSION`) is missing from the Lambda's environment variables. The Lambda requires both at start-up, so it fails when a new instance starts, and every request fails.
+The Guardrail id or version (`IO_GUARDRAIL_ID` or `IO_GUARDRAIL_VERSION`) is missing from the Lambda's environment variables. The Lambda requires both at start-up, so it fails when a new instance starts, and every request fails.
 
 ### Q7.8 The model cites an unknown marker, or no marker
 
-The citation check gives an empty Draft (`converse-unknown-marker` or `no-evidence`), and users get 200 `refused: true`.
+The citation check gives an empty draft (`converse-unknown-marker` or `no-evidence`), and users get 200 `refused: true`.
 
 ### Q7.9 Rerank fails
 
@@ -211,9 +211,9 @@ Both requests read the same saved conversation, so the second save fails its con
 
 These failures happen in the checks that release or refuse an answer.
 
-### Q8.1 The grounding guardrail has no grounding filter
+### Q8.1 The grounding Guardrail has no grounding filter
 
-The grounding guardrail returns no grounding filter, because the id or version is wrong or the filter is off. The Grounding check then returns an error, so the request is refused. When the guardrail does not intervene and returns no grounding filter, the check fails with 502 `grounding/backend-unavailable`. A response with an intervention is refused as not grounded before the filter check.
+The grounding Guardrail returns no grounding filter, because the id or version is wrong or the filter is off. The Grounding check then returns an error, so the request is refused. When the Guardrail does not intervene and returns no grounding filter, the check fails with 502 `grounding/backend-unavailable`. A response with an intervention is refused as not grounded before the filter check.
 
 ### Q8.2 The grounding call throttles or fails
 
@@ -239,7 +239,7 @@ The value is the default of the setting `groundingThreshold` in the query settin
 
 Only the first 50,000 characters of the evidence reach the Grounding check, and the audit record carries the step `grounding:input-truncated`. The check runs on the cut text, so an answer that cites a passage past the cut can be refused as not grounded. Only a clamped answer is refused by the clamp itself (Q8.3).
 
-| Row | Users see | Reported by | Probe | Gap |
+| Row | Users see | Reported by | Failure test | Gap |
 |---|---|---|---|---|
 | Q8.1 | 502 `grounding/backend-unavailable` | `ObservabilityGroundingUnavailableAlarm` on the first such audit record; `QueryApiApi5xxAlarm` at 5 per 5 min | No safe trigger | none |
 | Q8.2 | 502 `grounding/backend-unavailable` | As Q8.1 | No safe trigger | none |
@@ -247,7 +247,7 @@ Only the first 50,000 characters of the evidence reach the Grounding check, and 
 | Q8.4 | 200 `refused: true` when the check then fails; a grounded answer still ships | Nothing | Ask a 3,000-character question whose intent is in the tail | Accepted |
 | Q8.5 | A non-answer | The step in the audit record only; no alarm | No safe trigger | Rule 5 |
 | Q8.6 | Wrong refusals or wrong answers | `ObservabilityRefusalsAlarm` can go into alarm (see O3) | Run the Evaluation set through `/query` | Design, Medium: the real-corpus Evaluation set |
-| Q8.7 | 200 `refused: true` when the cited passage lies past the cut | The step in the audit record only | No probe | none |
+| Q8.7 | 200 `refused: true` when the cited passage lies past the cut | The step in the audit record only | No failure test | none |
 
 ## Q9. Audit
 
@@ -257,6 +257,6 @@ These failures happen when the audit record is written.
 
 When the write fails or is rejected, the answer is withheld, and users get 502 `audit/backend-unavailable` after paid work. The API entry logs the failed write as `audit-delivery-failed`.
 
-| Row | Users see | Reported by | Probe | Gap |
+| Row | Users see | Reported by | Failure test | Gap |
 |---|---|---|---|---|
-| Q9.1 | 502 `audit/backend-unavailable` | `ObservabilityAuditDeliveryFailedAlarm` and `QueryApiApi5xxAlarm` | Unit tests cover it. A probe on a deployment needs an IAM change. | none |
+| Q9.1 | 502 `audit/backend-unavailable` | `ObservabilityAuditDeliveryFailedAlarm` and `QueryApiApi5xxAlarm` | Unit tests cover it. A failure test on a deployment needs an IAM change. | none |

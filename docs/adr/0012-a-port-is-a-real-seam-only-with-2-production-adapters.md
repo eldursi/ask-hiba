@@ -7,7 +7,7 @@
 
 ## Context
 
-In order to keep AWS and SaaS products, which are services hosted outside our system, out of the core and the modules of the query code (the folders that hold the business logic), we put each one behind a port, an interface that hides an outside system.
+We put each AWS and SaaS product, which are services hosted outside our system, behind a port, an interface that hides an outside system, so that they stay out of the core and the modules of the query code (the folders that hold the business logic).
 
 An adapter connects a port to that system. A fake is a stand-in used in tests, and it never counts as a production adapter. A seam is a place where one implementation can be replaced by another.
 

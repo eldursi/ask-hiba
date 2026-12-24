@@ -1,20 +1,24 @@
 # Build the company evaluation set
 
-The Evaluation set is a list of questions about the company documentation, each with a known good answer that a person approved. It measures answer quality and sets the grounding threshold. Build it once the first sync in [3. Verify and go live](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset. Both runs call the live API through the `eval:live` command.
+The Evaluation set is a list of questions about the company documentation, each with a known good answer that a person approved. It measures answer quality and sets the grounding threshold.
 
-Each case asks 1 question of the Daily question cap, which the Evaluation shares with the Users, so check the remaining allowance before a run. The production cap is `dailyCap` in `deployment/production.json`, and the default is set in the [configuration reference](configuration-reference.md). If the set exceeds the remaining allowance, plan several UTC days or get an approved cap change before the run.
+Build it once the first sync in [Verify and go live](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset. Both runs call the live API through the `eval:live` command.
+
+Each case asks 1 question of the Daily question cap, which the Evaluation shares with the Users, so check the remaining allowance before a run.
+
+The production cap is `dailyCap` in `deployment/production.json`, and the [configuration reference](configuration-reference.md) sets the default. If the set exceeds the remaining allowance, plan several UTC days or get an approved cap change before the run.
 
 ## Build the set and score a first run
 
-You need `pnpm install` done, and the person with AWS admin rights grants your own AWS identity these rights:
+You need `pnpm install` done, and the person with AWS admin rights grants your own AWS identity these rights. Each row is 1 right and the resource it applies to.
 
 | Right | Resource |
 |---|---|
 | `bedrock:InvokeModel` | the Haiku 4.5 inference profile that drafts the candidates (see step 2), and its model in each EU Region that the profile routes to |
-| `s3:ListBucket` and `s3:GetObject` | the corpus bucket |
+| `s3:ListBucket` and `s3:GetObject` | the Corpus bucket |
 | `logs:FilterLogEvents` | `/ask-hiba/audit-retrieval` |
 
-`ASK_HIBA_BASE_URL` is the API URL that [3. Verify and go live](hand-over.md#set-the-names-that-the-checks-use) reads.
+`ASK_HIBA_BASE_URL` is the API URL that [Verify and go live](hand-over.md#set-the-names-that-the-checks-use) reads.
 
 1. Copy the indexed pages to your machine. Confluence pages are HTML, and the `eval:draft` command in step 2 reads their text.
 
@@ -25,15 +29,19 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
    aws s3 sync "s3://$CORPUS_BUCKET/confluence/" ./company-corpus/confluence/ --region eu-west-1
    ```
 
-2. A model drafts candidate cases from the indexed pages. A candidate is a proposed Evaluation case with a question and an expected source. `DRAFT_MODEL_ARN` is the ARN of the `eu.` Haiku 4.5 inference profile, which is the model that writes the candidates, from the model profile check in [1. Prepare](prepare.md#check-the-aws-account).
+2. A model drafts candidate cases from the indexed pages. A candidate is a proposed Evaluation case with a question and an expected source.
+   `DRAFT_MODEL_ARN` is the ARN of the `eu.` Haiku 4.5 inference profile, which is the model that writes the candidates, from the model profile check in [Prepare the deploy](prepare.md#check-the-aws-account).
 
    ```bash
    DRAFT_MODEL_ARN=<eu. Haiku inference profile ARN> pnpm run eval:draft \
      --corpus company-corpus --pages 30 --pairs 5 --seed 0 --out evaluation-set-candidates.md
    ```
 
-   The command prints `wrote evaluation-set-candidates.md: N candidates (K keep, D drop) from P pages and Q pairs`, where K counts the `keep` verdicts and D the `drop` verdicts. The candidates file lists the keeps first. The options `--pages 30 --pairs 5` sample up to 30 pages and 5 page pairs, which is not 30 approved cases. You decide the final count.
-3. Review `evaluation-set-candidates.md` and approve, edit or remove each case. If an agent drafted the candidates, a person must review and approve each case before proceeding. Each `expectAnswerContains` must name every fact that must be right: names, numbers, flags.
+   The command prints `wrote evaluation-set-candidates.md: N candidates (K keep, D drop) from P pages and Q pairs`, where K counts the `keep` verdicts and D the `drop` verdicts. The candidates file lists the keeps first.
+
+   The options `--pages 30 --pairs 5` sample up to 30 pages and 5 page pairs, which is not 30 approved cases. You decide the final count.
+3. Review `evaluation-set-candidates.md` and approve, edit or remove each case. If an agent drafted the candidates, a person must review and approve each case before proceeding.
+   Each `expectAnswerContains` must name every fact that must be right: names, numbers, flags.
 4. Write the approved cases into `eval/company/evaluation_set.json`, copying each approved row from the Markdown candidates table into JSON:
 
    ```json
@@ -49,12 +57,14 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 
    ??? note "Evaluation case field reference"
 
+       Each row is 1 field of an Evaluation case.
+
        | Field | Meaning |
        |---|---|
        | `id` | A text id that is unique in the file |
        | `category` | `factual`, `exact-identifier`, `multi-hop` or `refusal`. The pass marks use these 4 names. |
        | `query` | The question |
-       | `expectSource` | The source the answer must cite, as a path suffix of the cited document (required except on a refusal case). Copy from the candidates file: Confluence starts at `spaces/`, GitLab is the file path inside the project. |
+       | `expectSource` | The source the answer must cite, as a path suffix of the cited document (required except on a refusal case). Copy it from the candidates file. A Confluence source starts at `spaces/`, and a GitLab source is the file path inside the project. |
        | `expectAnswerContains` | Optional. Facts that the answer must hold, read by the Correctness Eval judge. |
        | `shouldRefuse` | `true` on a refusal case, and only there |
 
@@ -64,7 +74,7 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 
    Commit both files on a new branch and merge them, as step 2 of [Run the deploy](deploy.md#run-the-deploy) does for the deployment file, and never commit `company-corpus/` or the candidates file.
 
-   No pipeline job checks these 2 files while `EVAL_OBSERVATIONS` is unset; the live run in step 5 checks the format of the set and stops with the list of problems, before it spends any question of the Daily question cap.
+   No pipeline job checks these 2 files while `EVAL_OBSERVATIONS` is unset. The live run in step 5 checks the format of the set and stops with the list of problems, before it spends any question of the Daily question cap.
 5. Run the Evaluation and score it. Both commands use the company files.
 
    ```bash
@@ -73,10 +83,12 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
    pnpm run eval:score --observations run.json
    ```
 
-   Both commands print 1 line per case and 1 line per category. Exit code 2 (`INCONCLUSIVE`) names what was not measured, for example the Daily question cap. Exit code 1 is a score below a pass mark: record it. Review the per-category lines to set the pass marks from this first run.
+   Both commands print 1 line per case and 1 line per category.
+
+   Exit code 2 (`INCONCLUSIVE`) names what was not measured, for example the Daily question cap. Exit code 1 is a score below a pass mark, so record it. Review the per-category lines to set the pass marks from this first run.
 6. Set the pass marks. The copied `eval/company/pass_marks.json` holds placeholder numbers. Write the approved numbers into it, 1 number from 0 to 1 for each of the 4 category keys, and keep the key `note` as it is. Commit the file on a new branch and merge it, as in step 4.
 7. Calibrate the grounding threshold. `groundingThreshold` in `deployment/production.json` holds a starting value, and an answer whose grounding score is below it is refused.
-   1. Review the Refusal correctness lines, every approved case that was refused and every case that was answered with a wrong fact, and pick the threshold value.
+   1. Review the refusal correctness lines, every approved case that was refused and every case that was answered with a wrong fact, and pick the threshold value.
    2. Change `groundingThreshold` in `deployment/production.json`, and deploy it as [Deploy a new version to stacks that exist](change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) describes.
    3. Run step 5 again.
 
@@ -84,9 +96,13 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 
 ## Run the full Evaluation with the AgentCore Eval judges
 
-This run sends each answer to the AgentCore Eval judges. We have run the Eval judges against AWS only on fixture data. Do this run after a person has approved the company set in "Build the set and score a first run". The run uses the company files when `eval/company/` exists, and the sample files otherwise.
+This run sends each answer to the AgentCore Eval judges. We have run the Eval judges against AWS only on fixture data.
 
-Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the answer and the passages go to AgentCore in eu-west-1. You need `pnpm install` done, and in your own AWS identity `logs:FilterLogEvents` on `/ask-hiba/audit-retrieval` and `bedrock-agentcore:Evaluate`, which the person with AWS admin rights grants. Check the remaining Daily question cap first, as for the first run.
+Do this run after a person has approved the company set in "Build the set and score a first run". The run uses the company files when `eval/company/` exists, and the sample files otherwise.
+
+Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the answer and the passages go to AgentCore in eu-west-1.
+
+You need `pnpm install` done. The person with AWS admin rights grants your own AWS identity `logs:FilterLogEvents` on `/ask-hiba/audit-retrieval` and `bedrock-agentcore:Evaluate`. Check the remaining Daily question cap first, as for the first run.
 
 1. Run the cases against the API, then score the observations with the Eval judges.
 
@@ -96,7 +112,10 @@ Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the 
    pnpm run eval:score --observations judged-run.json --judge agentcore
    ```
 
-2. Read the result of `eval:score` from its exit code. The command prints 1 line per case and 1 line per category, with the Eval judge scores. It exits with 0 when every category with a pass mark meets it, with 1 when a category is below its pass mark, which you record, and with 2 when a case has no answer or no Eval judge verdict, a file cannot be read, or the command had a usage error. Do not re-run without a person's decision, because a run spends the cap again.
+2. Read the result of `eval:score` from its exit code. The command prints 1 line per case and 1 line per category, with the Eval judge scores. It exits with 0 when every category with a pass mark meets it.
+   It exits with 1 when a category is below its pass mark, which you record.
+   It exits with 2 when a case has no answer or no Eval judge verdict, a file cannot be read, or the command had a usage error.
+   Do not re-run without a person's decision, because a run spends the cap again.
 
 3. Review and record the full output, the per-category scores and the exit code of `eval:score`. The scores are these 5 measures:
 

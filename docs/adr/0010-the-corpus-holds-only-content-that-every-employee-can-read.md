@@ -11,7 +11,7 @@ We answer questions from a corpus of GitLab Markdown and Confluence pages, and e
 
 Source systems restrict content. A Confluence space or a GitLab project can be readable by a single team. If such content enters the corpus, any employee can read it through an answer, because retrieval does not know who asks. Access control per document would need identity-aware retrieval, which means copying source permissions, filtering documents by user and splitting retrieval by team. We do not have these.
 
-In order to bring pages into the corpus, we run the importer, the code that copies pages from a source into the corpus. It reads every page that the source's service account, the account it signs in with, can read in the configured projects and spaces. The service account therefore bounds what enters the corpus.
+We run the importer, the code that copies pages from a source into the corpus, to bring pages into the corpus. It reads every page that the source's service account, the account it signs in with, can read in the configured projects and spaces. The service account therefore bounds what enters the corpus.
 
 ## Decision
 
@@ -33,7 +33,7 @@ We considered a code check of the GitLab project visibility. We did not build it
 ## Consequences
 
 - A move to restricted content needs a new ADR and identity-aware retrieval.
-- Corpus authors can steer answers. A person who can edit an indexed page can plant text on it, such as instructions or a phishing link. The system repeats that text with a citation, and the grounding check, the contextual grounding check of Bedrock Guardrails, passes it, because grounding checks faithfulness to the corpus and not truth. The controls are the service-account rule, the edit controls of each source and the input-output guardrail, the Bedrock check on the question and the answer. Anyone who can edit an indexed page can influence answers, and the system cannot detect it.
+- Corpus authors can steer answers. A person who can edit an indexed page can plant text on it, such as instructions or a phishing link. The system repeats that text with a citation, and the Grounding check, the contextual grounding check of Bedrock Guardrails, passes it, because grounding checks faithfulness to the corpus and not truth. The controls are the service-account rule, the edit controls of each source and the input-output Guardrail, the Bedrock check on the question and the answer. Anyone who can edit an indexed page can influence answers, and the system cannot detect it.
 - Whether the corpus holds only employee-readable content depends on the service-account rights, which no code checks.
 - We revisit this decision if we want restricted content in the corpus.
 
@@ -42,6 +42,6 @@ We considered a code check of the GitLab project visibility. We did not build it
 | What | Where |
 | --- | --- |
 | Configured GitLab projects and Confluence spaces | `gitlabProjects`, `confluenceSpaces` |
-| No source recertification: a project or space stays indexed while it is configured for import | `docs/system/data-flow-inventory.md` |
+| Source recertification | `docs/system/data-flow-inventory.md` |
 | API access | [ADR-0020](0020-api-authentication-is-deferred.md) |
-| Input-output guardrail | [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
+| Input-output Guardrail | [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |

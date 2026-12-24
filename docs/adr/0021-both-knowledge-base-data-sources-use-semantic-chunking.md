@@ -7,7 +7,7 @@
 
 ## Context
 
-In order to answer from the imported pages, we use an Amazon Bedrock Knowledge Base. Chunking is the step where the Knowledge Base splits each document into chunks and embeds each chunk as one vector. Our Knowledge Base has 2 data sources, each the part that reads one S3 prefix: `gitlab/` and `confluence/`.
+We use an Amazon Bedrock Knowledge Base to answer from the imported pages. Chunking is the step where the Knowledge Base splits each document into chunks and embeds each chunk as one vector. Our Knowledge Base has 2 data sources, each the part that reads one S3 prefix: `gitlab/` and `confluence/`.
 
 Bedrock offers several chunking strategies, and one of them is fixed-size chunking, which splits at a fixed count of 512 tokens with 20 % overlap. Because it counts tokens and ignores meaning, a split can fall in the middle of a thought. Our documentation, however, is already divided into sections by meaning, so chunks that follow those sections keep the evidence for each answer together.
 

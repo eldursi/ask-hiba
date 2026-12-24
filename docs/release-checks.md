@@ -1,13 +1,20 @@
 # Release checks
 
-In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run them at the end of [3. Verify and go live](deploy/hand-over.md) and again after a later deploy. Before Users get access we also check each point of "Before access opens". The pipeline checks are in [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
+We confirm that each deploy works as designed by running these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release).
+
+In production you run them at the end of [Verify and go live](deploy/hand-over.md) and again after a later deploy. Before Users get access we also check each point of "Before access opens".
+
+The pipeline checks are in [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
 
 If a check fails, stop and report, unless its text names a step to try first.
 
 ## Set the names the checks use
 
 Set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [Before you run a command](operations.md#before-you-run-a-command) shows.
-Set `ASK_HIBA_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in 3. Verify and go live. `QUERY_FN` must hold exactly 1 name, and if it holds none or several, stop and report. Then derive the API host and id:
+
+Set `ASK_HIBA_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in Verify and go live. `QUERY_FN` must hold exactly 1 name. If it holds none or several, stop and report.
+
+Then derive the API host and id:
 
 ```bash
 API_HOST="${ASK_HIBA_BASE_URL#https://}"; API_HOST="${API_HOST%%/*}"; API_ID="${API_HOST%%.*}"
@@ -15,7 +22,7 @@ API_HOST="${ASK_HIBA_BASE_URL#https://}"; API_HOST="${API_HOST%%/*}"; API_ID="${
 
 ## Query role checks
 
-In order to confirm that the query function answers with only the rights it needs, we run IAM-1 to IAM-3.
+IAM-1 to IAM-3 confirm that the query function answers with only the rights it needs.
 
 ### IAM-1: a question answers with a citation
 
@@ -26,7 +33,9 @@ curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"<a question yo
 
 Expect `"refused":false` and at least 1 entry in `citations`.
 
-If `AccessDenied` is in the query function log, the role misses a model ARN: stop and report with the log line. If the reply is `"refused":true` with no citations, ask a question copied from an indexed page.
+If `AccessDenied` is in the query function log, the role misses a model ARN: stop and report with the log line.
+
+If the reply is `"refused":true` with no citations, ask a question copied from an indexed page.
 
 ### IAM-2: the query role lists only the allowed actions
 
@@ -36,7 +45,11 @@ aws iam list-role-policies --role-name "${ROLE##*/}"
 aws iam get-role-policy --role-name "${ROLE##*/}" --policy-name <NAME>   # for each name
 ```
 
-Expect the `bedrock:InvokeModel` statements to name `foundation-model` ARNs in exactly 6 Regions: eu-north-1, eu-west-3, eu-south-1, eu-south-2, eu-west-1, eu-central-1, with no `*` Region. Expect no `dynamodb:Scan` and no `dynamodb:Query`. On `FreshnessTable` the role has `BatchGetItem` on `source#<source>`, `GetItem` on `spend-stop` and `UpdateItem` on `count#*`, each with a `dynamodb:LeadingKeys` condition. The role also has `PutItem` on the feedback table and `GetItem` and `PutItem` on the conversation table.
+Expect the `bedrock:InvokeModel` statements to name `foundation-model` ARNs in exactly 6 Regions: eu-north-1, eu-west-3, eu-south-1, eu-south-2, eu-west-1, eu-central-1, with no `*` Region.
+
+Expect no `dynamodb:Scan` and no `dynamodb:Query`.
+
+On `FreshnessTable` the role has `BatchGetItem` on `source#<source>`, `GetItem` on `spend-stop` and `UpdateItem` on `count#*`, each with a `dynamodb:LeadingKeys` condition. The role also has `PutItem` on the feedback table and `GetItem` and `PutItem` on the conversation table.
 
 If a `*` Region, a `Scan` action or any `Query` action appears, an old template is live: stop and report.
 
@@ -57,11 +70,13 @@ An `InvokeModel` event on the embedding model is a defect, because the role allo
 
 ## API checks
 
-In order to confirm that the API keeps its address, its TLS settings and the Backstage route, we run API-1 to API-5.
+API-1 to API-5 confirm that the API keeps its address, its TLS settings and the Backstage route.
 
 ### API-1: the diff does not replace the REST API
 
-Run this check before the deploy. In dev, run the preview `./scripts/deploy-dev.sh $CTX`, with the `$CTX` of your deploy ([Deploy a change](deploy-dev-from-a-laptop.md#deploy-a-change)); it adds the context values that a plain `cdk diff` leaves out. In production, read the diff in the `deployment:review` job log.
+Run this check before the deploy.
+
+In dev, run the preview `./scripts/deploy-dev.sh $CTX`, with the `$CTX` of your deploy ([Deploy a change](deploy-dev-from-a-laptop.md#deploy-a-change)). The preview adds the context values that a plain `cdk diff` leaves out. In production, read the diff in the `deployment:review` job log.
 
 Expect that `RestApi` is not shown as `[-/+]` or "replace". A change to `EndpointConfiguration`, `SecurityPolicy` or `EndpointAccessMode` shows as `[~]`, an update.
 
@@ -98,7 +113,9 @@ Expect these results:
 1. The first command fails at the handshake, with a `curl` TLS error and no HTTP status.
 2. The second prints `400`, because the text is empty, so no unit of the Daily question cap is used.
 
-If the first command gets an answer, the old policy is still live: repeat API-2. If the second command fails, stop and report with the `curl -v` output.
+If the first command gets an answer, the old policy is still live: repeat API-2.
+
+If the second command fails, stop and report with the `curl -v` output.
 
 ??? note "Fallback check with OpenSSL (when `curl` lacks TLS 1.1)"
 
@@ -118,7 +135,7 @@ Expect an answer with at least 1 citation, and no header-name error in the Backs
 
 ## Feedback checks
 
-In order to confirm that the feedback table survives the deploy and that a thumbs-down reaches the alert inbox, we run FB-1 to FB-5.
+FB-1 to FB-5 confirm that the feedback table survives the deploy and that a thumbs-down reaches the alert inbox.
 
 ### FB-1: the diff keeps the feedback table and its stream
 
@@ -140,7 +157,7 @@ aws sns list-subscriptions-by-topic --region eu-west-1 --topic-arn "$TOPIC" \
 
 Expect 1 `email` subscription with an ARN, not `PendingConfirmation`.
 
-If the state is `PendingConfirmation`, the person who reads that inbox confirms the email, as [3. Verify and go live](deploy/hand-over.md#confirm-the-alert-email) describes. No email arrives until then.
+If the state is `PendingConfirmation`, the person who reads that inbox confirms the email, as [Verify and go live](deploy/hand-over.md#confirm-the-alert-email) describes. No email arrives until then.
 
 ### FB-3: a thumbs-down sends one email
 
@@ -152,9 +169,11 @@ curl -sS -X POST -H 'Content-Type: application/json' \
   -d "{\"traceId\":\"$TRACE\",\"verdict\":\"down\",\"category\":\"outdated\",\"comment\":\"release check fb-3\"}" "${ASK_HIBA_BASE_URL}feedback"
 ```
 
-Or run the Bruno collection in `bruno/ask-hiba`: request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1. In dev use `bru run --env dev`; against production, use the environment that [Call the API by hand](call-the-api-by-hand.md#against-production) describes.
+Or run the Bruno collection in `bruno/ask-hiba`: request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1. In dev use `bru run --env dev`. Against production, use the environment that [Call the API by hand](call-the-api-by-hand.md#against-production) describes.
 
-Expect HTTP 200 or another 2xx. One email arrives, in about 1 minute in a dev test, and [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body. The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`.
+Expect HTTP 200 or another 2xx. One email arrives, in about 1 minute in a dev test, and [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body.
+
+The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`.
 
 If no email arrives after 10 minutes, see "No feedback email arrives" in [When a deploy step fails](deploy/when-a-step-fails.md#no-feedback-email-arrives).
 
@@ -182,11 +201,13 @@ If the alarm is in `ALARM`, read the `FeedbackNotifyDlqAlarm` row in the [alarm 
 
 ## Metadata and index checks
 
-In order to confirm that the Knowledge Base indexed every document with its metadata, we run META-1 to META-3.
+META-1 to META-3 confirm that the Knowledge Base indexed every document with its metadata.
 
 ### META-1: no Knowledge Base document failed
 
-After the next sync, read the alarm, then the statistics of the latest ingestion job of a source. For Confluence, replace `gitlab` with `confluence`. The Knowledge Base name is `ask-hiba-docs` plus, in a dev branch copy, the suffix of `$INGESTION_STACK`.
+After the next sync, read the alarm, then the statistics of the latest ingestion job of a source. For Confluence, replace `gitlab` with `confluence`.
+
+The Knowledge Base name is `ask-hiba-docs` plus, in a dev branch copy, the suffix of `$INGESTION_STACK`.
 
 ```bash
 aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix $INGESTION_STACK-S3VectorsKbKbIngestionFailureAlarm \
@@ -203,7 +224,9 @@ aws bedrock-agent get-ingestion-job --region eu-west-1 --knowledge-base-id "$KB_
 
 Expect the alarm to be `OK` and `numberOfDocumentsFailed` to be `0`.
 
-If `KbIngestionFailure` is in `ALARM` or failed documents are above 0, see [When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy). One cause is that the Knowledge Base refuses the `STRING_LIST` attribute.
+If `KbIngestionFailure` is in `ALARM` or failed documents are above 0, see [When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy).
+
+One cause is that the Knowledge Base refuses the `STRING_LIST` attribute.
 
 ### META-2: the vector index has the expected mode
 
@@ -217,7 +240,15 @@ Expect `"indexMode":"ENHANCED"`. If the index has any other mode, or a changed d
 
 ??? note "Why `--debug` is needed and how index mode changes"
 
-    Some AWS CLI versions omit `indexMode` from normal output, so the command reads the raw reply with `--debug`. We checked the CI pin, AWS CLI 2.44.5, which has the `indexMode` field in the Index shape, and the `--debug` read; we did not run either against a live index. If the mode is `CLASSIC`, change it in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`, which needs the right `s3vectors:UpdateIndexMode`. The call can set `ENHANCED` on any index and needs no re-ingestion. It can set `CLASSIC` only in older vector buckets, and the linked pages give the rule ([UpdateIndexMode](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateIndexMode.html), [Changing a vector index's mode](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-mode.html)). On a laptop or in CloudShell, run `aws s3vectors update-index-mode help` first: a CLI too old to have the command answers `invalid choice`, and the CI pipeline pins 2.44.5. Check with `aws --version`.
+    Some AWS CLI versions omit `indexMode` from normal output, so the command reads the raw reply with `--debug`.
+
+    We checked the CI pin, AWS CLI 2.44.5, which has the `indexMode` field in the Index shape, and the `--debug` read. We did not run either against a live index.
+
+    If the mode is `CLASSIC`, change it in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`, which needs the right `s3vectors:UpdateIndexMode`.
+
+    The call can set `ENHANCED` on any index and needs no re-ingestion. It can set `CLASSIC` only in older vector buckets, and the linked pages give the rule ([UpdateIndexMode](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateIndexMode.html), [Changing a vector index's mode](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-mode.html)).
+
+    On a laptop or in CloudShell, run `aws s3vectors update-index-mode help` first: a CLI too old to have the command answers `invalid choice`, and the CI pipeline pins 2.44.5. Check with `aws --version`.
 
 ### META-3: the metadata file holds the identifiers
 
@@ -236,12 +267,12 @@ If a document that declares identifiers has no `identifiers` key, run a sync aga
 
 ## Regression checks
 
-In order to confirm that the deploy did not undo what worked before, we run REG-1 and REG-2.
+REG-1 and REG-2 confirm that the deploy did not undo what worked before.
 
 <a id="reg-1-the-hand-over-checks-still-pass"></a>
 ### REG-1: the verification checks still pass
 
-After a later deploy, run the checks of [3. Verify and go live](deploy/hand-over.md) that the change can affect. On a first production deploy, those checks have just run, so skip REG-1.
+After a later deploy, run the checks of [Verify and go live](deploy/hand-over.md) that the change can affect. On a first production deploy, those checks have just run, so skip REG-1.
 
 Expect each check to show its expected result. If one fails, follow [When a deploy step fails](deploy/when-a-step-fails.md), and report any result that page does not describe.
 
@@ -255,7 +286,9 @@ for STACK in $INGESTION_STACK $RETRIEVAL_STACK; do
 done
 ```
 
-Add the 2 counts. Expect the total after to be the total before, plus each alarm the reviewed diff adds. Every live alarm name starts with `AskHibaIngestionStack-` or `AskHibaRetrievalStack-`. The full alarm list on the [alarms page](RUNBOOK.md) assumes both sources and every optional alarm, and a deploy with fewer sources has fewer.
+Add the 2 counts. Expect the total after to be the total before, plus each alarm the reviewed diff adds.
+
+Every live alarm name starts with `AskHibaIngestionStack-` or `AskHibaRetrievalStack-`. The full alarm list on the [alarms page](RUNBOOK.md) assumes both sources and every optional alarm, and a deploy with fewer sources has fewer.
 
 If the count is lower than the template defines, stop and report the missing names.
 
@@ -265,14 +298,16 @@ For each point we keep the evidence: the date, the person, the command output an
 
 Run these checks after the checks above. A point that names another person (such as the Backstage owner) is done with that person. For a point that has no procedure in the repository, record it as outstanding.
 
+Each row in this table is 1 point to check.
+
 | # | Point to check | Checked by |
 |---|---|---|
-| 1 | A browser origin that is not trusted causes no Question work and no feedback write. | Point 1 below |
+| 1 | A browser origin that is not trusted causes no question work and no feedback write. | Point 1 below |
 | 2 | A logged-out Backstage session is denied, and a logged-in session reaches the Backstage backend. | Point 2 below |
 | 3 | Backstage reaches the API. Direct API access also works without credentials. | IAM-1, API-4, API-5 |
-| 4 | A grounded answer has usable citations, a question that the documents cannot support gets a refusal, and feedback is recorded. | IAM-1, the quick check of [3. Verify and go live](deploy/hand-over.md#ask-1-question-and-run-the-quick-check), FB-3 |
+| 4 | A grounded answer has usable citations, a question that the documents cannot support gets a refusal, and feedback is recorded. | IAM-1, the quick check of [Verify and go live](deploy/hand-over.md#ask-a-question-and-run-the-quick-check), FB-3 |
 | 5 | A stale, missing or unreadable last complete sync does not block: answers still return, marked as stale (`index.stale: true`). A failed status read reports an unknown index age. | Point 5 below |
-| 6 | A source sync handles a partial failure or an overlap safely. | META-1, the first sync of [3. Verify and go live](deploy/hand-over.md#run-the-first-sync) |
+| 6 | A source sync handles a partial failure or an overlap safely. | META-1, the first sync of [Verify and go live](deploy/hand-over.md#run-the-first-sync) |
 | 7 | Alert delivery works: the deployed `opsAlertEmail` is the real address, the email subscription is not `PendingConfirmation`, and one harmless test alarm arrives. | FB-2, then point 7 below |
 | 8 | Audit and log retention are set: every target CloudWatch audit and operations log group has `RetentionInDays=30`. | Point 8 below |
 | 9 | Feedback expires: `FeedbackTable` has TTL enabled on the `ttl` attribute. | Point 9 below |
@@ -282,7 +317,9 @@ Run these checks after the checks above. A point that names another person (such
 
 ### Point 1: an untrusted browser origin
 
-The query function refuses a request that carries a browser `Origin` header it does not trust before it does any question work or feedback write. In production `allowedOrigins` is empty, so every `Origin` is untrusted. The [configuration reference](deploy/configuration-reference.md) shows where the list is set. Send one request to each route with an invented origin:
+The query function refuses a request that carries a browser `Origin` header it does not trust before it does any question work or feedback write. In production `allowedOrigins` is empty, so every `Origin` is untrusted.
+
+The [configuration reference](deploy/configuration-reference.md) shows where the list is set. Send one request to each route with an invented origin:
 
 ```bash
 curl -sS -w '\n%{http_code}\n' -X POST -H 'Origin: https://untrusted.example' -H 'Content-Type: application/json' \
@@ -306,17 +343,21 @@ The Backstage owner, or a person with a Backstage sign-in, does this point, beca
    ```
 
    Expect `401` or `403`, which the plugin guide lists as "Access refused" with no user sign-in.
-3. Signed in, ask one question in the chat. Expect an answer or a Refusal, which shows that the session reached the backend plugin. The step "Give the API URL to the Backstage owner" in [3. Verify and go live](deploy/hand-over.md#give-the-api-url-to-the-backstage-owner) already ran this, and its result counts.
+3. Signed in, ask one question in the chat. Expect an answer or a refusal, which shows that the session reached the backend plugin. The step "Give the API URL to the Backstage owner" in [Verify and go live](deploy/hand-over.md#give-the-api-url-to-the-backstage-owner) already ran this, and its result counts.
 
 ### Point 5: a stale or unreadable last complete sync
 
-Read the `index` object in the IAM-1 reply and confirm it holds `updatedAt`, `stale: false`, and `partial`. Forcing a stale or unreadable index in production has no procedure in this repository; record that check as outstanding.
+Read the `index` object in the IAM-1 reply and confirm it holds `updatedAt`, `stale: false`, and `partial`.
+
+Forcing a stale or unreadable index in production has no procedure in this repository; record that check as outstanding.
 
 ### Point 7: a test alarm arrives
 
 This check requires `cloudwatch:DescribeAlarms` and `cloudwatch:SetAlarmState`.
 
-Every alarm publishes to `OpsAlerts` when it enters `ALARM` and again when it returns to `OK`. After FB-2 shows a confirmed subscription, set the refusal alarm to `ALARM` by hand. It reports a Refusal count, and setting its state stops nothing.
+Every alarm publishes to `OpsAlerts` when it enters `ALARM` and again when it returns to `OK`.
+
+After FB-2 shows a confirmed subscription, set the refusal alarm to `ALARM` by hand. It reports a refusal count, and setting its state stops nothing.
 
 ```bash
 REFUSALS_ALARM=$(aws cloudwatch describe-alarms --region eu-west-1 \
@@ -325,7 +366,9 @@ aws cloudwatch set-alarm-state --region eu-west-1 --alarm-name "$REFUSALS_ALARM"
   --state-value ALARM --state-reason "release check: test alarm"
 ```
 
-Expect 1 email for the alarm at `opsAlertEmail` within a few minutes. At its next evaluation the alarm returns to its real state, and a second email reports `OK`.
+Expect 1 email for the alarm at `opsAlertEmail` within a few minutes.
+
+At its next evaluation the alarm returns to its real state, and a second email reports `OK`.
 
 ### Point 8: log retention
 
@@ -352,32 +395,40 @@ aws dynamodb get-item --region eu-west-1 --table-name "$FEEDBACK_TABLE" \
   --key "{\"pk\":{\"S\":\"$TRACE\"}}" --query 'Item.ttl.N' --output text
 ```
 
-Expect `"TimeToLiveStatus": "ENABLED"` with `"AttributeName": "ttl"`, and a Unix timestamp about 30 days after FB-3 ran. Testing live deletion of an expired record has no procedure in this repository; record that part as outstanding.
+Expect `"TimeToLiveStatus": "ENABLED"` with `"AttributeName": "ttl"`, and a Unix timestamp about 30 days after FB-3 ran.
+
+Testing live deletion of an expired record has no procedure in this repository; record that part as outstanding.
 
 ### Point 10: cost tag attribution
 
-First run the cost tag check of [3. Verify and go live](deploy/hand-over.md#activate-the-cost-tag). It must print `Active`. Then read the filters of the budgets:
+First run the cost tag check of [Verify and go live](deploy/hand-over.md#activate-the-cost-tag). It must print `Active`. Then read the filters of the budgets:
 
 ```bash
 aws budgets describe-budgets --account-id <ACCOUNT_ID> --query 'Budgets[].[BudgetName,CostFilters.TagKeyValue]'
 ```
 
-Expect 2 budgets of HIBA, the monthly and the daily one, each with `user:project$ask-hiba`. Then, 24 hours or more after the activation, read the spend by tag for the days since the deploy:
+Expect 2 budgets of HIBA, the monthly and the daily one, each with `user:project$ask-hiba`.
+
+Then, 24 hours or more after the activation, read the spend by tag for the days since the deploy:
 
 ```bash
 aws ce get-cost-and-usage --region us-east-1 --time-period Start=<YYYY-MM-DD>,End=<YYYY-MM-DD> \
   --granularity DAILY --metrics UnblendedCost --group-by Type=TAG,Key=project
 ```
 
-Expect a group `project$ask-hiba` with an amount above 0. Until this point passes, the Spend stop does not work through the budget, so a person with DynamoDB write rights engages it by hand on the Owner's decision, as [Spend stop](operations.md#spend-stop) describes.
+Expect a group `project$ask-hiba` with an amount above 0.
+
+Until this point passes, the Spend stop does not work through the budget, so a person with DynamoDB write rights engages it by hand on the Owner's decision, as [Spend stop](operations.md#spend-stop) describes.
 
 ### Point 11: a restore and re-index drill
 
-This repository has no procedure for a live restore and re-index drill; `RETAIN` is not a backup. [Recover](operations-change-and-recover.md#recover) covers the recovery limits of the tables and the Knowledge Base. Record this point as outstanding, so that a person decides who runs the drill and when.
+This repository has no procedure for a live restore and re-index drill; `RETAIN` is not a backup.
+
+[Recover](operations-change-and-recover.md#recover) covers the recovery limits of the tables and the Knowledge Base. Record this point as outstanding, so that a person decides who runs the drill and when.
 
 ### Point 12: the Budget watcher and the Spend stop
 
-In order to confirm that the Spend stop refuses questions, engage it by hand, ask a question and reset it ([Spend stop](operations.md#spend-stop)). The Spend stop does not cancel work already accepted, retract delivered answers, or stop ingestion.
+To confirm that the Spend stop refuses questions, engage it by hand, ask a question and reset it ([Spend stop](operations.md#spend-stop)). The Spend stop does not cancel work already accepted, retract delivered answers, or stop ingestion.
 
 This check needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:GetItem` and `dynamodb:DeleteItem` on `FreshnessTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6).
 
@@ -394,7 +445,7 @@ Triggering the Budget watcher live at 100 % monthly spend has no procedure in pr
 2. Deploy to dev, as [Update the dev account](deploy-dev-from-a-laptop.md) describes.
 3. Wait about 15 minutes for the TLS policy, then run every check above.
 4. Record the commands and the full output in the release ticket.
-5. Deploy to production through GitLab CI, as [2. Deploy](deploy/deploy.md) describes, and run the checks again. The CI checks run in the pipeline itself.
+5. Deploy to production through GitLab CI, as [Deploy through GitLab CI](deploy/deploy.md) describes, and run the checks again. The CI checks run in the pipeline itself.
 
 ??? example "The order of the checks"
 

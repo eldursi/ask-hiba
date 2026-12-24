@@ -1,12 +1,14 @@
 # Operations
 
-In order to keep the deployed system running in dev and in production, we follow the procedures below. When an alarm fires, we start at the [alarms page](RUNBOOK.md). Each deployment has 2 stacks, `AskHibaIngestionStack` (the sync) and `AskHibaRetrievalStack` (answering), described in the [AWS architecture](system/architecture.md#the-ingestion-and-retrieval-stacks). The procedures cover reading the audit record, the Spend stop, stopping and replaying a sync, removing withdrawn content, the source lock and the weekly checks. To roll back, recover or delete stacks, use [Roll back, recover and delete](operations-change-and-recover.md).
+The procedures below keep the deployed system running in dev and in production. When an alarm fires, start at the [alarms page](RUNBOOK.md). Each deployment has 2 stacks, `AskHibaIngestionStack` (the sync) and `AskHibaRetrievalStack` (answering), described in the [AWS architecture](system/architecture.md#the-ingestion-and-retrieval-stacks).
+
+To roll back, recover or delete stacks, use [Roll back, recover and delete](operations-change-and-recover.md).
 
 The production account is deployed through the [deployment guide](deployer-guide.md). To delete the `AskHiba` stacks, follow [Delete the production stacks](operations-change-and-recover.md#delete-the-production-stacks).
 
 ## Before you run a command
 
-Every operational command below assumes the same shell. We record no account ids or URLs here, so we read them from the outputs of our own stacks, and we work in the AWS Region eu-west-1 (Ireland):
+Every operational command below assumes the same shell. Record no account ids or URLs here: read them from the outputs of your own stacks, and work in the AWS Region eu-west-1 (Ireland):
 
 ```bash
 export AWS_PROFILE=<your ask-hiba profile>   # deploy only AskHiba* stacks
@@ -25,7 +27,7 @@ The write actions in the procedures below are not on the read-only Owner AWS rol
 
 ## Diagnose a user report
 
-The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/ask-hiba/audit-retrieval` for 30 days. To link a user report to its record, we search by `traceId`. When a record is missing, the kind of request matters, because the kinds behave differently when the audit write fails:
+The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/ask-hiba/audit-retrieval` for 30 days. To link a user report to its record, search by `traceId`. When a record is missing, the kind of request matters, because the kinds behave differently when the audit write fails:
 
 | Request | If the audit write fails, the user gets | A missing record means |
 |---|---|---|
@@ -52,7 +54,7 @@ Run these CloudWatch Logs Insights queries against the audit log group (`$AUDIT_
   filter status >= 500 | fields @timestamp, traceId, status, errorKind, errorDetail | sort @timestamp desc | limit 50
   ```
 
-- Read refused questions. The refusal reason can follow session, rewrite or guardrail steps, so read `@message` to see every step:
+- Read refused questions. The refusal reason can follow session, rewrite or Guardrail steps, so read `@message` to see every step:
 
   ```text
   filter outcome = 'refused' | fields @timestamp, traceId, queryText, @message | sort @timestamp desc | limit 50
@@ -68,7 +70,7 @@ Logs Insights flattens a list into indexed fields, so `steps` and `citedUris` re
 
 ### A thumbs-down report
 
-A thumbs-down report is negative feedback from a user. We find the audit record of the same question by its trace id and read the outcome, the status and the internal failure message, which the response withholds on purpose. The record carries these fields:
+A thumbs-down report is negative feedback from a user. Find the audit record of the same question by its trace id and read the outcome, the status and the internal failure message, which the response withholds on purpose. The record carries these fields:
 
 | Field | What it holds |
 |---|---|
@@ -81,7 +83,7 @@ A thumbs-down report is negative feedback from a user. We find the audit record 
 | `contextUsagePercent` | For an answer, the cited retrieved passages divided by all retrieved passages, times 100 and rounded; `0` on a refusal |
 | `retrievedSources[].key` | The key of each retrieved source |
 
-A cited URL can differ from the key of a retrieved source, so we match a cited page to the retrieved sources by their key and do not compare strings. `citedUris` and `contextUsagePercent` tell a retrieval problem from a generation problem:
+A cited URL can differ from the key of a retrieved source, so match a cited page to the retrieved sources by their key and do not compare strings. `citedUris` and `contextUsagePercent` tell a retrieval problem from a generation problem:
 
 | What you see | What it means |
 |---|---|
@@ -92,11 +94,15 @@ A cited URL can differ from the key of a retrieved source, so we match a cited p
 
 ### A refusal with the block text
 
-A guardrail block message means the Amazon Bedrock Guardrails check blocked the question; it is not a missing answer. The [chat messages page](system/chat-messages.md#guardrail-block-outside-what-i-can-answer) shows its title and text, and the audit record has `outcome: refused` with the step `guardrail-intervened/input`, which means the question was blocked as a prompt attack or as harmful content. A fair question that was blocked is a false positive, and for that case we do these steps:
+A Guardrail block message means the Amazon Bedrock Guardrails check blocked the question; it is not a missing answer. The [chat messages page](system/chat-messages.md#guardrail-block-outside-what-i-can-answer) shows its title and text.
 
-1. We read the `queryText` in the audit record.
-2. We change the filter strength.
-3. We deploy, which creates a new guardrail version.
+The audit record has `outcome: refused` with the step `guardrail-intervened/input`, which means the question was blocked as a prompt attack or as harmful content.
+
+A fair question that was blocked is a false positive. For that case, do these steps:
+
+1. Read the `queryText` in the audit record.
+2. Change the filter strength.
+3. Deploy, which creates a new Guardrail version.
 
 No single block raises an alarm, but `ObservabilityRefusalsAlarm` fires when many questions are refused.
 
@@ -115,7 +121,11 @@ The record then says what happened to the question and its answer:
 
 ### The index status read and the retriever
 
-Two audit fields explain an answer that used a fallback. The record shows the raw failure message (`indexReadError`) when the index status could not be read, and the answer then continues with an unknown index age. The record also shows (`hybridFallback: true`) when the full-text field was not ready, so the search ran vector-only (failure mode Q7.15). Many records with it after a deploy mean that the field is still building.
+Two audit fields explain an answer that used a fallback.
+
+The record shows the raw failure message (`indexReadError`) when the index status could not be read, and the answer then continues with an unknown index age.
+
+The record also shows (`hybridFallback: true`) when the full-text field was not ready, so the search ran vector-only (failure mode Q7.15). Many records with it after a deploy mean that the field is still building.
 
 ## Spend stop
 
@@ -127,7 +137,7 @@ The [Spend stop](glossary.md#spend-stop) is an item in `FreshnessTable` ([Cost](
 | Disable the sync schedules | New scheduled ImportSource runs (1 per source) | A run already in progress; answering | `update-schedule --state DISABLED` in [Stop the sync](#stop-the-sync) | The same command with `--state ENABLED` | Nothing at once; `index.stale: true` once the index passes `indexWarnAfterHours` |
 | Stop a run | One running ImportSource or IndexSource run | Its Knowledge Base ingestion job | `stop-execution` in [Stop the sync](#stop-the-sync) | Start a new run | As for the schedule |
 
-On every question the cost guard reads the DynamoDB item with `pk=spend-stop`. The Spend stop has 2 states:
+On every question the Cost guard reads the DynamoDB item with `pk=spend-stop`. The Spend stop has 2 states:
 
 - Off: the item is absent, its `engaged` field is absent, or `engaged` is exactly `false`.
 - Engaged: any other value, such as `true`, `"yes"` or a number, whatever the DynamoDB type.
@@ -149,15 +159,19 @@ aws dynamodb get-item --table-name "$FRESHNESS_TABLE" \
   --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged'
 ```
 
-While the Spend stop is engaged, `/query` returns HTTP 429 `cost/spend-stop`, and the chat shows the spending limit message from the [chat messages page](system/chat-messages.md#errors). Only a person resets it. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) says which budget alert engages it. The sync keeps paying for embeddings and ingestion jobs until the next scheduled sync finishes; [Stop the sync](#stop-the-sync) stops that part.
+While the Spend stop is engaged, `/query` returns HTTP 429 `cost/spend-stop`, and the chat shows the spending limit message from the [chat messages page](system/chat-messages.md#errors). Only a person resets it. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) says which budget alert engages it.
 
-We engage the Spend stop by hand and do not wait for the automatic path. We read the item back with the check above, and if the write or the read fails, we stop and report the AWS error.
+The sync keeps paying for embeddings and ingestion jobs until the next scheduled sync finishes; [Stop the sync](#stop-the-sync) stops that part.
 
-Until someone activates the `project` cost-allocation tag in Billing, the budget matches no spend and never starts the Budget watcher, as the [cost page](system/cost.md#what-the-limits-do-not-cover) explains. [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag) gives the step and its waits, and until the cost tag check in [Release checks](release-checks.md) has passed, we assume the automatic Budget watcher does not exist and stop spending with the command above.
+Engage the Spend stop by hand and do not wait for the automatic path. Read the item back with the check above, and if the write or the read fails, stop and report the AWS error.
+
+Until someone activates the `project` cost-allocation tag in Billing, the budget matches no spend and never starts the Budget watcher, as the [cost page](system/cost.md#what-the-limits-do-not-cover) explains. [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag) gives the step and its waits, and until the cost tag check in [Release checks](release-checks.md) has passed, assume the automatic Budget watcher does not exist and stop spending with the command above.
 
 ## Stop the sync
 
-In order to stop the ingestion spend and the ingestion writes, which the Spend stop leaves running, we stop the sync. No single command stops ingestion, so we do these steps. Set Region `eu-west-1` first ([Before you run a command](#before-you-run-a-command)). The steps need these permissions:
+Stop the sync in order to stop the ingestion spend and the ingestion writes, which the Spend stop leaves running. No single command stops ingestion, so do these steps.
+
+Set Region `eu-west-1` first ([Before you run a command](#before-you-run-a-command)). The steps need these permissions:
 
 - `scheduler:ListSchedules`, `scheduler:GetSchedule` and `scheduler:UpdateSchedule`.
 - `iam:PassRole` on the execution role of the schedule, because `update-schedule` sends the role again ([AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)).
@@ -199,32 +213,32 @@ for RUN in $(aws stepfunctions list-map-runs --execution-arn "<execution-arn>" -
 done
 ```
 
-The filter on `ImportSourceSchedule` assumes that the generated schedule names contain that text; no deployed stack has confirmed it. Stop if reading a schedule fails. Keep each temporary file until you re-enable that schedule, then remove it.
+The filter on `ImportSourceSchedule` rests on an assumption about the generated schedule names that no deployed stack has confirmed ([Status and risks](system/status-and-risks.md#figures-that-the-repository-does-not-record)). Stop if reading a schedule fails. Keep each temporary file until you re-enable that schedule, then remove it.
 
 A stop part-way leaves state behind:
 
-- The source lock stays in place until a later schedule recovers it ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
+- The Source lock stays in place until a later schedule recovers it ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
   - After a stopped ImportSource run, the source is skipped until the lock expires ([When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run)).
   - After a stopped IndexSource run, the next schedule recovers the source once its ingestion job is not active.
 - The run advances no last complete sync. The index then turns stale and every answer carries `index.stale: true`, but answering keeps working.
 - A stopped IndexSource run leaves its Knowledge Base ingestion job running (step 5).
-- Until we re-enable the schedule, the index does not update.
+- Until you re-enable the schedule, the index does not update.
 
 ## Daily question cap
 
-In order to limit the number of questions for the whole organisation each day, we set a daily question cap. The day is the UTC day.
+The daily question cap limits the number of questions for the whole organisation each day. The day is the UTC day.
 
 | Setting | Default | Dev | Production | Where you set it |
 |---|---|---|---|---|
 | `dailyCap` | Code default in the [configuration reference](deploy/configuration-reference.md#required-context-keys) | The code default | The value in `deployment/production.json` | Context `dailyCap` |
 
 - The counter is the item `pk=count#<YYYY-MM-DD>` in `FreshnessTable`, with a 2-day `ttl`. The date is part of the key, so the counter starts again each day.
-- All users share one hard ceiling, so one User can use all of it. We raise it only after we review the measured cost and the fairness.
-- The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains what counts against the cap. Over the cap, the API returns HTTP 429 `cost/over-cap`, and `ObservabilityCapReachedAlarm` fires on the first request over the cap ([the alarm](RUNBOOK.md#the-daily-question-cap-is-spent)).
+- All users share one hard ceiling, so one User can use all of it. Raise it only after you review the measured cost and the fairness.
+- The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) says what counts against the cap, the [error overview](system/failure-modes.md#what-each-failure-returns) gives the status over the cap, and `ObservabilityCapReachedAlarm` fires on the first request over it ([the alarm](RUNBOOK.md#the-daily-question-cap-is-spent)).
 
 ## Withdrawn content
 
-In order to take withdrawn content out of the answers, we rely on the sync for the cases in the table marked Yes, and we follow the procedure below for the cases that the sync does not remove. A scope (a project or space) tracks its writes through its [State file](glossary.md#state-file), [Owner mark](glossary.md#owner-mark), [Removal marker](glossary.md#removal-marker) and per-document [Metadata file](glossary.md#metadata-file) ([Importing and indexing](system/importing-and-indexing.md)).
+The sync takes withdrawn content out of the answers in the cases of the table marked Yes. For the cases that the sync does not remove, follow the procedure below. A scope (a project or space) tracks its writes through its [State file](glossary.md#state-file), [Owner mark](glossary.md#owner-mark), [Removal marker](glossary.md#removal-marker) and per-document [Metadata file](glossary.md#metadata-file) ([Importing and indexing](system/importing-and-indexing.md)).
 
 | Case | Removed by the next sync? | Signal | Action |
 |---|---|---|---|
@@ -234,30 +248,36 @@ In order to take withdrawn content out of the answers, we rely on the sync for t
 | A project or space cannot be listed: private, archived, unreadable to the token, or a GitLab project with an empty repository | No: it is marked unreadable and keeps its text, and answers look normal. | `GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm` (`StaleProjects-<source>`), `index.partial` | The procedure below |
 | A removal marker deleted the S3 object | Not yet: the vectors stay until a Knowledge Base ingestion job ends `COMPLETE`. | The job status | Confirm `COMPLETE`. The next scheduled run starts a new job even when the source has not changed. |
 
-Cleanup deletes a removed scope's documents and then its state file while holding the owner mark. The cleanup Lambda writes 2 log lines and stops on one error, and each one has a fixed meaning:
+Cleanup deletes a removed scope's documents and then its state file while holding the Owner mark. The cleanup Lambda writes 2 log lines and stops on one error, and each one has a fixed meaning:
 
-- `<source> cleanup deferred scope <scope>`: another call holds the live owner mark of the scope. Cleanup skips it and the run ends with `CleanupDeferred` (see [Sync failure emails](RUNBOOK.md#sync-failure-emails)). The next scheduled import cleans it.
-- `<source> cleanup ignores state key <key>`: a file under `ingestion-state/<source>/` has a name that no scope writes. Cleanup does not touch it, so we delete it by hand.
-- A removed scope whose state file is corrupt stops the cleanup with `StateCorruptError`, and we [reset that scope](#reset-a-scope-or-a-source).
+- `<source> cleanup deferred scope <scope>`: another call holds the live Owner mark of the scope. Cleanup skips it and the run ends with `CleanupDeferred` (see [Sync failure emails](RUNBOOK.md#sync-failure-emails)). The next scheduled import cleans it.
+- `<source> cleanup ignores state key <key>`: a file under `ingestion-state/<source>/` has a name that no scope writes. Cleanup does not touch it, so delete it by hand.
+- A removed scope whose state file is corrupt stops the cleanup with `StateCorruptError`, and you [reset that scope](#reset-a-scope-or-a-source).
 
 ### Urgent removal
 
-We use this procedure when a project, a space or a file must leave the answers before the next sync would remove it. Deleting objects and triggering a manual sync requires `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution`:
+Use this procedure when a project, a space or a file must leave the answers before the next sync would remove it. Deleting objects and triggering a manual sync requires `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution`:
 
 1. Delete the page at the source, or remove its project or space from the configured list when another of that source remains.
 
    - A single file: delete it at the source and keep its project or space configured. No configuration deploy is needed.
    - A project or space, with another of the same source remaining: remove it from `gitlabProjects` or `confluenceSpaces` and deploy.
-   - The final project or space of a source: stop and report to the Developer. Do not deploy this removal. The deploy removes that source's workflow branch, so the later ImportSource step cannot run for it. Production also rejects an empty source list with a real base URL, and it rejects a configuration with no sources even when both base URLs are placeholders. This procedure does not support that case.
+   - The final project or space of a source: stop and report to the Developer. Do not deploy this removal. The deploy removes that source's workflow branch, so the later ImportSource step cannot run for it.
 
-   For a supported project or space removal, deploy as follows. In development, change `gitlabProjects` (or `confluenceSpaces`) in your `$CTX` array and run `./scripts/deploy-dev.sh --deploy $CTX`. Each deploy replaces the whole configuration, so pass the rest of `$CTX` too, as [Deploy](deploy-dev-from-a-laptop.md#deploy-a-change) explains. In production, use the reviewed GitLab CI path:
+     Production also rejects an empty source list with a real base URL, and it rejects a configuration with no sources even when both base URLs are placeholders. This procedure does not support that case.
+
+   For a supported project or space removal, deploy as follows.
+
+   In development, change `gitlabProjects` (or `confluenceSpaces`) in your `$CTX` array and run `./scripts/deploy-dev.sh --deploy $CTX`. Each deploy replaces the whole configuration, so pass the rest of `$CTX` too, as [Deploy](deploy-dev-from-a-laptop.md#deploy-a-change) explains.
+
+   In production, use the reviewed GitLab CI path:
 
    1. Remove the project or space in `deployment/production.json` on a new branch and push it.
    2. Open a merge request. The Owner reviews it and merges it to the protected branch.
    3. On the protected-branch pipeline, run `deployment:review`, read the diff, and record written approval.
    4. In the review diff, check that only the intended changes appear: the importer's bundled list and the sync machines change. The source must retain its workflow branch. If the diff removes that branch or either sync machine, stop.
    5. Run `deployment:production`.
-2. If the removal cannot wait, delete the objects under the corpus bucket. GitLab keys look like `gitlab/<group>/<project>/<path>`, and Confluence keys look like `confluence/<SPACE>/...`. Each document body has a `<key>.metadata.json` metadata file, and we delete both.
+2. If the removal cannot wait, delete the objects under the Corpus bucket. GitLab keys look like `gitlab/<group>/<project>/<path>`, and Confluence keys look like `confluence/<SPACE>/...`. Each document body has a `<key>.metadata.json` metadata file, and you delete both.
 
    ```bash
    CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
@@ -270,11 +290,15 @@ We use this procedure when a project, a space or a file must leave the answers b
 4. Confirm that the Knowledge Base ingestion job ended `COMPLETE`, not `FAILED` or `STOPPED`. A deleted S3 object keeps its vectors until an ingestion job succeeds, so a missing S3 object alone does not show that the vectors are gone. A failed or stopped job sends the email "ask-hiba sync: index failed"; start another sync to retry the job even when the source has not changed.
 5. Ask a question about the withdrawn text in a new conversation and check that the answer does not use it. Check S3 too, and record the result. Existing conversations can keep cited passages until they expire.
 
-If every answer must stop during the incident, we use the [Spend stop](#spend-stop) and clear it before the verification question. It does not retract delivered answers, delete stored passages, or cancel work already in progress.
+If every answer must stop during the incident, use the [Spend stop](#spend-stop) and clear it before the verification question. It does not retract delivered answers, delete stored passages, or cancel work already in progress.
 
 ## Reset a scope or a source
 
-We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused` ([Importing and indexing](system/importing-and-indexing.md#how-an-importer-call-resumes-after-a-stop)). This needs `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus schedule-disable and `states:StartExecution` rights. A scope has a [State file](glossary.md#state-file) (`ingestion-state/<source>/<URL-encoded scope>.json`) and documents (`gitlab/<project>/` or `confluence/<space>/`). A reset deletes both, so the next run imports the scope from nothing and the Knowledge Base embeds its documents again, which costs embeddings.
+Reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused` ([Importing and indexing](system/importing-and-indexing.md#how-an-importer-call-resumes-after-a-stop)). This needs `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus schedule-disable and `states:StartExecution` rights.
+
+A scope has a [State file](glossary.md#state-file) (`ingestion-state/<source>/<URL-encoded scope>.json`) and documents (`gitlab/<project>/` or `confluence/<space>/`).
+
+A reset deletes both, so the next run imports the scope from nothing and the Knowledge Base embeds its documents again, which costs embeddings.
 
 1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console).
 2. Wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
@@ -290,18 +314,29 @@ aws s3 rm "s3://$CORPUS_BUCKET/<source>/<scope>/" --recursive                  #
 aws s3 rm "s3://$CORPUS_BUCKET/ingestion-state/<source>/<encoded scope>.json"
 ```
 
-To reset a whole source, we pause the sync, wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists, delete its state prefix and its corpus prefix, and then run one full sync, as for a first run. The source is `gitlab` or `confluence`, and its corpus prefix is `gitlab/` or `confluence/`.
+To reset a whole source, pause the sync, wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists, delete its state prefix and its corpus prefix, and then run one full sync, as for a first run. The source is `gitlab` or `confluence`, and its corpus prefix is `gitlab/` or `confluence/`.
 
 ## Start a sync by hand
 
-In order to bring the corpus up to date outside the schedule, start `ImportSource` for each source, which imports changed pages, queues an index request, runs `IndexSource` and updates `indexedAt`. To re-index content already in S3 without calling GitLab or Confluence, start a Knowledge Base ingestion job directly. The [repo explorer](system/repo-explorer.html#sync) shows a sync step by step.
+Start `ImportSource` for each source in order to bring the corpus up to date outside the schedule.
 
-| Command | Imports from the source? | Takes the source lock? | Moves the last complete sync? | Use it to |
+The run imports changed pages, queues an index request, runs `IndexSource` and updates `indexedAt`.
+
+To re-index content already in S3 without calling GitLab or Confluence, start a Knowledge Base ingestion job directly.
+
+The [repo explorer](system/repo-explorer.html#sync) shows a sync step by step.
+
+| Command | Imports from the source? | Takes the Source lock? | Moves the last complete sync? | Use it to |
 |---|---|---|---|---|
 | Start `ImportSource` | Yes | Yes | Yes: `IndexSource` records it | Bring the corpus up to date from the source |
 | `start-ingestion-job` | No: re-indexes what is already in S3 | No | No | Re-index existing S3 content |
 
-Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `FreshnessTable`. Running `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`.
+Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Each command needs these permissions:
+
+| Command | Permissions |
+|---|---|
+| Start `ImportSource` | `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `FreshnessTable` |
+| Run `start-ingestion-job` | `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob` |
 
 ### Full sync via ImportSource
 
@@ -317,7 +352,7 @@ Before starting a sync, set Region `eu-west-1` ([Before you run a command](#befo
      --name "$RUN" --input '{"source":"gitlab"}'
    ```
 
-   Replace `gitlab` with `confluence` for Confluence. The run resumes from saved state files and ends `Skipped` (`"acquired":false`) while another run still holds the source lock ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
+   Replace `gitlab` with `confluence` for Confluence. The run resumes from saved state files and ends `Skipped` (`"acquired":false`) while another run still holds the Source lock ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
 
 2. Confirm `ImportSource` succeeded and acquired the lock:
 
@@ -372,7 +407,7 @@ A manual `start-ingestion-job` does not lock the source, and the importer's lock
 
 ## Replay an index request
 
-In order to index an import that `IndexSource` never received after `IndexSourceDlqAlarm`, read the failed request from `IndexSourceDlq` and start a new `IndexSource` execution with it (redrive is denied and run names are never reused).
+After `IndexSourceDlqAlarm`, read the failed request from `IndexSourceDlq` and start a new `IndexSource` execution with it in order to index an import that `IndexSource` never received (redrive is denied and run names are never reused).
 
 Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix the root cause of the consumer failure. This procedure needs `cloudformation:DescribeStackResources`, `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes`, `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution`.
 
@@ -422,11 +457,11 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
 
 ??? note "When a replay ends in LockLost"
 
-    A replay works only while the import that sent the request still owns the source lock (or its lock expired and no other run took it over). Do not replay a failed `IndexSource` run: it already took the lock as `index#<old run>` or released it, so a replay ends in `LockLost`. To retry a failed index run, [start ImportSource](#start-a-sync-by-hand) again.
+    A replay works only while the import that sent the request still owns the Source lock (or its lock expired and no other run took it over). Do not replay a failed `IndexSource` run: it already took the lock as `index#<old run>` or released it, so a replay ends in `LockLost`. To retry a failed index run, [start ImportSource](#start-a-sync-by-hand) again.
 
 ## Source lock and manual syncs
 
-Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock, a record in `FreshnessTable` that names its owner, an import run or an index run. The [Sync lock, state file and limits](system/sync-lock-state-and-limits.md#the-source-lock-and-its-recovery) explains the lock, its expiries and its recovery.
+Before any manual ingestion, check the Source lock, because it decides whether a run may write. Each source has one Source lock, a record in `FreshnessTable` that names its owner, an import run or an index run. The [Sync lock, state file and limits](system/sync-lock-state-and-limits.md#the-source-lock-and-its-recovery) explains the lock, its expiries and its recovery.
 
 - A run that finds the record held skips. It ends in the state `Skipped`, writes nothing and sends no email. To see which run owns the record, read the `lock#<source>` item.
 - A skipped source is normal while another run owns it, for example during a long first import. It is not a failure to retry, because that run finishes the work.
@@ -445,7 +480,7 @@ The repository names no role that starts or stops a sync by hand. Redrive is den
 
 ### Recovery is automatic
 
-A run that ended without its release leaves its record, for example after a timeout, an abort, a failed release or a failed step that marks the source as being indexed (the state `MarkLockDraining`). The next schedule inspects the record once and recovers it when that is safe, as the [Sync lock, state file and limits](system/sync-lock-state-and-limits.md#the-source-lock-and-its-recovery) describes, so we do not delete it.
+A run that ended without its release leaves its record, for example after a timeout, an abort, a failed release or a failed step that marks the source as being indexed (the state `MarkLockDraining`). The next schedule inspects the record once and recovers it when that is safe, as the [Sync lock, state file and limits](system/sync-lock-state-and-limits.md#the-source-lock-and-its-recovery) describes, so do not delete it.
 
 - A running owner always causes a skip. Nothing stops an execution or a job.
 - An ended import run needs its expiry plus 960 s, as [When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run) gives.
@@ -462,7 +497,7 @@ aws dynamodb get-item --table-name "$FRESHNESS_TABLE" \
 
 ## Review the Non-answer check
 
-The Non-answer check is the model call after the Grounding check that tests whether the reply actually answers the question (refusing when the reply only says the documents hold no answer). In order to review the Non-answer check 30 days after go-live, the Owner needs a count from the audit log. The count holds numbers only, no question text.
+The Non-answer check is the model call after the Grounding check that tests whether the reply actually answers the question (refusing when the reply only says the documents hold no answer). The Owner needs a count from the audit log in order to review the Non-answer check 30 days after go-live. The count holds numbers only, no question text.
 
 1. Take the go-live date, the day Users got access, and do the count 30 days after it. The audit log keeps records for 30 days, so do not wait longer than that.
 2. Run this query in CloudWatch Logs Insights on the log group `/ask-hiba/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
@@ -475,13 +510,17 @@ The Non-answer check is the model call after the Grounding check that tests whet
 
 3. Report the 2 numbers, `checkCalls` and `checkRefusals`, and the time range. The query returns one row with both numbers.
 
-The check runs on every answered record and on every record that it refused, so those 2 together are its calls. An answered record whose check failed carries the step type `non-answer-check/backend-unavailable` and still counts as a call, not as a refusal. A time range that starts before the first record, or a go-live date that is not the first day of traffic, changes the counts, so report the range you used.
+The check runs on every answered record and on every record that it refused, so those 2 together are its calls.
+
+An answered record whose check failed carries the step type `non-answer-check/backend-unavailable` and still counts as a call, not as a refusal.
+
+A time range that starts before the first record, or a go-live date that is not the first day of traffic, changes the counts, so report the range you used.
 
 If the query returns an error or a row of 0, report the exact output and stop.
 
 ## Weekly report
 
-In order to find the questions the system could not answer, the Owner runs a CloudWatch Logs Insights saved query every Monday, by hand in the CloudWatch console. It lists the questions refused with a `no-evidence` or `non-answer-check` step and leaves out refusals that also carry a `guardrail-intervened` step:
+Every Monday the Owner runs a CloudWatch Logs Insights saved query by hand in the CloudWatch console in order to find the questions the system could not answer. It lists the questions refused with a `no-evidence` or `non-answer-check` step and leaves out refusals that also carry a `guardrail-intervened` step:
 
 1. Open CloudWatch, Logs Insights, "Queries", and choose "ask-hiba unanswered questions (run for 7 days)".
 2. Set the time range to the last 7 days. A saved query keeps no time range, so you must set it.
@@ -489,9 +528,9 @@ In order to find the questions the system could not answer, the Owner runs a Clo
 
 Each row is one question, in lower case and trimmed. `asks` is how many times people asked it, and `lastAsked` is the latest time. A `no-evidence` step means no cited passage; a `non-answer-check` step means the Non-answer check judged that the reply did not answer the question.
 
-A high `asks` count means a real gap. Refused questions that hold 2 or more separate requests in one sentence (multi-part questions) are the evidence that can reopen the decision that no answer path runs an agentic loop, so we note them for the Owner. Then we act on each gap:
+A high `asks` count means a real gap. Refused questions that hold 2 or more separate requests in one sentence (multi-part questions) are the evidence that can reopen the decision that no answer path runs an agentic loop, so note them for the Owner. Then act on each gap:
 
-- If the answer is missing from the docs, we send the question to the content owner of the project or space. The content owner adds or fixes the page, and the next sync indexes it.
-- If the page exists but the system still refuses, we add an evaluation set case for the question and look at retrieval.
+- If the answer is missing from the docs, send the question to the content owner of the project or space. The content owner adds or fixes the page, and the next sync indexes it.
+- If the page exists but the system still refuses, add an evaluation set case for the question and look at retrieval.
 
-The result shows question text, so we read it in the console only and do not copy it into email, chat or a file. The report has no schedule, export or dashboard widget.
+The result shows question text, so read it in the console only and do not copy it into email, chat or a file. The report has no schedule, export or dashboard widget.

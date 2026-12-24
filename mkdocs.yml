@@ -88,12 +88,12 @@ nav:
           - Sync lock, state file and limits: system/sync-lock-state-and-limits.md
           - Question path reference: system/question-path-reference.md
   - Deploy:
-      - Deployment guide: deployer-guide.md
-      - 1. Prepare the deploy: deploy/prepare.md
-      - 2. Deploy through GitLab CI: deploy/deploy.md
-      - 3. Verify and go live: deploy/hand-over.md
-      - Status, risks and owner actions: system/status-and-risks.md
-      - Rebuild under the service name: deploy/rename-cutover.md
+      - Deploy HIBA to the production account: deployer-guide.md
+      - Prepare the deploy: deploy/prepare.md
+      - Deploy through GitLab CI: deploy/deploy.md
+      - Verify and go live: deploy/hand-over.md
+      - Status, risks and Owner actions: system/status-and-risks.md
+      - Rebuild the production stacks under the service name: deploy/rename-cutover.md
       - Change a running system: deploy/change-a-running-system.md
       - When a deploy step fails: deploy/when-a-step-fails.md
       - Deploy reference:
@@ -110,7 +110,7 @@ nav:
       - Update the dev account: deploy-dev-from-a-laptop.md
       - When you change something: when-you-change-something.md
       - Query the API directly: call-the-api-by-hand.md
-      - Probe recipes: probe-recipes.md
+      - Test failures in dev: failure-tests.md
       - Write the docs:
           - Writing style: writing-style.md
           - ADR template: adr/template.md
@@ -120,8 +120,8 @@ nav:
       - Roll back, recover and delete: operations-change-and-recover.md
       - Failure modes:
           - Failure modes: system/failure-modes.md
-          - "Failure modes: document path": system/failure-modes-document-path.md
-          - "Failure modes: question path": system/failure-modes-question-path.md
+          - "Failure modes of the document path": system/failure-modes-document-path.md
+          - "Failure modes of the question path": system/failure-modes-question-path.md
   - Decide:
       - Requirements: system/requirements.md
       - Personal data and retention: system/data-flow-inventory.md

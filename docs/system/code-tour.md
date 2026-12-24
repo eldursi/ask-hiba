@@ -2,15 +2,15 @@
 hide: [toc]
 ---
 
-# Code tour: a question through the code
+# Code tour
 
-In order to show which code does each step of an answer, we follow one question from the employee's browser to the audit record, and we name the functions, classes and constants that do the work. The [Code page](code.md) explains why we cite by name.
+The code tour follows one question from the employee's browser to the audit record and names the functions, classes and constants that do the work. The [Code page](code.md) holds the module and symbol reference and explains why we cite by name.
 
 The sync is not on the path of a question. To see how a page gets into the index, follow the sample document in the [worked example](#from-a-sample-document-to-a-cited-answer) at the end.
 
 ## How a question passes through the code
 
-A question passes through 10 layers, which we follow below in the order of the code. Under each layer, a collapsible box plays the steps of that layer in the question player. To read the exact rule of each check, see the [Answering page](answering.md#the-question-path-end-to-end).
+A question passes through 10 layers, in the order of the code. Each layer has a collapsible box that plays its steps in the question player. To read the exact rule of each check, see the [Answering page](answering.md#the-question-path-end-to-end).
 
 ### 1. Browser
 
@@ -58,7 +58,7 @@ Serving, the module that turns a request into a response, runs the answer path u
 
 ### 6. Answer path
 
-Every question takes the same single answer path. The path first runs the freshness check, which reads how old the index is from the `FreshnessTable` DynamoDB table, and then the cost guard, which checks whether we have stopped spending for the month or reached the daily question cap (layer 7). It then loads the earlier questions and answers of the Conversation, runs generation and the Answer policy, the single check before an answer is released, and last it records the question and answer.
+Every question takes the same single answer path. The path first runs the freshness check, which reads how old the index is from the `FreshnessTable` DynamoDB table, and then the Cost guard (layer 7). It then loads the earlier questions and answers of the conversation, runs generation and the Answer policy, the single check before an answer is released, and last it records the question and answer.
 
 ??? example "Step through the answer path"
 
@@ -66,22 +66,22 @@ Every question takes the same single answer path. The path first runs the freshn
 
 ### 7. Cost guard
 
-The cost guard checks whether we have stopped spending for the month or reached the daily question cap. It reads the Spend stop item in the `FreshnessTable` DynamoDB table with a strongly consistent read, which sees the latest write, and then counts the question in the same table with an update that fails once the daily limit is reached. A question over the daily cap, or any question while the Spend stop is set, gets 429. A question counts also when it ends in a Refusal.
+The Cost guard checks whether we have stopped spending for the month or reached the daily question cap. It reads the Spend stop item in the `FreshnessTable` DynamoDB table with a strongly consistent read, which sees the latest write, and then counts the question in the same table with an update that fails once the daily limit is reached. A question over the daily cap, or any question while the Spend stop is set, gets 429. A question counts also when it ends in a refusal.
 
-??? example "Step through the cost guard"
+??? example "Step through the Cost guard"
 
     <div class="hiba-player" data-player="question" data-steps="cost"></div>
 
 ### 8. Generation
 
-Generation finds the sources and writes the text, and it returns a [Draft](../glossary.md#draft). The answer path gives it the answered questions of the Conversation, with their answers, and a follow-up is first rewritten into a standalone question.
+Generation finds the sources and writes the text, and it returns a [draft](../glossary.md#draft). The answer path gives it the answered questions of the conversation, with their answers, and a follow-up is first rewritten into a standalone question.
 
-The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. When a reranker model is set, the retriever returns more candidates. The reranker, an Amazon Bedrock model that orders passages by relevance, then keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call.
+The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. When a reranker model is set, the retriever returns more candidates. The reranker, an Amazon Bedrock model that orders passages by relevance, then keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock Guardrail, a filter that screens the question and the reply, applied inside the call.
 
 Generation has one production implementation. When it stops, the result depends on the cause:
 
 - A timeout gives 504.
-- An unknown citation marker, no citation marker or a blocked question gives an empty Draft, so the Answer policy refuses.
+- An unknown citation marker, no citation marker or a blocked question gives an empty draft, so the Answer policy refuses.
 - A failed or empty Rerank is a retrieval error (502).
 - Empty model text is a backend error (502).
 - A failed read of the conversation store starts a new conversation, and the answer is still saved. A failed save skips saving, and the audit record shows `sessionSaveFailed`.
@@ -92,7 +92,7 @@ Generation has one production implementation. When it stops, the result depends 
 
 ### 9. Answer policy
 
-The Answer policy resolves the citations, runs the Grounding check (the only grounding check in the system), and then runs the Non-answer check, which is on by default. It is the only place that releases an answer. When the sources do not support the answer, the response is 200 with `refused: true`, a Refusal.
+The Answer policy resolves the citations, runs the Grounding check (the only Grounding check in the system), and then runs the Non-answer check, which is on by default. It is the only place that releases an answer. When the sources do not support the answer, the response is 200 with `refused: true`, a refusal.
 
 ??? example "Step through the Answer policy"
 
@@ -108,6 +108,8 @@ The audit step writes the audit record with its steps and the latency. A questio
 
 ### Where each layer lives
 
+Each row names the code and the names that belong to 1 layer:
+
 | Layer | Code | Names |
 |---|---|---|
 | 1. Browser | `frontend/packages/backstage-plugin-ask-hiba/src/chat/client.ts` `AskHibaClient.query`; `frontend/packages/backstage-plugin-ask-hiba/src/chat/conversation.ts` `addTurn`; `frontend/packages/backstage-plugin-ask-hiba/src/chat/answer-view-model.ts` `toAnswerView` | The body is `{text}`. The header `x-ask-hiba-session-id` carries the `sessionId` of the last answer. |
@@ -117,8 +119,8 @@ The audit step writes the audit record with its steps and the latency. A questio
 | 5. Serving | `src/modules/serving/query-handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION` | |
 | 6. Answer path | `src/modules/answer-path/answer-path.ts` `AnswerPath.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.readIndex` | |
 | 7. Cost guard | `src/implementations/dynamo/dynamo-cost-guard.ts` `DynamoCostGuard.authorizeAnswer` | The Spend stop is the item `pk=spend-stop`; the count is the item `pk=count#<date>`; the cap is the context `dailyCap`. |
-| 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved question and answer) | `ConverseGeneration` is the one production implementation; the S3 Vectors call is `QueryVectors`; the passage count is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` and `passagesToModel`. |
-| 9. Answer policy | `src/modules/answering/answer-policy.ts` `AnswerPolicy.finalise` | The class is `AnswerPolicy`. |
+| 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved question and answer) | The S3 Vectors call is `QueryVectors`; the passage count is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` and `passagesToModel`. |
+| 9. Answer policy | `src/modules/answering/answer-policy.ts` `AnswerPolicy.finalise` | |
 | 10. Audit | `src/modules/serving/query-handler.ts` `writeAudit`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery` | Fields `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `hybridFallback` and `sessionSaveFailed`. |
 | Wiring | `src/compose.ts` `createProductionApp` | The rule is rule 3 in `AGENTS.md`. |
 
@@ -132,7 +134,7 @@ The page starts with front matter, which is a block of `key: value` lines betwee
 
 The body below it says, among other things, that `checkout-api` serves the public route `/api/payments` behind the API gateway. The importer ignores the `date` line, and the page edit date does not come from the front matter: GitLab gives it as the date of the last commit that changed the file (`modified_at`), here 6 January 2024. The page then goes through these steps:
 
-1. When the page sits in a configured GitLab project, the import workflow first takes the source lock (`lock#gitlab`) in the `FreshnessTable` DynamoDB table so only 1 sync writes a source at a time. Inside each project, the scope run reads its S3 state file, lists the project, reads the changed documents and writes them in batches, as [Importing and indexing](importing-and-indexing.md#how-importsource-imports-a-source) describes.
+1. When the page sits in a configured GitLab project, the import workflow first takes the Source lock (`lock#gitlab`) in the `FreshnessTable` DynamoDB table so only 1 sync writes a source at a time. Inside each project, the scope run reads its S3 state file, lists the project, reads the changed documents and writes them in batches, as [Importing and indexing](importing-and-indexing.md#how-importsource-imports-a-source) describes.
 
     First the importer Lambda's read step removes the front matter and normalises the line endings and trailing whitespace. Then it computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. The importer writes the body only in 3 cases:
 
@@ -160,7 +162,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
         <div class="hiba-player" data-player="sync" data-steps="job,vectors"></div>
 
-5. When the job ends, the finalisation Lambda of IndexSource checks the result. Only a job that ends `COMPLETE` with 0 failed documents, after a complete import, makes it record a last complete sync for the source in the `FreshnessTable` DynamoDB table, with the time the import captured the source. Every response reports the oldest of these times across the configured sources as the index age, and an unknown age when a record is missing or invalid.
+5. When the job ends, the finalisation Lambda of IndexSource checks the result and records a last complete sync for the source in the `FreshnessTable` DynamoDB table, as [Failure modes of the document path](failure-modes-document-path.md) describes. Every response reports the oldest of these times across the configured sources as the index age, as the [Question path reference](question-path-reference.md) describes.
 
 ??? example "Step through the last complete sync"
 
@@ -168,29 +170,31 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 ### How the question about the page is answered
 
-The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [Question path reference](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline) gives the rule and the default count of each step. For this question, retrieval, the generation of the Draft and the Non-answer check, the check that catches a reply saying the docs have no answer, work as follows:
+The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [Question path reference](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline) gives the rule and the default count of each step. For this question, retrieval, the generation of the draft and the Non-answer check, the check that catches a reply saying the docs have no answer, work as follows:
 
 1. The hybrid retriever sends one query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count.
 2. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`, and writes the answer text with `[n]` markers that point to the passages.
-3. A reply such as "the docs do not say" passes grounding but fails the Non-answer check, and becomes a Refusal that shows the model's reply.
+3. A reply such as "the docs do not say" passes grounding but fails the Non-answer check, and becomes a refusal that shows the model's reply.
 
 ??? example "Step through the search, the draft and the Answer policy"
 
     <div class="hiba-player" data-player="question" data-steps="search,rerank,llm,policy,judge"></div>
 
-### The response for an answer and for a Refusal
+### The response for an answer and for a refusal
 
-In order to show the shape of a response, we give one answer and one Refusal below, with the field names the API returns. The `snippet` is the full passage text, shortened here. Every answer and Refusal also carries `sessionId`, which the chat sends back for a follow-up.
+Below we give one answer and one refusal, with the field names the API returns. The `snippet` is the full passage text, shortened here. Every answer and refusal also carries `sessionId`, which the chat sends back for a follow-up.
 
 For "what service serves /api/payments?", the answer response holds `latencyMs` (4,200 here), `traceId` (the API Gateway request id), `sessionId`, `answer` ("The checkout-api service serves the public route /api/payments, behind the API gateway. [1]"), `refused` (false), `contextUsagePercent` (8) and `index` with `updatedAt` (the last complete sync, in ISO 8601), `stale` (false) and `partial` (false). `citations` holds 1 entry with the `snippet` (the passage text, starting "`checkout-api` handles the customer checkout flow"), the `title` `checkout-api Service`, the `sourceUri` `https://gitlab.example.com/meridian/handbook/-/blob/main/services/checkout-api.md` and `modifiedAt` 1704499200, the page edit date as Unix seconds.
 
-The sample corpus does not hold company revenue, so the Evaluation set expects a Refusal for "what was Meridian's Q3 revenue in dollars?". When the model writes no citation marker, the Draft is empty, and the Answer policy returns the fixed refusal text.
+The sample corpus does not hold company revenue, so the Evaluation set expects a refusal for "what was Meridian's Q3 revenue in dollars?". When the model writes no citation marker, the draft is empty, and the Answer policy returns the fixed refusal text.
 
-A Refusal has the same fields, with `answer` set to "I couldn't find an answer to this in the docs.", `citations` empty, `refused` true and `contextUsagePercent` 0.
+A refusal has the same fields, with `answer` set to "I couldn't find an answer to this in the docs.", `citations` empty, `refused` true and `contextUsagePercent` 0.
 
-A Refusal is a 200 response, not an error. The reason for it, such as the step `no-evidence`, goes only to the audit record and never into the response.
+A refusal is a 200 response, not an error. The reason for it, such as the step `no-evidence`, goes only to the audit record and never into the response.
 
 ### Where each step of the example lives
+
+Each row names the code and the names that belong to 1 step:
 
 | Step | Code and names |
 |---|---|

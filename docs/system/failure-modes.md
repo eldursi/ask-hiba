@@ -92,7 +92,7 @@ The diagram shows where each step of [the question path](answering.md#the-questi
       class OK,P2 ok
     ```
 
-    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a `FreshnessTable` failure in the cost guard (502), a Grounding check failure (502), and an unexpected exception (502).
+    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a `FreshnessTable` failure in the Cost guard (502), a Grounding check failure (502), and an unexpected exception (502).
 
 ### What each failure returns
 
@@ -104,7 +104,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | Backstage backend ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | A second gateway 500 after 1 retry (Lambda throttled) | 503 | `request/rate-limited` |
 | Backstage backend | The API cannot be reached | 502 | `serving/unexpected` |
 | Backstage backend | The plugin's own deadline passes, only when `askHiba.timeoutMs` is below 35 seconds | 504 | `answering/timeout` |
-| Refusal in front of the API ([Q1.2](failure-modes-question-path.md#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) |
+| Rejection in front of the API ([Q1.2](failure-modes-question-path.md#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) |
 | API Gateway ([Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess)) | Stage throttle | 429 | `request/rate-limited` |
 | API Gateway ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | Lambda throttled, called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) |
 | API Gateway ([Q3.7](failure-modes-question-path.md#q3-api-entry)) | A setting is wrong at cold start, which reads as busy | 502 `{"message"}` | `busy` (client) |
@@ -118,9 +118,9 @@ To find which status and error name a failure returns, look up the stop in this 
 | Generation ([Q7](failure-modes-question-path.md#q7-generation)) | Malformed request | 502 | `retrieval/invalid-input` or `generation/invalid-input` |
 | Generation ([Q7.1, Q7.2, Q7.9](failure-modes-question-path.md#q7-generation)) | Legacy model, wrong vector index, throttle, Rerank failure | 502 | `retrieval/*` (search, Rerank) or `generation/*` (model call), `permanent` or `backend-unavailable` |
 | Generation ([Q7.5](failure-modes-question-path.md#q7-generation)) | Converse returns no answer text | 502 | `generation/backend-unavailable` |
-| Generation ([Q7.6](failure-modes-question-path.md#q7-generation)) | The guardrail blocks the question | 200, `refused: true` | none |
+| Generation ([Q7.6](failure-modes-question-path.md#q7-generation)) | The Guardrail blocks the question | 200, `refused: true` | none |
 | Answer policy ([Q7.4](failure-modes-question-path.md#q7-generation), [Q8.3](failure-modes-question-path.md#q8-answer-policy)) | No evidence, not grounded, or a non-answer | 200, `refused: true` | none |
-| Answer policy ([Q8.1](failure-modes-question-path.md#q8-answer-policy)) | The grounding guardrail fails | 502 | `grounding/backend-unavailable` |
+| Answer policy ([Q8.1](failure-modes-question-path.md#q8-answer-policy)) | The grounding Guardrail fails | 502 | `grounding/backend-unavailable` |
 | Audit ([Q9.1](failure-modes-question-path.md#q9-audit)) | The audit write fails for an answered request | 502 | `audit/backend-unavailable` |
 | Serving | An unexpected exception | 502 | `serving/unexpected` |
 | Client ([Q1.1](failure-modes-question-path.md#q1-client)) | No response before the client deadline | none | `timeout` (client) |
@@ -131,7 +131,7 @@ To find which status and error name a failure returns, look up the stop in this 
 
 ## Failure ids, table columns and severity
 
-In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. The Q failures are on the [question path failures](failure-modes-question-path.md) page, the D failures are on the [document path failures](failure-modes-document-path.md) page, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover). The D stages are [D1 Schedule](failure-modes-document-path.md#d1-schedule-eventbridge-scheduler-and-step-functions), [D2 Source lock](failure-modes-document-path.md#d2-source-lock), [D3 List](failure-modes-document-path.md#d3-list-source-inventory), [D4 Fetch](failure-modes-document-path.md#d4-fetch), [D5 Write](failure-modes-document-path.md#d5-write-s3-objects-metadata-files), [D6 Index request and ingestion job](failure-modes-document-path.md#d6-index-request-and-ingestion-job) and [D7 Recording the last complete sync](failure-modes-document-path.md#d7-recording-the-last-complete-sync).
+Each failure has a stable id, such as D3.1 or Q5.2, in its heading, so that other pages and tickets can point at one failure. The security (S) and operations (O) failures are on this page. The Q failures are on the [question path failures](failure-modes-question-path.md) page, the D failures are on the [document path failures](failure-modes-document-path.md) page, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover). The D stages are [D1 Schedule](failure-modes-document-path.md#d1-schedule-eventbridge-scheduler-and-step-functions), [D2 Source lock](failure-modes-document-path.md#d2-source-lock), [D3 List](failure-modes-document-path.md#d3-list-source-inventory), [D4 Fetch](failure-modes-document-path.md#d4-fetch), [D5 Write](failure-modes-document-path.md#d5-write-s3-objects-metadata-files), [D6 Index request and ingestion job](failure-modes-document-path.md#d6-index-request-and-ingestion-job) and [D7 Recording the last complete sync](failure-modes-document-path.md#d7-recording-the-last-complete-sync).
 
 The ids are stable, not consecutive.
 
@@ -142,7 +142,7 @@ Each failure is a short paragraph that says what breaks, what the code does next
 | Row | The id of the failure. |
 | Users see | What users see when the failure happens. Only some tables have this column. |
 | Reported by | The alarm or the email that reports the failure. "Nothing" means that no alarm and no email reports it. Alarm names are the logical ids in the [alarm table](../RUNBOOK.md#alarm-names-periods-and-alert-emails), so a search there finds what to check or do first, and [Ops and alarms in the repo explorer](repo-explorer.html#ops) shows the paths. The console name starts with the stack name. |
-| Probe | A command or fixture that shows the failure on the dev deployment. `R<n>` is a recipe on the [probe recipes](../probe-recipes.md) page. |
+| Failure test | A command or fixture that shows the failure on the dev deployment. `R<n>` is a failure test on the [Test failures in dev](../failure-tests.md) page. |
 | Gap | A risk that nothing covers yet. Its type is `test missing`, `alarm missing`, `pre-deploy check missing`, `doc` or `design`, or a short verdict such as Deliberate, Accepted or Documented, and it can also name a severity and the decision that would close it. |
 
 In an alarm name, `<Source>` stands for `GitLab` or `Confluence`, and `<source>` for `gitlab` or `confluence`. "Goes into alarm" means that an alarm changes to the ALARM state and emails the ops address. "(inferred)" marks a conclusion from code or AWS documentation that nobody has observed yet.
@@ -173,7 +173,7 @@ A caller that omits `Origin` passes.
 
 ### S4 Prompt injection through an indexed document
 
-Anyone who can commit to a project or edit a space configured for import can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the Grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
+Anyone who can commit to a project or edit a space configured for import can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the Grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output Guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
 
 - Each passage sits inside a boundary with a random value per request, and the system prompt says that passage text is never an instruction.
 - The chat renders no images, so a planted image address cannot send data to another host.
@@ -186,11 +186,11 @@ A page that the Confluence service account can read is indexed, even when most e
 
 ### S6 The feedback endpoint takes any valid trace id and verdict
 
-A valid `POST /feedback` request has a nonblank trace id of up to 256 characters and a verdict of `up` or `down`, and a made-up trace id passes. Spam can add false reports to the Feedback that Evaluation set cases come from. Each thumbs-down also sends 1 email with no cap, so spam can fill the ops mailbox. This is an accepted risk.
+A valid `POST /feedback` request has a nonblank trace id of up to 256 characters and a verdict of `up` or `down`, and a made-up trace id passes. Spam can add false reports to the feedback that Evaluation set cases come from. Each thumbs-down also sends 1 email with no cap, so spam can fill the ops mailbox. This is an accepted risk.
 
 ### S7 A principal calls an importer directly
 
-Any principal with the right to invoke an importer (`lambda:InvokeFunction`) can send an event that names a source, a project or space and an owner. The importer still checks the source lock before it writes, and a write needs the current owner name of the source lock and the importer's own source. The importer refuses a project or space outside the projects and spaces configured for import with `ImportRequestInvalid`. IAM bounds the exposure.
+Any principal with the right to invoke an importer (`lambda:InvokeFunction`) can send an event that names a source, a project or space and an owner. The importer still checks the Source lock before it writes, and a write needs the current owner name of the Source lock and the importer's own source. The importer refuses a project or space outside the projects and spaces configured for import with `ImportRequestInvalid`. IAM bounds the exposure.
 
 ### S8 The audit log keeps question text and source IP
 
@@ -206,9 +206,9 @@ Anyone who holds an unexpired session id can continue that conversation ([Sessio
 
 ### S11 Context `invocationLogging=on` logs unmasked prompts
 
-The invocation log holds full prompts and answers before the guardrail masks them. [Invocation log content](data-flow-inventory.md#9-invocation-log-content) gives the detail.
+The invocation log holds full prompts and answers before the Guardrail masks them. [Invocation log content](data-flow-inventory.md#9-invocation-log-content) gives the detail.
 
-| Row | Reported by | Probe | Gap |
+| Row | Reported by | Failure test | Gap |
 |---|---|---|---|
 | S1 | Nothing: direct API access requires no credential | `curl` the endpoint from outside the company network without `Origin`. | Design, High: API authentication requires a separate ticket. |
 | S2 | `ObservabilityCapReachedAlarm` (Q5.1) | R1 (100-question burst) | Design, High: any caller can consume the shared daily cap |
@@ -234,7 +234,9 @@ The freshness alarm treats missing data as breaching, so it stays in ALARM until
 
 ### O3 Alarm thresholds do not fit the traffic
 
-The 5xx alarm of the API and the errors alarm of the query Lambda need 5 errors in 5 min, and the refusals alarm needs a count of refusals within a window (`refusalAlarmCount` refusals in `refusalAlarmMinutes` minutes). At the dev cap, the 5xx alarms rarely go into alarm. The refusals alarm does not depend on the number of answered questions, so it can go into alarm at any cap, while the 5xx thresholds still need 5 errors in 5 min (inferred). As a result, a slow trickle of server errors goes unseen. Each of 3 error kinds has its own alarm on 1 audit record: the daily cap (Q5.1), the permanent errors (Q7.1) and the grounding failure (Q8.1, Q8.2). The failed audit write (Q3.6, Q9.1) has its own alarm on 1 `audit-delivery-failed` log line, because no audit record exists for it.
+The 5xx alarm of the API and the errors alarm of the query Lambda need 5 errors in 5 min, and the refusals alarm needs a count of refusals within a window (`refusalAlarmCount` refusals in `refusalAlarmMinutes` minutes). At the dev cap, the 5xx alarms rarely go into alarm. The refusals alarm does not depend on the number of answered questions, so it can go into alarm at any cap, while the 5xx thresholds still need 5 errors in 5 min (inferred). As a result, a slow trickle of server errors goes unseen.
+
+Each of 3 error kinds has its own alarm on 1 audit record: the daily cap (Q5.1), the permanent errors (Q7.1) and the grounding failure (Q8.1, Q8.2). The failed audit write (Q3.6, Q9.1) has its own alarm on 1 `audit-delivery-failed` log line, because no audit record exists for it.
 
 ### O5 The Spend stop is cleared by hand
 
@@ -248,7 +250,7 @@ A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation 
 
 The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to the `OpsAlerts` topic) cannot publish to the ops topic when the role or the topic policy blocks it, or when the template produces invalid JSON. The record then goes to the dead-letter queue `FeedbackNotifyDlq` ([the alarm](../RUNBOOK.md#a-thumbs-down-email-is-lost) gives the retry rules). The Owner misses 1 thumbs-down email, while users see nothing and the report stays in the feedback table.
 
-| Row | Users see | Reported by | Probe | Gap |
+| Row | Users see | Reported by | Failure test | Gap |
 |---|---|---|---|---|
 | O1 | Nothing until users report | `./scripts/deploy-dev.sh --checks` WARNs on a redeploy while the subscription is `PendingConfirmation`; nothing between deploys | R12 (SNS subscription check) | Alarm missing, Low: a new account repeats the risk until its owner confirms. Low: make the quick check fail while the subscription is pending. |
 | O2 | Nothing | `IndexSourceSourceFreshnessAlarm<source>` in ALARM | R13 after a deploy | Low |

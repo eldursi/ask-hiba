@@ -21,7 +21,7 @@ Cost control covers this project, not the whole AWS account, and 3 independent l
 
 ### The daily question cap
 
-The cap is the real-time layer, and it is exact. The cost guard, the code in the query Lambda that counts each question against the daily cap and checks the Spend stop, runs on every new question. In order to stop answering when spend is too high, it checks the Spend stop and adds 1 to the daily count before it lets a new question run through the answer path. It does this in 2 DynamoDB requests and uses no transaction.
+The cap is the real-time layer, and it is exact. The Cost guard, the code in the query Lambda that counts each question against the daily cap and checks the Spend stop, runs on every new question. To stop answering when spend is too high, it checks the Spend stop and adds 1 to the daily count before it lets a new question run through the answer path. It does this in 2 DynamoDB requests and uses no transaction.
 
 1. It reads the Spend stop item with a strongly consistent read and no cache. If the item is engaged, meaning its engaged flag is present and not exactly false, the guard blocks the answer and does not touch the counter.
 2. It then runs one conditional update on today's counter, by UTC day. The update adds 1 to the count, on the condition that the count does not exist yet or is below the cap. If the condition fails, the guard blocks the answer. The counter item expires after 2 days.
@@ -46,11 +46,11 @@ The monthly budget, the daily budget and a Cost Anomaly Detection subscription m
 
 When the Budget watcher sets the Spend stop, it logs a Spend stop set event. The Spend stop alarm, a CloudWatch alarm on that log event, publishes to the ops alerts topic, which emails the alert address that the Spend stop is set.
 
-After that, a person resets the Spend stop by hand (which role does this is an open decision, row 5.6 in [Status and risks](../system/status-and-risks.md#operations)), because AWS Budgets does not send that notification again in the same month: "Actual alerts are only sent out once per budget, per budget period" ([Best practices for AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html)). Until the month ends, only the cap and the alerts protect spend. To see how to clear the Spend stop, read the [operations page](../operations.md#spend-stop).
+After that, a person resets the Spend stop by hand (which role does this is [not decided](../system/status-and-risks.md#operations)), because AWS Budgets does not send that notification again in the same month: "Actual alerts are only sent out once per budget, per budget period" ([Best practices for AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html)). Until the month ends, only the cap and the alerts protect spend. To see how to clear the Spend stop, read the [operations page](../operations.md#spend-stop).
 
 ### The project cost tag
 
-In order to make the budgets measure only this project's spend, we tag every resource with a cost-allocation tag that names the project, and both budgets filter on it. The tag is `project=ask-hiba` and the budget filter is `user:project$ask-hiba`.
+We tag every resource with a cost-allocation tag that names the project, and both budgets filter on it, so that the budgets measure only this project's spend. The tag is `project=ask-hiba` and the budget filter is `user:project$ask-hiba`.
 
 1. The key, the value and the AWS Budgets filter string come from one place in the infrastructure code.
 2. The app adds the tag at the top level, so it reaches every resource in every stack.
@@ -83,7 +83,7 @@ The [shared areas table](../system/aws-resources.md#sharing-the-aws-account) lis
 ## Consequences
 
 - A count cap gives a hard stop in real time. It limits admitted questions, not dollars, so a change in the cost of one answer changes the real spend under the same cap.
-- The system cannot break down cost by team, and one team can use the whole daily cap. The cost guard stays small: it makes 2 DynamoDB requests and keeps 1 shared counter.
+- The system cannot break down cost by team, and one team can use the whole daily cap. The Cost guard stays small: it makes 2 DynamoDB requests and keeps 1 shared counter.
 - AWS Budgets notifies late, so the budgets are not the real-time limit. After the monthly budget reaches 100 %, the Owner must reset the Spend stop by hand, and until the month ends only the cap and the alerts protect spend.
 - Because the budgets see only tagged spend, the other project cannot set the Spend stop. A missing tag activation is a silent failure, but Cost Explorer shows it: if the project's tagged spend is absent, the tag is not active.
 - The 2 projects still share quotas, concurrency and IAM, and the default anomaly monitor also sees the other project's spend.

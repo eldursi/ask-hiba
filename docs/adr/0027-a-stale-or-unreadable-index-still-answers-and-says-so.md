@@ -7,7 +7,7 @@
 
 ## Context
 
-Before the system answers, it can read the status of the index, the vector index that the Bedrock Knowledge Base builds from the imported pages and that questions search. The status is the time of each source's last complete sync, which we call the Last complete sync. The default for a check like this is to refuse when the check cannot say that the index is fresh.
+Before the system answers, it can read the status of the index, the vector index that the Bedrock Knowledge Base builds from the imported pages and that questions search. The status is the time of each source's last complete sync, which we call the last complete sync. The default for a check like this is to refuse when the check cannot say that the index is fresh.
 
 That default breaks in 2 ways. A source can fail to sync for hours, so the index is stale while its content is still useful. The status read can also fail, for example because DynamoDB, the database that holds the sync state, returns an error. A refusal in either case stops every answer for every employee because of a single failing component.
 
@@ -15,7 +15,7 @@ The cost is an outage of the whole service for a problem that the reader can jud
 
 ## Decision
 
-The status read never blocks an answer. If DynamoDB returns an error, or does not return the status of some sources, the answer reports an unknown index age, and the Audit record keeps the raw failure. A stale, unknown or unreadable Last complete sync does not refuse.
+The status read never blocks an answer. If DynamoDB returns an error, or does not return the status of some sources, the answer reports an unknown index age, and the audit record keeps the raw failure. A stale, unknown or unreadable last complete sync does not refuse.
 
 Every answer and refusal carries 3 facts about the index:
 
@@ -30,7 +30,7 @@ We considered refusing every answer while the index is stale or unreadable. We d
 ## Consequences
 
 - A reader can get an answer from an old index. The response and the chat tell them how old it is.
-- A failed status read looks like a stale index to the reader, and only the Audit record shows the failure.
+- A failed status read looks like a stale index to the reader, and only the audit record shows the failure.
 - Withdrawn text can stay citable until the next complete sync, so the withdrawal procedure includes starting a sync by hand.
 - We revisit this decision if answers must stop when the index is too old.
 
@@ -41,5 +41,5 @@ We considered refusing every answer while the index is stale or unreadable. We d
 | Freshness field on every answer and refusal; update time, stale and partial | `index: { updatedAt, stale, partial }`; `updatedAt` is `null` when unknown; `contracts/query-response.contract.json` (`indexFields`) |
 | Warning age | `indexWarnAfterHours`, default 48 |
 | Status read that never blocks | `FreshnessCheck.readIndex`, `src/implementations/dynamo/dynamo-freshness-check.ts` |
-| Raw failure in the Audit record | `indexReadError` |
+| Raw failure in the audit record | `indexReadError` |
 | Tests | `tests/architecture/query-response-contract.architecture.test.ts`, `tests/architecture/sync-cadence.architecture.test.ts` |

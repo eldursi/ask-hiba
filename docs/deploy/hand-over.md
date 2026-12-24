@@ -1,14 +1,14 @@
-# 3. Verify and go live
+# Verify and go live
 
-In order to turn the 2 created stacks into a verified service, complete the 4 account setup steps (alert email, tokens, cost tag, read-only Owner AWS role) once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md), then run all the checks.
+To turn the 2 created stacks into a verified service, complete the 4 account setup steps (alert email, tokens, cost tag, read-only Owner AWS role) once both stacks show `CREATE_COMPLETE` in [Deploy through GitLab CI](deploy.md), then run all the checks.
 
-Each question that the API accepts counts against the Daily question cap, including when it ends in a Refusal. Keep the questions you ask few, and note how many you used.
+Each question that the API accepts counts against the Daily question cap, including when it ends in a refusal. Keep the questions you ask few, and note how many you used.
 
-The alarm names below are the start of the real name, after the stack name: CloudFormation adds a generated hash and a random suffix after them, so a command that looks for an alarm uses a prefix or a part of the name.
+The alarm names below are the start of the real name, after the stack name. CloudFormation adds a generated hash and a random suffix after them, so a command that looks for an alarm uses a prefix or a part of the name.
 
 ## Rights of your own identity
 
-Your AWS identity (or an AWS admin running the commands with you) needs these rights for the commands below.
+Your AWS identity (or an AWS admin running the commands with you) needs these rights for the commands below. Each row of the table names the rights for 1 task.
 
 | Right | Used by |
 |---|---|
@@ -29,7 +29,7 @@ Your AWS identity (or an AWS admin running the commands with you) needs these ri
 
 ### Confirm the alert email
 
-The alarms, the sync failure emails and the thumbs-down reports all go to the SNS topic `OpsAlerts`, which emails the address in `opsAlertEmail`. AWS sends a "Subscription Confirmation" email to that address, and the person who reads that inbox (item 6 in [1. Prepare](prepare.md)) clicks the link in it.
+The alarms, the sync failure emails and the thumbs-down reports all go to the SNS topic `OpsAlerts`, which emails the address in `opsAlertEmail`. AWS sends a "Subscription Confirmation" email to that address, and the person who reads that inbox (named in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle)) clicks the link in it.
 
 ```bash
 aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint=='<alert email>'].SubscriptionArn" --output text
@@ -39,7 +39,7 @@ The command prints an ARN, not `PendingConfirmation`.
 
 ### Put the tokens into their secrets
 
-The deploy creates 2 secrets in `AskHibaIngestionStack` with a random placeholder value, and the person from item 4 in Prepare replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. You find each secret by its logical id.
+The deploy creates 2 secrets in `AskHibaIngestionStack` with a random placeholder value. The person who creates the tokens, named in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle), replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. You find each secret by its logical id. Each row of the table is 1 source, with the logical id of its secret and the JSON value to store.
 
 | Source | Logical id | Value (JSON) |
 |---|---|---|
@@ -50,7 +50,9 @@ The deploy creates 2 secrets in `AskHibaIngestionStack` with a random placeholde
 > into shell history and shows it in `ps` while the call runs. Read it with `read -r` while `stty -echo` hides the input, into a
 > file that `umask 077` makes private, and pass `file://`.
 
-The token holder runs this block in their own shell, with the secret ids that you give them (or the person with AWS admin rights runs the 2 `describe-stack-resources` commands first), only for the sources you use. The shell refuses to overwrite an existing token file; if that happens, inspect the file before you remove it. If a command fails or you interrupt it, run `stty echo`, remove the temporary file and run `unset TOKEN` before you try again.
+The token holder runs this block in their own shell, only for the sources you use. You give them the secret ids, or the person with AWS admin rights runs the 2 `describe-stack-resources` commands first.
+
+The shell refuses to overwrite an existing token file. If that happens, inspect the file before you remove it. If a command fails or you interrupt it, run `stty echo`, remove the temporary file and run `unset TOKEN` before you try again.
 
 ```bash
 GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name AskHibaIngestionStack --region eu-west-1 \
@@ -73,11 +75,15 @@ stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
 rm -P cf.json                              # macOS; use `shred -u` on Linux and in CloudShell
 ```
 
-Replace `svc@you.co` with the email of the Confluence service account. Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends the email "ask-hiba sync: import failed", which is expected until the tokens are in.
+Replace `svc@you.co` with the email of the Confluence service account. Each `put-secret-value` prints a `VersionId`.
+
+Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends the email "ask-hiba sync: import failed", which is normal until the tokens are in.
 
 ### Activate the cost tag
 
-The budgets count only spend tagged `project=ask-hiba`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account (item 7 in Prepare) does this step there; in a standalone account, an AWS admin does it. Do it before Users get access.
+The budgets count only spend tagged `project=ask-hiba`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers.
+
+A person who can sign in to the management account (named in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle)) does this step there. In a standalone account, an AWS admin does it. Do it before Users get access.
 
 While the tag is inactive and the stacks exist, the review job refuses to write the review artifact that the deploy job requires, so any later deploy needs this step first.
 
@@ -100,10 +106,10 @@ The command prints `Active`. If the CI identity cannot read the tag status, the 
 
 ### Create the Owner's AWS role
 
-The Owner needs a least-privilege AWS role that reads the audit logs, the feedback table and the corpus bucket. Only this role holds `logs:Unmask` ([personal data and retention](../system/data-flow-inventory.md)). The repository does not define the role, so create it in IAM in the account (with an AWS admin if needed) and note its ARN.
+The Owner needs a least-privilege AWS role that reads the audit logs, the feedback table and the Corpus bucket. Only this role holds `logs:Unmask` ([personal data and retention](../system/data-flow-inventory.md)). The repository does not define the role, so create it in IAM in the account (with an AWS admin if needed) and note its ARN.
 
-1. Take the sign-in from item 11 in Prepare, for example an IAM Identity Center group. The role trusts only that sign-in.
-2. Give the role the rights in the table below. They cover the read-only commands of the [alarm runbook](../RUNBOOK.md) and the [operations procedures](../operations.md) and nothing else. Check each action against the IAM reference and report what you find ([Status and risks](../system/status-and-risks.md#claims-we-have-not-verified) records the open check).
+1. Take the sign-in that [Decisions and values to settle](prepare.md#decisions-and-values-to-settle) records, for example an IAM Identity Center group. The role trusts only that sign-in.
+2. Give the role the rights in the table below. Each row is 1 set of rights, the resource it applies to and the reason for it. They cover the read-only commands of the [alarm runbook](../RUNBOOK.md) and the [operations procedures](../operations.md) and nothing else. Check each action against the IAM reference and report what you find ([Status and risks](../system/status-and-risks.md#claims-we-have-not-verified) records the open check).
 
    | Right | Resource | Why |
    |---|---|---|
@@ -112,7 +118,7 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
    | `logs:DescribeLogGroups`, `logs:DescribeQueryDefinitions` | `*` (these actions take no log group) | The Logs Insights console and the saved query of the weekly report |
    | `dynamodb:GetItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` | `FeedbackTable` (the feedback table) | Reading the thumbs-down reports, including the missed ones that the alarm runbook finds by `verdict` and `timestamp` |
    | `dynamodb:GetItem` | `FreshnessTable` | Reading the Spend stop and the source locks |
-   | `s3:ListBucket`, `s3:GetObject` | The corpus bucket | Reading what the sync stored and the state files |
+   | `s3:ListBucket`, `s3:GetObject` | The Corpus bucket | Reading what the sync stored and the state files |
    | `cloudformation:DescribeStackResources`, `cloudformation:DescribeStacks` | `AskHibaIngestionStack`, `AskHibaRetrievalStack` | Finding the names of the buckets, tables and step functions |
    | `states:ListStateMachines`, `states:ListExecutions`, `states:ListMapRuns` | The 2 sync step functions, their executions and their Map runs | Checking whether a sync is running |
    | `bedrock:GetIngestionJob`, `bedrock:ListDataSources` | The Knowledge Base | Reading the failure reasons of an ingestion job |
@@ -120,7 +126,7 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
 
    This read-only role does not hold the actions of the operations procedures that change the system (start a sync, set or clear the Spend stop, delete objects, stop the feedback emails, disable a schedule).
 
-3. Attach the managed policy `SyncNoRedrive` (created by `AskHibaIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-lock-state-and-limits.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
+3. Attach the managed policy `SyncNoRedrive` (created by `AskHibaIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions, because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-lock-state-and-limits.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
 
    ```bash
    aws cloudformation describe-stack-resources --region eu-west-1 --stack-name AskHibaIngestionStack \
@@ -150,7 +156,7 @@ ASK_HIBA_BASE_URL="$(aws ssm get-parameter --region eu-west-1 --name /ask-hiba/q
 
 ### Give the API URL to the Backstage owner
 
-Users reach HIBA only through the 2 HIBA plugins in Backstage. The Backstage owner from item 10 in Prepare installs them as the Backstage plugin guide, `frontend/packages/backstage-plugin-ask-hiba/README.md`, describes.
+Users reach HIBA only through the 2 HIBA plugins in Backstage. The Backstage owner, named in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle), installs them as the Backstage plugin guide, `frontend/packages/backstage-plugin-ask-hiba/README.md`, describes.
 
 1. Send the API URL to the Backstage owner, without the last `/`. Print it with:
 
@@ -176,7 +182,9 @@ If `modelArn` in `deployment/production.json` is the company's own application i
 
 ### Run the first sync
 
-The first sync is the only check that confirms the paths, keys, URLs and tokens work end to end; [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes each step. Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing. The [repo explorer](../system/repo-explorer.html#sync) shows a sync step by step.
+The first sync is the only check that confirms the paths, keys, URLs and tokens work end to end. [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes each step.
+
+Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing. The [repo explorer](../system/repo-explorer.html#sync) shows a sync step by step.
 
 ??? example "The first sync, step by step"
 
@@ -209,7 +217,7 @@ The first sync is the only check that confirms the paths, keys, URLs and tokens 
    - ImportSource prints `SUCCEEDED` when it skips the run. A skipped run has `"acquired":false` in its output. It means another run owns the source, and IndexSource never starts. Wait for the other run to end, then start again.
    - IndexSource also prints `SUCCEEDED` for `"status":"released"` with `"reason":"importIncomplete"`. A document could not be read, so the run wrote no last complete sync. Go to the row "A freshness alarm stays in `ALARM`" in [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
    - `FAILED` means go to [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
-2. Read the importer log. The importer writes 1 `ASK_HIBA_INGEST_SCOPE_DONE` line per importer call, and the last line of each project or space must show `"status":"complete"` and `"partial":false`. These commands read the GitLab lines; for Confluence, use `ConfluenceImportFnLogs`.
+2. Read the importer log. The importer writes 1 `ASK_HIBA_INGEST_SCOPE_DONE` line per importer call. The last line of each project or space must show `"status":"complete"` and `"partial":false`. These commands read the GitLab lines; for Confluence, use `ConfluenceImportFnLogs`.
 
    ```bash
    LOG_GROUP=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name AskHibaIngestionStack \
@@ -232,7 +240,7 @@ The schedules then start the sync of each source at 2 fixed times a day ([times]
 
 Record each command below and its output.
 
-### Ask 1 question and run the quick check
+### Ask a question and run the quick check
 
 Ask a question that an indexed page answers, with the `curl` call of [IAM-1](../release-checks.md#iam-1-a-question-answers-with-a-citation). The `index` of the reply shows `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 
@@ -260,7 +268,7 @@ No alarm is in `ALARM` except the one case below.
 - The freshness alarm of a source (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`) stays in `ALARM` until the first completed sync of that source (step 4 of [Run the first sync](#run-the-first-sync)). If it stays in `ALARM` more than 4 hours after the first sync ended, follow [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 - For any other alarm in `ALARM`, read its row in the [alarm runbook](../RUNBOOK.md), then stop and report.
 
-### Send 1 thumbs-down report
+### Send a thumbs-down report
 
 In Backstage, click thumbs-down, optionally pick a category or write a comment, and click "Send report". The thumbs-down alone sends nothing. Check that 1 email arrives at `opsAlertEmail`, as [FB-3](../release-checks.md#fb-3-a-thumbs-down-sends-one-email) describes.
 
@@ -269,7 +277,7 @@ In Backstage, click thumbs-down, optionally pick a category or write a comment, 
 
 Confirm a Backstage page that shows the chat widget and gives a cited answer.
 
-1. Ask the Backstage owner (item 10 in Prepare) for the URL of the page that shows the chat widget.
+1. Ask the Backstage owner (named in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle)) for the URL of the page that shows the chat widget.
 2. Ask a question on that page that an indexed page answers.
 3. Confirm who can open the page (sign-in or network) and that you can open it from the laptop used for demos.
 
@@ -277,7 +285,11 @@ The page shows an answer with at least 1 citation link.
 
 ### Run the release checks and the access checklist
 
-The [release checks](../release-checks.md) hold the list of points to verify before Users get access. If you have no dev account, skip the dev steps of [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release). Read API-1 and FB-1 in the `deployment:review` job log of the deploy, run the other release checks now, and record each command and its full output. Then work through the list "Before access opens". Point 11 has no procedure in the repository, and parts of points 5, 9 and 12 have none either; note each point that still needs a check.
+The [release checks](../release-checks.md) hold the list of points to verify before Users get access. If you have no dev account, skip the dev steps of [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release).
+
+Read API-1 and FB-1 in the `deployment:review` job log of the deploy. Run the other release checks now, and record each command and its full output.
+
+Then work through the list "Before access opens". Point 11 has no procedure in the repository, and parts of points 5, 9 and 12 have none either. Note each point that still needs a check.
 
 ### Build the company evaluation set
 
@@ -288,10 +300,10 @@ Build the Evaluation set after the first sync has indexed a source, as [Company 
 <a id="what-to-hand-over-and-to-whom"></a>
 ## Go-live checklist
 
-A person decides to open access (never an agent), and as [Before access opens](../release-checks.md#before-access-opens) requires, access stays closed while any check failed or any point lacks evidence. Confirm each item below is recorded and verified.
+A person decides to open access (never an agent). As [Before access opens](../release-checks.md#before-access-opens) requires, access stays closed while any check failed or any point lacks evidence. Confirm each item below is recorded and verified.
 
 - The ARN of the read-only Owner AWS role, with `SyncNoRedrive` attached to every role a person or agent uses that can redrive the sync.
-- An operational write role and a permanent incident contact, assigned and recorded ([Status, risks and owner actions](../system/status-and-risks.md#operations), rows 5.1 and 5.6). The documented Owner AWS role is read-only.
+- An operational write role and a permanent incident contact, assigned and recorded ([Status, risks and Owner actions](../system/status-and-risks.md#operations), rows 5.1 and 5.6). The documented Owner AWS role is read-only.
 - The API URL, without the last `/`, configured in Backstage by the Backstage owner.
 - The URL of the Backstage demo page, who can open it, and a cited answer confirmed there.
 - The output of every release check and evidence for every point of "Before access opens".
@@ -300,4 +312,6 @@ A person decides to open access (never an agent), and as [Before access opens](.
 
 ## Check the documentation site
 
-With `docsSite=true`, read `/ask-hiba/docs-url` from SSM Parameter Store and open its URL value. Run `node scripts/check-docs.mjs --url <docs-url>` with the same built `site/` used for deployment. Check navigation to a nested page, search, images and fonts in the browser. The site is public, as the query API is; Backstage sign-in does not protect it.
+With `docsSite=true`, read `/ask-hiba/docs-url` from SSM Parameter Store and open its URL value. Run `node scripts/check-docs.mjs --url <docs-url>` with the same built `site/` used for deployment. Check navigation to a nested page, search, images and fonts in the browser.
+
+The site is public, as the query API is. Backstage sign-in does not protect it.

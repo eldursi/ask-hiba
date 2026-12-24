@@ -5,13 +5,13 @@
 
 If you are new to the code, read [Developer getting started](developer-getting-started.md) first: it covers the clone, the toolchain and the checks.
 
-In order to deploy HIBA to a new dev AWS account from a fresh clone, we do a one-time setup: we prepare the machine and the account first, then deploy, and last we index the sample corpus and check that the deploy answers. [Update the dev account](deploy-dev-from-a-laptop.md) holds the detail of each command and the rules that protect the account, which apply here too. After the first deploy, each later deploy follows that guide alone.
+The setup deploys HIBA to a new dev AWS account from a fresh clone, once. First prepare the machine and the account, then deploy, and last index the sample corpus and check that the deploy answers. [Update the dev account](deploy-dev-from-a-laptop.md) holds the detail of each command and the rules that protect the account, which apply here too. After the first deploy, each later deploy follows that guide alone.
 
 Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and a step marked HUMAN ONLY needs a person with AWS admin rights.
 
 ## Settings you set
 
-This setup edits no file in the repository: we set the values below as environment variables or as `--context key=value` arguments to `./scripts/deploy-dev.sh`.
+This setup edits no file in the repository: set the values below as environment variables or as `--context key=value` arguments to `./scripts/deploy-dev.sh`. Each row names a setting, where it goes, its value and where to get it:
 
 | Setting | Where it goes | Value | Where to get it |
 |---|---|---|---|
@@ -35,17 +35,17 @@ A deploy with no GitLab project uploads a small sample corpus (`sample-corpus/`)
 
 Because no sync has run, every answer reports the index age as unknown (`updatedAt: null`, `stale: true`). Real answers need a configured source and one completed sync. To set that up, use the real-sources variant of [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings).
 
-## Part 1: Prepare the machine
+## Part 1. Prepare the machine
 
-### Step 1: Complete the developer setup
+### Step 1. Complete the developer setup
 
 Before touching AWS, complete [Set up the machine](developer-getting-started.md#set-up-the-machine) and [Run the green checkpoint](developer-getting-started.md#run-the-green-checkpoint). `./scripts/toolchain-check.sh` must print no FAIL line, all checks must exit 0, and you must record the vitest test count.
 
-## Part 2: Prepare the account
+## Part 2. Prepare the account
 
-We sign in to the new account and set up what the deploy needs from it: the inputs, model access and the CDK bootstrap.
+Sign in to the new account and set up what the deploy needs from it: the inputs, model access and the CDK bootstrap.
 
-### Step 2: Sign in to the new account
+### Step 2. Sign in to the new account
 
 Sign in as in [Update the dev account](deploy-dev-from-a-laptop.md#sign-in), with `AWS_PROFILE=<PROFILE>` for the new account.
 
@@ -53,7 +53,7 @@ The deploying principal needs broad create rights (CloudFormation, IAM, S3, Bedr
 
 `aws sts get-caller-identity --query Account --output text` prints the 12-digit account id that the person with AWS admin rights gave you.
 
-### Step 3: Set the deploy inputs
+### Step 3. Set the deploy inputs
 
 A new account has no alert subscription to read, so type the values:
 
@@ -66,13 +66,13 @@ Use the same values in every later command. The script reads these variables whe
 
 `echo "$EXPECTED_ACCOUNT_ID $OPS_ALERT_EMAIL"` prints both values.
 
-### Step 4: HUMAN ONLY: Bedrock model access and the Anthropic use case
+### Step 4. Bedrock model access and the Anthropic use case (HUMAN ONLY)
 
 The person with AWS admin rights does this in the AWS console; an agent cannot. They submit the Anthropic use case form, make the first Claude Haiku 4.5 call in the playground and check that both models are available, as item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes. Without both models, the Knowledge Base cannot be created and every answer fails. The pre-deploy checks in Step 6 check the use case too.
 
 The dev account also needs access to Cohere Rerank 3.5 in `eu-central-1`, because `cdk.json` sets it as the reranker for every dev deploy. It is a one-time AWS Marketplace agreement that item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes in its third sub-step, with the commands. Without it, the Rerank step fails and every question returns a 502 error.
 
-### Step 5: Bootstrap the CDK
+### Step 5. Bootstrap the CDK
 
 ```bash
 pnpm exec cdk bootstrap aws://$EXPECTED_ACCOUNT_ID/eu-west-1
@@ -80,15 +80,15 @@ pnpm exec cdk bootstrap aws://$EXPECTED_ACCOUNT_ID/eu-west-1
 
 Bootstrap creates IAM roles in the account, so it needs AWS admin rights. It runs once per account and Region. Check the result as item 4 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes: the stack status is `CREATE_COMPLETE` or `UPDATE_COMPLETE`.
 
-## Part 3: Deploy
+## Part 3. Deploy
 
-We check the inputs, preview the change and deploy the 2 stacks, `AskHibaIngestionStack` and `AskHibaRetrievalStack` ([AWS resources](system/aws-resources.md)).
+Check the inputs, preview the change and deploy the 2 stacks, `AskHibaIngestionStack` and `AskHibaRetrievalStack` ([AWS resources](system/aws-resources.md)).
 
 Each git branch deploys its own copy, so the 2 stack names carry a suffix made from your branch name: `AskHibaIngestionStack-<suffix>` and `AskHibaRetrievalStack-<suffix>` (the suffix, the overrides and the cost of a copy are in [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). The preview prints the names on its `Stacks:` line. Set `SUFFIX`, `INGESTION_STACK` and `RETRIEVAL_STACK` in the terminal with the commands of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) before the commands below.
 
 Another copy in the same account changes Step 6: the account then already holds the AWS-services Cost Anomaly monitor, so pass its ARN as `anomalyMonitorArn` in `CTX`.
 
-### Step 6: Run the pre-deploy checks
+### Step 6. Run the pre-deploy checks
 
 First set `CTX` with the no-source variant of [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings). In a new account that holds no AWS-services Cost Anomaly monitor, the `anomalyMonitorArn` line resolves to `None`. Leave that line out, because the stack would pass `None` on as the monitor ARN:
 
@@ -105,13 +105,13 @@ Then run `./scripts/deploy-dev.sh --checks $CTX`, as in [Run the pre-deploy chec
 
 The last line is `pre-deploy checks: all checks passed`, the exit code is 0, and each model shows a `lifecycle ACTIVE` line and a `probe of ... answered` line. One `WARN` for the cost-allocation tag is expected before the first deploy, and after the first deploy the same line is a `FAIL` until Step 12 is done. The anomaly line is a `PASS`, or a `WARN` when Cost Explorer is denied, and a `FAIL` only when the account already holds a monitor and none is configured.
 
-### Step 7: Preview
+### Step 7. Preview
 
 Run the preview, `./scripts/deploy-dev.sh $CTX`, as in [Preview](deploy-dev-from-a-laptop.md#preview). With no flag, the script runs `cdk diff` and creates nothing. If Step 6 told you to pass an existing monitor, add it to every `deploy-dev.sh` command through `CTX`.
 
 The command prints the model Region check, then a list of resources to create. Stop if the list shows a stack other than `$INGESTION_STACK` or `$RETRIEVAL_STACK`, or any resource it replaces or destroys. In a new account there is nothing to replace.
 
-### Step 8: HUMAN ONLY: deploy and approve the security prompt
+### Step 8. Deploy and approve the security prompt (HUMAN ONLY)
 
 Run the deploy, `./scripts/deploy-dev.sh --deploy $CTX`, as in [Deploy the change](deploy-dev-from-a-laptop.md#deploy-the-change). The script runs the pre-deploy checks again and stops on a FAIL, and then it deploys with `--require-approval any-change`: CDK pauses and asks before it creates IAM or security changes. A person reads the change and answers `y`; an agent must not answer for them. The `--yes` rule on Update the dev account applies.
 
@@ -124,7 +124,7 @@ aws cloudformation describe-stacks --stack-name "$INGESTION_STACK" --region eu-w
 aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" --region eu-west-1 --query "Stacks[0].StackStatus" --output text
 ```
 
-### Step 9: Check the tagged model profile
+### Step 9. Check the tagged model profile
 
 Model calls through the plain `eu.` profile carry no `project` tag, so `AskHibaRetrievalStack` copies the `eu.` profile into a tagged application inference profile (`$RETRIEVAL_STACK-generation-<hash>`) with `project=ask-hiba`. Do not create a profile by hand; verify the deployed copy:
 
@@ -135,7 +135,7 @@ aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <the ARN of
 
 The second command prints `ask-hiba`.
 
-### Step 10: HUMAN ONLY: confirm the alert email
+### Step 10. Confirm the alert email (HUMAN ONLY)
 
 AWS sends a subscription confirmation to `OPS_ALERT_EMAIL`, and the person with AWS admin rights opens the email and clicks the link. Until then the alarms have nowhere to go.
 
@@ -145,11 +145,11 @@ This command prints a subscription ARN and not `PendingConfirmation`:
 aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint=='$OPS_ALERT_EMAIL'].SubscriptionArn" --output text
 ```
 
-## Part 4: Index the sample corpus and check the answers
+## Part 4. Index the sample corpus and check the answers
 
-We index the sample corpus and ask questions against it.
+Index the sample corpus and ask questions against it.
 
-### Step 11: Index the sample corpus, then run the quick check
+### Step 11. Index the sample corpus, then run the quick check
 
 First, start one Knowledge Base ingestion job for the sample corpus and wait until it completes (1 to 3 minutes):
 
@@ -175,7 +175,7 @@ Run the last command again until the status is `COMPLETE`, and then run the [qui
 
 The ingestion job status is `COMPLETE`, `numberOfNewDocumentsIndexed` is 11 and `numberOfDocumentsFailed` is 0, and the quick check prints `QUICK CHECK OK`.
 
-### Step 12: HUMAN ONLY: activate the cost-allocation tag
+### Step 12. Activate the cost-allocation tag (HUMAN ONLY)
 
 The budget filters on the `project` tag. Until the tag is active, the budget matches no spend and protects nothing. Only the AWS Organizations management account, or a standalone account, can activate it.
 
@@ -188,7 +188,7 @@ The CLI command, the "Tag keys not found" answer and the check that prints `Acti
 
 ## When something goes wrong
 
-In order to recover from a failed first deploy, find what you see in the table below and follow its action. For a later deploy, the failures are on [Update the dev account](deploy-dev-from-a-laptop.md).
+To recover from a failed first deploy, find what you see in the table below and follow its action. For a later deploy, the failures are on [Update the dev account](deploy-dev-from-a-laptop.md).
 
 | What you see | Meaning | Action |
 |---|---|---|
@@ -200,7 +200,7 @@ In order to recover from a failed first deploy, find what you see in the table b
 | Every question returns a 502 error and the audit record names `AccessDeniedException` at the Rerank step | The account has no Cohere Rerank 3.5 agreement in `eu-central-1`. | Step 4, then ask again. |
 | The deploy waits at the IAM approval prompt, or stops, in a shell with no terminal | The script passes `--require-approval any-change` unless you give `--yes`, and CDK cannot ask without a terminal. Nothing reports the wait. | A person reads the Step 7 diff. Then run Step 8 again with `--yes`. |
 | `... must stay in the EU: use an eu. inference profile` | `MODEL_ARN` names a profile outside the EU. Synth stops before the deploy starts. | Leave `MODEL_ARN` unset, or report. |
-| Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is under 20 + the `concurrency` of each importer + 100 ([configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 8 again. |
+| Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is too low for the importers ([configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) gives the formula). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 8 again. |
 | `Cannot update export ... in use by AskHibaRetrievalStack` | A replaced resource is still imported. | [The recovery](deploy-dev-from-a-laptop.md#when-a-deploy-fails-on-an-export-in-use). |
 | A fix needs a code change | Outside a config-only deploy. | Stop and report. |
 

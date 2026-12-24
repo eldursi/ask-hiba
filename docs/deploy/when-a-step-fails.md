@@ -4,9 +4,13 @@ Find the symptom in the tables below, apply the fix it names, and go back to the
 
 ## A first deploy fails
 
-When a stack creation fails, CloudFormation rolls back the stack that failed. A production stack keeps some resources after a rollback, and some of them have fixed names, so a second deploy fails while they exist. Read the cause, list the resources the rollback kept, and ask the person with AWS admin rights to clear the failed stack.
+When a stack creation fails, CloudFormation rolls back the stack that failed. A production stack keeps some resources after a rollback, and some of them have fixed names, so a second deploy fails while they exist.
 
-If both stacks show `CREATE_COMPLETE` and the job still failed, the deploy job failed its post-deploy grounding guardrail verification. Do not delete anything. Stop and report with the job log.
+Read the cause, list the resources the rollback kept, and ask the person with AWS admin rights to clear the failed stack.
+
+If both stacks show `CREATE_COMPLETE` and the job still failed, the deploy job failed its post-deploy grounding Guardrail verification.
+
+Do not delete anything. Stop and report with the job log.
 
 Otherwise:
 
@@ -34,15 +38,21 @@ Otherwise:
 3. Share all outputs with the person with AWS admin rights if you do not hold AWS admin rights yourself, then wait for step 4. The failed stack now shows `ROLLBACK_COMPLETE`. It has termination protection, so the next deploy cannot delete it. Do not touch a stack that shows `CREATE_COMPLETE`.
 4. The person with AWS admin rights clears the failed stack, as "Clear a failed stack" below describes.
 5. If the tables below name the cause, fix `deployment/production.json` as they say, then start again at step 2 of [Run the deploy](deploy.md#run-the-deploy). If the file does not change, start again at step 4 (`deployment:review`).
-6. If the other stack shows `CREATE_COMPLETE`, the review can refuse until the cost tag is Active. Then activate the cost tag first, as [3. Verify and go live](hand-over.md#activate-the-cost-tag) describes. A new tag key can take up to 24 hours to appear on the Cost allocation tags page.
+6. If the other stack shows `CREATE_COMPLETE`, the review can refuse until the cost tag is Active. Then activate the cost tag first, as [Verify and go live](hand-over.md#activate-the-cost-tag) describes. A new tag key can take up to 24 hours to appear on the Cost allocation tags page.
 
 ### Clear a failed stack
 
-The person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them.
+The person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names.
 
-The resources that each stack keeps are listed in [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks).
+This procedure clears a stack whose first deploy failed. To remove working production stacks on purpose, follow [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks) instead.
 
-A second deploy fails while the Knowledge Base, its data sources and the audit log group exist, because their names are fixed. `ImportSource` and `IndexSource` also have fixed names, but the stack deletes them with itself, so they do not block a second deploy. The other kept resources get generated names, so a second deploy creates new ones beside the old ones. The fixed names are:
+After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them. The resources that each stack keeps are listed in [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks).
+
+A second deploy fails while the Knowledge Base, its data sources and the audit log group exist, because their names are fixed.
+
+`ImportSource` and `IndexSource` also have fixed names, but the stack deletes them with itself, so they do not block a second deploy. The other kept resources get generated names, so a second deploy creates new ones beside the old ones.
+
+Each row in this table is a resource with a fixed name:
 
 | Resource | Fixed name |
 |---|---|
@@ -52,7 +62,9 @@ A second deploy fails while the Knowledge Base, its data sources and the audit l
 | ImportSource step function (deleted with its stack) | `AskHibaIngestionStack-import-source` |
 | IndexSource step function (deleted with its stack) | `AskHibaIngestionStack-index-source` |
 
-Before deletion, identify each retained resource and verify its contents. If it contains data or its contents are unknown, stop and get the Owner's decision. Confirm the backup and recovery plan before you delete any retained resource. Then:
+Before deletion, identify each retained resource and verify its contents. If it contains data or its contents are unknown, stop and get the Owner's decision.
+
+Confirm the backup and recovery plan before you delete any retained resource. Then:
 
 1. Turn off termination protection on the failed stack, then delete it:
 
@@ -66,30 +78,34 @@ Before deletion, identify each retained resource and verify its contents. If it 
 
 ## During a deploy
 
+Each row in this table is 1 symptom during a deploy, with its cause and fix.
+
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Limit exceeded` on the anomaly monitor | A Cost Anomaly monitor for AWS services exists already | Set `anomalyMonitorArn` as the Cost Anomaly monitor check in [1. Prepare](prepare.md#check-the-aws-account) says, then clear the failed stack as "A first deploy fails" above describes |
-| The deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account limit is too low for the Lambda concurrency that the stacks reserve | Request the quota increase, as the Lambda concurrency check in [1. Prepare](prepare.md#check-the-aws-account) says, then deploy again |
+| `Limit exceeded` on the anomaly monitor | A Cost Anomaly monitor for AWS services exists already | Set `anomalyMonitorArn` as the Cost Anomaly monitor check in [Prepare the deploy](prepare.md#check-the-aws-account) says, then clear the failed stack as "A first deploy fails" above describes |
+| The deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account limit is too low for the Lambda concurrency that the stacks reserve | Request the quota increase, as the Lambda concurrency check in [Prepare the deploy](prepare.md#check-the-aws-account) says, then deploy again |
 | Synth (the CDK template build) or `deploy:validate` stops with `... must stay in the EU: use an eu. inference profile` | A model ARN in `deployment/production.json` is not an `eu.` inference profile. The check runs before any AWS call, so the deploy cannot start. | Set an `eu.` profile ARN, then commit the configuration again |
 | The review diff (the reviewed change) replaces a data source, the vector index or the Knowledge Base, or a deploy fails with 409 on the Knowledge Base name | A change touched a setting that cannot change in place: chunking, the index dimension or metric, `nonFilterableMetadataKeys`, or the embedding model. The replacement collides with the fixed Knowledge Base name, so the result is a failed deploy or an empty index. | Stop and report. Do not approve the diff. |
-| `AWS account mismatch: expected …, got …` | The identity that CI uses to call AWS is in the wrong account | Fix the CI identity, as "The AWS identity" in [2. Deploy](deploy.md#the-aws-identity) says |
+| `AWS account mismatch: expected …, got …` | The identity that CI uses to call AWS is in the wrong account | Fix the CI identity, as "The AWS identity" in [Deploy through GitLab CI](deploy.md#the-aws-identity) says |
 | `review artifact was created for a different git revision`, or `<path>/deployment-review.json is not a valid review artifact` | The review is for another revision (first message), or the file is missing or damaged, for example because the GitLab artifact expired (second message) | Run `deployment:review` again |
 | `the synthesized templates differ from the reviewed templates` | The templates changed after the review | Run the review job again and approve the new diff |
 | The TLS policy update is refused, or `apiStatus` stays `UPDATING` after 30 minutes (`aws apigateway get-rest-api`) | API Gateway is still applying the change, or it refused the policy | Wait 30 minutes and read again. If it stays, stop and report the full output and the CloudFormation event. Do not delete the API. |
-| `deployment:review` fails with `vector index mode is ... not ENHANCED` | The vector index is not in mode `ENHANCED`, so every hybrid search would fail | Stop and report. The Owner changes the index mode in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`, which needs the right `s3vectors:UpdateIndexMode`. `INDEX_ARN` and the minimum AWS CLI version for this command are in [META-2](../release-checks.md#meta-2-the-vector-index-has-the-expected-mode). No new Ingestion job is needed. Then run `deployment:review` again. |
+| `deployment:review` fails with `vector index mode is ... not ENHANCED` | The vector index is not in mode `ENHANCED`, so every hybrid search would fail | Stop and report. The Owner changes the index mode in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`, which needs the right `s3vectors:UpdateIndexMode`. `INDEX_ARN` and the minimum AWS CLI version for this command are in [META-2](../release-checks.md#meta-2-the-vector-index-has-the-expected-mode). No new ingestion job is needed. Then run `deployment:review` again. |
 | A deploy to existing stacks fails with `Cannot update export AskHibaIngestionStack:ExportsOutputRef... as it is in use by AskHibaRetrievalStack`, and `AskHibaIngestionStack` shows `UPDATE_ROLLBACK_COMPLETE` | The change replaces a `AskHibaIngestionStack` resource that `AskHibaRetrievalStack` reads, for example `FreshnessTable` after a key change. CloudFormation refuses to change a used export and rolls back. A first deploy cannot show this. | Stop and report. Do not delete a stack, because that loses the API URL, and a replaced `FreshnessTable` loses the Spend stop. The fix is a code change: a 2-step deploy that keeps the old export for 1 deploy. |
 
 ## After the deploy
 
+Each row in this table is 1 symptom after a deploy, with its cause and fix.
+
 | Symptom | Cause | Fix |
 |---|---|---|
-| The GitLab importer log shows `ASK_HIBA_INGEST_PROJECT_STALE`, the email "ask-hiba sync: import failed" names `ListingUnavailable`, and `GitLabImportStaleProjectAlarm` is in `ALARM` | The GitLab token is missing, wrong, or lacks `read_api`. The deploy creates the secret with a placeholder and no check tests the token before the first sync; HTTP 401 does not fail `CallImporter`, so the signs are the log line, the alarm and the email. | Put the token in again, as [3. Verify and go live](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
-| The same signs for Confluence | The token type and the `confluenceBaseUrl` form do not match, or a scope is missing | Check the URL form and the scopes in [1. Prepare](prepare.md#prepare-the-sources-and-their-tokens) |
+| The GitLab importer log shows `ASK_HIBA_INGEST_PROJECT_STALE`, the email "ask-hiba sync: import failed" names `ListingUnavailable`, and `GitLabImportStaleProjectAlarm` is in `ALARM` | The GitLab token is missing, wrong, or lacks `read_api`. The deploy creates the secret with a placeholder and no check tests the token before the first sync; HTTP 401 does not fail `CallImporter`, so the signs are the log line, the alarm and the email. | Put the token in again, as [Verify and go live](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
+| The same signs for Confluence | The token type and the `confluenceBaseUrl` form do not match, or a scope is missing | Check the URL form and the scopes in [Prepare the deploy](prepare.md#prepare-the-sources-and-their-tokens) |
 | `"partial":true` in `index`, and `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log names a project or space | The path is wrong. Alarm: `GitLabImportStaleProjectAlarm` (Confluence: `ConfluenceImportStaleProjectAlarm`) | Fix `deployment/production.json`, then deploy again |
-| `"partial":true` in `index`, and `ASK_HIBA_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Put the token in again, as [3. Verify and go live](hand-over.md#put-the-tokens-into-their-secrets) describes |
+| `"partial":true` in `index`, and `ASK_HIBA_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Put the token in again, as [Verify and go live](hand-over.md#put-the-tokens-into-their-secrets) describes |
 | `"partial":true` in `index`, and `ASK_HIBA_INGEST_PROJECT_STALE` gives the reason "the project has no default branch (an empty repository)" | The GitLab project has no commit yet. Same alarm | Ask the repository maintainer to push a first commit, or remove the project from `gitlabProjects` and deploy again |
 | `"partial":true` in `index`, and `ASK_HIBA_INGEST_HELD_BACK` in the importer log names a document | The importer excluded the document. Alarm: `GitLabImportHeldBackAlarm` (Confluence: `ConfluenceImportHeldBackAlarm`) | Report it. The Content owner fixes it at the source. |
-| A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended (4 hours is 2 alarm periods of 2 hours; the time from a sync to `OK` is not measured) | That source has no verified last complete sync: the run skipped the source (`"acquired":false`, source lock held), the import was incomplete, or the Ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
+| A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended (4 hours is 2 alarm periods of 2 hours; the time from a sync to `OK` is not measured) | That source has no verified last complete sync: the run skipped the source (`"acquired":false`, Source lock held), the import was incomplete, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
 | `CallImporter` times out for the same project or space on every run | One operation ran past the importer's time margin | See "An import times out on the same project every run" below |
 | `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the `FeedbackNotify` Pipe error log and the alarm's row in the [alarm runbook](../RUNBOOK.md#feedback-alarm). A permission error means a fault in a role or topic policy: stop and report, because code would need to change. |
 | `S3VectorsKbKbIngestionFailureAlarm`, or failed documents in an ingestion job | The Knowledge Base can refuse the `STRING_LIST` attribute `identifiers` | Read the failure reasons with `aws bedrock-agent get-ingestion-job`, with the Knowledge Base, data source and ingestion job ids that the release check [META-1](../release-checks.md#meta-1-no-knowledge-base-document-failed) looks up. If they name `identifiers`, stop and report them with the document keys: code would need to change. |
@@ -97,9 +113,11 @@ Before deletion, identify each retained resource and verify its contents. If it 
 
 ### An import times out on the same project every run
 
-When one importer call runs past its 900 s Lambda timeout (`Task timed out after 900.00 seconds`, with no `ASK_HIBA_INGEST_SCOPE_DONE` line), `ImportSource` treats the scope as `unsafe`, waits 960 s, releases the lock and emails "ask-hiba sync: import failed" ([How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends)).
+When one importer call runs past its 900 s Lambda timeout (`Task timed out after 900.00 seconds`, with no `ASK_HIBA_INGEST_SCOPE_DONE` line), `ImportSource` treats the scope as `unsafe`, waits 960 s, releases the lock and emails "ask-hiba sync: import failed" ([Release at once or after the wait](../system/failure-modes-document-path.md#d26-release-at-once-or-after-the-wait)).
 
-A single timeout needs no action: progress stays saved after each batch in the scope's state file (`ingestion-state/<source>/<URL-encoded project or space>.json` in `CorpusBucket`), and the next run resumes from there. If the same project or space times out 3 runs in a row, stop and report with the Lambda `REPORT` duration lines and Step Functions execution history.
+A single timeout needs no action. Progress stays saved after each batch in the scope's state file (`ingestion-state/<source>/<URL-encoded project or space>.json` in `CorpusBucket`), and the next run resumes from there.
+
+If the same project or space times out 3 runs in a row, stop and report with the Lambda `REPORT` duration lines and Step Functions execution history.
 
 ### No feedback email arrives
 
@@ -114,11 +132,15 @@ The feedback table stream starts the Pipe, the Pipe publishes to the `OpsAlerts`
    ```
 
 2. Check `FeedbackNotifyDlq` and `FeedbackNotifyDlqAlarm`.
-3. Check that the subscription of `OpsAlerts` is confirmed, with the command in [3. Verify and go live](hand-over.md#confirm-the-alert-email).
+3. Check that the subscription of `OpsAlerts` is confirmed, with the command in [Verify and go live](hand-over.md#confirm-the-alert-email).
 4. If the Pipe is `RUNNING`, the queue and alarm are clear and the subscription is confirmed, stop and report.
 
 ## Stop, roll back or delete production
 
 Stop and investigate, and do not continue, when the account, the Region, the stacks, the model ARN, the allowed origins, the configured sources or the diff differ from the reviewed values.
 
-To stop answering, use the [Spend stop](../operations.md#spend-stop). To roll back, follow [Roll back](../operations-change-and-recover.md#roll-back). To delete production on purpose, follow [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks); the `RETAIN` removal policy is not a backup. To pause ingestion first, follow [Stop the sync](../operations.md#stop-the-sync). Do not destroy production resources to recreate them.
+To stop answering, use the [Spend stop](../operations.md#spend-stop). To roll back, follow [Roll back](../operations-change-and-recover.md#roll-back).
+
+To delete production on purpose, follow [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks); the `RETAIN` removal policy is not a backup. To pause ingestion first, follow [Stop the sync](../operations.md#stop-the-sync).
+
+Do not destroy production resources to recreate them.

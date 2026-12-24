@@ -7,7 +7,7 @@
 
 ## Context
 
-In order to answer from the configured pages, ingestion copies the GitLab and Confluence pages into the Corpus bucket, the S3 bucket that holds the imported documents, and asks the Bedrock Knowledge Base, which builds the vector index, to index them. An import must know what it wrote last time, so that it writes only changed content, deletes removed documents and survives a crash. In order to remember this, ingestion keeps a state file, 1 JSON object in S3 for each project or space. The state file holds the Owner mark, the field that names the call that may write that project or space. An import must also stop 2 concurrent calls from writing the same project or space.
+To answer from the configured pages, ingestion copies the GitLab and Confluence pages into the Corpus bucket, the S3 bucket that holds the imported documents, and asks the Bedrock Knowledge Base, which builds the vector index, to index them. An import must know what it wrote last time, so that it writes only changed content, deletes removed documents and survives a crash. To remember this, ingestion keeps a state file, 1 JSON object in S3 for each project or space. The state file holds the Owner mark, the field that names the call that may write that project or space. An import must also stop 2 concurrent calls from writing the same project or space.
 
 The importer Lambdas, the Lambda functions that each import one source, run in parallel and can stop at any point. Each document is stored as 2 S3 objects: the body with the page text, and a metadata file next to it that holds its attributes. A call can die between writing the body and writing the metadata file, so the Knowledge Base then sees a body with no metadata file, or a new body with a stale metadata file. A design that keeps state in a second store costs an extra source of truth to keep in line with the bucket. A design that blocks indexing after every crash stops search from seeing new content while a source is down.
 
@@ -17,7 +17,7 @@ The write order relies on how the Knowledge Base treats a half-written pair. A c
 
 We keep everything we remember about a project or space in 1 state file, and every write to that file and to the corpus is conditional.
 
-- The state file holds the change cursor, the Owner mark, what was stored for each document, the held-back and failure records, and the keys of the batch that is writing now. The state file lies outside every indexed prefix. The change cursor marks where the last import stopped: for GitLab the HEAD SHA of the default branch, for Confluence the space id.
+- The state file holds the change cursor, which marks where the last import stopped, the Owner mark, and the records of what the import stored, held back, failed to store and is writing now. The state file lies outside every indexed prefix.
 - Every state write is conditional on the ETag of the previous write, and a refused write ends the call. The ETag is the identifier S3 gives each stored version of an object.
 - Every corpus write is conditional too, and the write order inside a document makes a half-written pair safe to index.
 - After a crash, the next call fetches the unfinished keys from the source again. It deletes nothing and does not block indexing. No bytes are staged outside the corpus.
@@ -42,10 +42,10 @@ Our choice keeps the state of a project or space in 1 object, where each write d
 
 ## Where it lives
 
-To see the format of the state file, the write order, the version identity of each document, the held-back rules and the removal steps, read the [state file section of the Sync reference](../system/sync-lock-state-and-limits.md#the-state-file-of-a-scope). To see how to reset the state of a project or space, read the operations procedure [Reset a scope or a source](../operations.md#reset-a-scope-or-a-source).
-
 | What | Where |
 | --- | --- |
+| State file format, version identity of each document, write order, held-back rules and removal | [The state file of a scope](../system/sync-lock-state-and-limits.md#the-state-file-of-a-scope) and [Version identity and listings](../system/sync-lock-state-and-limits.md#version-identity-and-listings) |
+| Reset of a project or space | [Reset a scope or a source](../operations.md#reset-a-scope-or-a-source) |
 | State file key | `ingestion-state/<source>/<URL-encoded scope>.json` in the Corpus bucket |
 | Conditional writes | `If-Match` on the previous ETag; `If-None-Match: *` for a new object |
 | Language of ingestion | [ADR-0025](0025-ingestion-runs-on-nodejs.md) |

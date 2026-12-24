@@ -17,7 +17,7 @@ That design does not fit our system for 3 reasons.
 2. Our producer is the import workflow, the `ImportSource` Step Functions state machine, and it is not a bucket user. An S3 event adds a bucket setting, a rule and an S3 read, and it fires once for each object written, so it does not say that the import has finished.
 3. Bedrock runs 1 ingestion job at a time for each Knowledge Base, a fixed limit, so 2 sources that share one workflow wait for each other.
 
-Getting this wrong costs us a partly indexed source, a job that overlaps import writes, or one slow source that delays the others. In addition, the system needs a source lock, a record that names the one run working on each source at any moment, so that a crash or a lost message leaves a state that the next schedule can recover.
+Getting this wrong costs us a partly indexed source, a job that overlaps import writes, or one slow source that delays the others. In addition, the system needs a Source lock, a record that names the one run working on each source at any moment, so that a crash or a lost message leaves a state that the next schedule can recover.
 
 ??? example "Sync architecture"
 
@@ -31,7 +31,7 @@ The design follows these rules:
 
 1. Each source has one lock. A single record per source names the run that holds the lock, which is either an import or an index execution. When an import starts, it locks the source, so that only one sync of that source runs at a time. If another run holds the lock, the scheduled run ends as skipped and sends no email. When the index workflow accepts an index request, it moves the same record from the import to the index run. A rejected request never takes a free or expired record from another run. The lock expires after a fixed time, which is fixed when the execution starts: 12 hours plus a 30-minute handoff allowance for an import and 24 hours for an index run. Nothing renews it.
 2. Recovery inspects Bedrock before it takes over. An expired lock does not show that a Bedrock job stopped. When a previous index run has ended, the next schedule reads the recorded job, or lists the active jobs of that source, and takes over only when no job runs. No step stops a job or an execution, and an uncertain job start is not repeated.
-3. Conditional writes protect the data. The owner mark is a marker in the state file of a project or space that names the one call allowed to write it, and every write to that file is conditional on the file not having changed. An unsafe import waits for a fixed time, which we call the drain, so that late writes finish, then releases the lock and sends 1 email. When the release fails too, the email keeps the import error and adds the release error.
+3. Conditional writes protect the data. The Owner mark is a marker in the state file of a project or space that names the one call allowed to write it, and every write to that file is conditional on the file not having changed. An unsafe import waits for a fixed time, which we call the drain, so that late writes finish, then releases the lock and sends 1 email. When the release fails too, the email keeps the import error and adds the release error.
 
 We follow the AWS reference where it fits and depart from it where our producer differs:
 
@@ -40,7 +40,7 @@ We follow the AWS reference where it fits and depart from it where our producer 
 | S3 event → EventBridge → SQS → Lambda → Step Functions | Step Functions sends a message → SQS → Lambda → Step Functions | The producer is the import workflow, so it sends the request after its whole import. No bucket notification, no rule. |
 | 1 event per changed document | 1 request per finished source import | The importers write in bulk. A per-document trigger would index half an import. |
 | Capacity check before the start, 300 s wait | No capacity check; the next schedule inspects Bedrock | The workflow has no waiting states for capacity. |
-| DynamoDB job tracking table | The source lock record and the last complete sync item | The record names the run that holds the lock and the job id. |
+| DynamoDB job tracking table | The Source lock record and the last complete sync item | The record names the run that holds the lock and the job id. |
 | Standard queue, 5 receives, dead-letter queue | The same; visibility of 6 × the consumer timeout | AWS guidance for Lambda with SQS. |
 
 We chose SQS. It decouples import from indexing, it buffers requests durably, and it lets any future source join through one versioned message. A request that waits over 1 hour raises an alarm, because the consumer has stopped. A request that fails 5 times goes to the dead-letter queue, where failed messages wait, and that raises a second alarm.
