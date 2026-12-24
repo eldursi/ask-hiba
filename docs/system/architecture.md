@@ -151,156 +151,16 @@ A scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured s
 
     <div class="hiba-player" data-player="sync"></div>
 
-[Publish, change or remove a page](journey-content-owner.md) says when a change appears in answers. [Importing and indexing](importing-and-indexing.md) and the [Sync reference](sync-reference.md#sync-machines-state-by-state) cover the sync flow, resume rules and failure handling.
+[Publish, change or remove a page](journey-content-owner.md) says when a change appears in answers. [Importing and indexing](importing-and-indexing.md) and the [Sync machines](sync-machines.md#sync-machines-state-by-state) cover the sync flow, resume rules and failure handling.
 
 ## Operations and optional resources
 
 In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that the ingestion stack creates and that emails the alert address. Both stacks publish to it. The [runbook](../RUNBOOK.md) gives each alarm's full id, meaning and first check, and a test checks that every alarm has a row there. [Failure modes](failure-modes.md) lists how each part fails, and a failed Run sends an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
 
-### Alarms and observability of the retrieval stack
-
-The [Ops and alarms view](repo-explorer.html#ops) of the repo explorer follows an alarm to the email.
-
-In order to notify the team when the retrieval stack fails, CloudWatch alarms watch the API, query Lambda and audit log (10 alarms in the diagram below; the feedback and cost alarms appear in the next two sections).
-
-??? example "Alarms of the retrieval stack"
-
-    ```mermaid
-    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
-    graph TD
-        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
-            OPS["SNS OpsAlerts"]
-        end
-
-        subgraph ret["AskHibaRetrievalStack - answers"]
-            APIGW["API Gateway REST"]
-            QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency"]
-            AUD["CloudWatch Logs /ask-hiba/audit-retrieval"]
-            OBS["ObservabilityConstruct - metric filters, dashboard, 6 alarms incl. ObservabilityCapReachedAlarm, ObservabilityPermanentFailuresAlarm"]
-        end
-
-        AUD -->|"metric filters"| OBS
-        QFN -->|"AuditDeliveryFailed metric filter"| OBS
-        OBS -.->|"6 alarms"| OPS
-        APIGW -.->|"API 5xx"| OPS
-        QFN -.->|"errors, throttles,<br/>p95 duration"| OPS
-    ```
-
-### The feedback email
-
-In order to tell the team about a negative rating, a Pipe (the AWS service that connects a stream to a target) reads each thumbs-down record from the feedback table and publishes one email to the ops topic.
-
-??? example "The feedback email"
-
-    ```mermaid
-    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
-    graph TD
-        subgraph ret["AskHibaRetrievalStack - answers"]
-            FB["DynamoDB FeedbackTable - NEW_IMAGE stream"]
-            PIPE["EventBridge Pipe FeedbackNotify - filter verdict = down, batch 1, 2 retries, max age 1 h"]
-            FQ["SQS FeedbackNotifyDlq - failed records"]
-            ALM["CloudWatch FeedbackNotifyDlqAlarm - 1 message in 5 min"]
-        end
-
-        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
-            OPS["SNS OpsAlerts"]
-        end
-
-        FB -->|"stream, verdict<br/>down only"| PIPE
-        PIPE -.->|"a record that<br/>fails 3 times"| FQ
-        FQ -.->|"visible messages"| ALM
-        PIPE -->|"1 email per report"| OPS
-        ALM -.-> OPS
-    ```
-
-### The Budget watcher
-
-In order to stop spending when the monthly budget is used up, AWS Budgets notifies the budget topic, which starts the Budget watcher Lambda to set the Spend stop (the DynamoDB item that blocks `/query` until it is cleared). [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budgets, the Daily question cap and the Spend stop work together.
-
-??? example "The Budget watcher"
-
-    ```mermaid
-    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
-    graph TD
-        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
-            OPS["SNS OpsAlerts"]
-            STATE["DynamoDB FreshnessTable - Spend stop item"]
-        end
-
-        subgraph ret["AskHibaRetrievalStack - answers"]
-            BRK["Lambda Budget watcher - its log group and errors feed 3 alarms"]
-            PROF["application inference profile - CDK copy of modelArn, tagged project=ask-hiba"]
-            BUDG["AWS Budgets monthly - user:project ask-hiba filter, 100 percent starts the Budget watcher"]
-            BSNS["SNS BudgetAlarmTopic - Budget watcher topic"]
-            DBUD["AWS Budgets daily - alert only, tag-scoped"]
-            ANOM["Cost Anomaly Detection - monitor and subscription, IMMEDIATE"]
-        end
-
-        PROF -.->|"model spend"| BUDG
-        BUDG --> BSNS --> BRK
-        BRK -->|"PutItem spend-stop<br/>only"| STATE
-        BRK -.->|"Spend stop set,<br/>unrecognised message,<br/>Budget watcher errors"| OPS
-        BUDG -.->|"50 and 80 percent,<br/>forecast 100 percent"| OPS
-        DBUD -.->|"100 percent"| OPS
-        ANOM -.->|"anomaly"| OPS
-    ```
-
-### The opt-in parts and the docs site
-
-In order to score the answers offline, a person can run AgentCore Evaluations (the AWS evaluation service) on a laptop on the output of the eval runner. It deploys nothing. Context setting `invocationLogging=on` switches on logging of the Bedrock model calls of the account and Region, `evalSchedule` switches on scheduled questions through `/query`, and `docsSite=true` serves the Zensical site through API Gateway.
-
-??? example "The opt-in parts and the docs site"
-
-    ```mermaid
-    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
-    graph TD
-        subgraph ret["AskHibaRetrievalStack - answers"]
-            APIGW["API Gateway REST, REGIONAL - public, stage throttle best effort, X-Ray"]
-            MOD["application inference profile (CDK copy of modelArn), tagged project"]
-            ILC["InvocationLoggingConstruct - opt-in, context invocationLogging=on - KMS key, log group /ask-hiba/bedrock-invocations, 1 AwsCustomResource"]
-            EVS["EvaluationScheduleConstruct - opt-in, context evalSchedule - scheduled run through /query"]
-            AUD["CloudWatch Logs /ask-hiba/audit-retrieval"]
-        end
-
-        subgraph web["AskHibaRetrievalStack - docsSite=true"]
-            CFD["API Gateway plus private S3 - Zensical site"]
-        end
-
-        subgraph laptop["Laptop - offline, deploys nothing"]
-            AGC["pnpm run eval:score --judge agentcore - AgentCore built-in Eval judges, opt-in"]
-        end
-
-        ILC -.->|"logs Bedrock<br/>model calls in<br/>the account and<br/>Region"| MOD
-        EVS -.->|"scheduled POST<br/>/query"| APIGW
-        EVS -.->|"reads audit<br/>records by traceId"| AUD
-        AGC -.->|"scores the eval<br/>runner output"| EVS
-    ```
+The [Ops and alarms view](repo-explorer.html#ops) of the repo explorer follows an alarm to the email. The alarms of the retrieval stack are drawn in the [runbook](../RUNBOOK.md#alarm-names-periods-and-alert-emails), the thumbs-down email in [Feedback emails](../RUNBOOK.md#feedback-emails), the Budget watcher in [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget), and the opt-in parts and the docs site in [AWS resources](aws-resources.md#amazon-bedrock-agentcore-evaluations).
 
 ## Deployment and its checks
 
-Production deploys only through CI, behind a manual approval that shows the CloudFormation diff. The [CI pipeline](../ci-pipeline.md) lists the CI jobs, and [Update the dev account](../deploy-dev-from-a-laptop.md) covers a dev deploy.
+Production deploys only through CI, behind a manual approval that shows the CloudFormation diff. The [CI pipeline](../ci-pipeline.md) lists the CI jobs, and [Update the dev account](../deploy-dev-from-a-laptop.md) covers a dev deploy. The checks that run before a deploy are drawn in [Run the same checks locally](../ci-pipeline.md#run-the-same-checks-locally).
 
 In order to host the docs site in our own account, Zensical builds `docs/` into `site/` and the retrieval stack publishes it to a private S3 bucket through the query API when `docsSite=true`.
-
-### Custom resources and pre-deploy checks
-
-We use custom resources only where CloudFormation lacks a property. Before deployment, `cdk synth` checks the query settings and the `eu.` prefix on system model profiles, a test in `pnpm run check` checks that every query Lambda variable is in the contract, and the deploy tools verify EU routing and the vector index mode at review.
-
-??? example "The checks before a deploy"
-
-    ```mermaid
-    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
-    flowchart TD
-        CTX[CDK context: modelArn, nonAnswerCheckModelArn,<br/>indexWarnAfterHours,<br/>rerankerModelArn,<br/>guardrailTier, embeddingModelArn] --> SYN{cdk synth}
-        ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> TEST[env-contract test<br/>pnpm run check]
-        SYN -->|assertEuModelArn - rejects a system<br/>inference profile whose prefix is not eu.| STACKS[2 stacks: AskHibaIngestionStack,<br/>AskHibaRetrievalStack<br/>docsSite=true adds docs routes]
-        TEST -->|variable not in the contract| TFAIL[test fails]
-        SYN -->|unknown guardrailTier,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
-        STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, InputOutputGuardrail - native CDK]
-        PRE[Live checks at review:<br/>deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}
-        RES -->|all in<br/>EU_INFERENCE_REGIONS| DEP[deploy]
-        RES -->|any other Region| REF[refuse]
-        REV[pnpm run deploy:review -<br/>production] --> IDXM{indexModeVerdict<br/>vector index mode}
-        IDXM -->|ENHANCED, or no<br/>index yet - warn| DEP
-        IDXM -->|any other mode| REF
-    ```

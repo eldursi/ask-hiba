@@ -58,6 +58,27 @@ In the review job, `deploy:review` works in this order:
 8. It runs `cdk diff`, which compares those templates with the deployed stacks.
 9. It writes the review artifact with the revision, the configuration hash, the account, the stacks and the template hash.
 
+Before deployment, `cdk synth` checks the query settings and the `eu.` prefix on system model profiles, a test in `pnpm run check` checks that every query Lambda variable is in the contract, and the deploy tools verify EU routing and the vector index mode at review.
+
+??? example "The checks before a deploy"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+    flowchart TD
+        CTX[CDK context: modelArn, nonAnswerCheckModelArn,<br/>indexWarnAfterHours,<br/>rerankerModelArn,<br/>guardrailTier, embeddingModelArn] --> SYN{cdk synth}
+        ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> TEST[env-contract test<br/>pnpm run check]
+        SYN -->|assertEuModelArn - rejects a system<br/>inference profile whose prefix is not eu.| STACKS[2 stacks: AskHibaIngestionStack,<br/>AskHibaRetrievalStack<br/>docsSite=true adds docs routes]
+        TEST -->|variable not in the contract| TFAIL[test fails]
+        SYN -->|unknown guardrailTier,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
+        STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, InputOutputGuardrail - native CDK]
+        PRE[Live checks at review:<br/>deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}
+        RES -->|all in<br/>EU_INFERENCE_REGIONS| DEP[deploy]
+        RES -->|any other Region| REF[refuse]
+        REV[pnpm run deploy:review -<br/>production] --> IDXM{indexModeVerdict<br/>vector index mode}
+        IDXM -->|ENHANCED, or no<br/>index yet - warn| DEP
+        IDXM -->|any other mode| REF
+    ```
+
 The production command, `pnpm run deploy:production --config deployment/production.json --review-input deployment-review.json`, runs only inside the protected manual GitLab job.
 
 Do not run the production command locally, and do not set `GITLAB_CI` yourself. Setting it makes the command run `cdk deploy` with approval prompts turned off, so nothing would ask a person to approve the deploy.

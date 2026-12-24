@@ -160,7 +160,7 @@ The 2 stacks of your copy show `UPDATE_COMPLETE`, or `CREATE_COMPLETE` on a firs
 
 ## Delete a copy
 
-In order to stop paying for a copy whose branch is merged or abandoned, tear down its stacks. Follow "Tear down the dev stacks" in the [operations procedures](operations.md#tear-down-the-dev-stacks) with the names of the copy: replace `AskHibaIngestionStack` and `AskHibaRetrievalStack` in its commands with `$INGESTION_STACK` and `$RETRIEVAL_STACK`, and add `--context deploymentName=$SUFFIX` to the `cdk destroy` command, so that CDK builds the stacks with the names of the copy. The retrieval stack owns its optional docs bucket. Check that every name you delete ends in your suffix. Never delete the stacks of another branch.
+In order to stop paying for a copy whose branch is merged or abandoned, tear down its stacks. Follow "Tear down the dev stacks" in the [operations procedures](operations-change-and-recover.md#tear-down-the-dev-stacks) with the names of the copy: replace `AskHibaIngestionStack` and `AskHibaRetrievalStack` in its commands with `$INGESTION_STACK` and `$RETRIEVAL_STACK`, and add `--context deploymentName=$SUFFIX` to the `cdk destroy` command, so that CDK builds the stacks with the names of the copy. The retrieval stack owns its optional docs bucket. Check that every name you delete ends in your suffix. Never delete the stacks of another branch.
 
 ## When a deploy fails on an export in use
 
@@ -198,7 +198,7 @@ The recovery below is for dev only. In the production account, stop and report, 
 
 ## Roll back a bad deploy
 
-When `/query` behaves badly after a deploy, redeploy `AskHibaRetrievalStack` from the last good commit with the laptop script. Production rolls back with a revert commit through GitLab CI, and the corpus has no rollback in either account, as [Roll back](operations.md#roll-back) describes.
+When `/query` behaves badly after a deploy, redeploy `AskHibaRetrievalStack` from the last good commit with the laptop script. Production rolls back with a revert commit through GitLab CI, and the corpus has no rollback in either account, as [Roll back](operations-change-and-recover.md#roll-back) describes.
 
 1. Find the last good commit and check it out.
 

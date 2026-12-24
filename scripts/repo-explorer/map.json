@@ -59,7 +59,7 @@
     "path": "contracts/runtime-constants.ts",
     "type": "file",
     "summary": "Holds constants that the Lambda code, the ingestion and the infrastructure all need.",
-    "details": "It defines the Rerank Region (eu-central-1), the key of the Spend stop item, the embedding dimension 1024, the Corpus bucket prefixes (gitlab/, confluence/, ingestion-state/), the allowlist file names and the list of sources (SYNC_SOURCES) with the prefix and allowlist file of each. It also holds the control table key prefixes of the source record, the 3 ingestion log terms and the audit failure term, the importer time margin and batch size, the transient error name and the guardrail input message. Each value has this 1 home, and tests/one-home-constants.test.ts fails on a copy.",
+    "details": "It defines the Rerank Region (eu-central-1), the key of the Spend stop item, the embedding dimension 1024, the Corpus bucket prefixes (gitlab/, confluence/, ingestion-state/), the allowlist file names and the list of sources (SYNC_SOURCES) with the prefix and allowlist file of each. It also holds the Freshness table key prefixes of the source record, the 3 ingestion log terms and the audit failure term, the importer time margin and batch size, the transient error name and the guardrail input message. Each value has this 1 home, and tests/one-home-constants.test.ts fails on a copy.",
     "key": [
       "RERANK_REGION",
       "SPEND_STOP_KEY",
@@ -2065,7 +2065,7 @@
   {
     "path": "ingestion/handlers/run-import.test.ts",
     "type": "file",
-    "summary": "Tests both importer Lambdas end to end over fake S3, a fake control table and a fake fetch.",
+    "summary": "Tests both importer Lambdas end to end over fake S3, a fake Freshness table and a fake fetch.",
     "details": "Cases cover the allowlist deciding the scope, credentials, https and read scopes, and each worker pacing itself at rate divided by concurrency. Every environment holds only the variables the infra sets.",
     "key": []
   },
@@ -2087,7 +2087,7 @@
     "path": "ingestion/tests/live/",
     "type": "folder",
     "summary": "Opt-in test suites that run against real AWS resources in the dev account.",
-    "details": "Each suite skips itself unless its environment variables (the dev corpus bucket, the dev control table, or a real GitLab project and Confluence space for the read-only source suite) are set. Suites write only under a throw-away prefix that no Knowledge Base data source indexes, and they clean up after themselves.",
+    "details": "Each suite skips itself unless its environment variables (the dev corpus bucket, the dev Freshness table, or a real GitLab project and Confluence space for the read-only source suite) are set. Suites write only under a throw-away prefix that no Knowledge Base data source indexes, and they clean up after themselves.",
     "key": []
   },
   {
@@ -2192,7 +2192,7 @@
     "path": "ingestion/aws/source-lock.ts",
     "type": "file",
     "summary": "Keeps 1 DynamoDB lock record per source so only 1 import or index run writes at a time.",
-    "details": "The import workflow acquires the lock before its first write, the index workflow takes it over, and the finalisation commits the last complete sync and releases it. A held lock is recovered only when its execution has ended and recovery is safe. It talks to the control table in DynamoDB.",
+    "details": "The import workflow acquires the lock before its first write, the index workflow takes it over, and the finalisation commits the last complete sync and releases it. A held lock is recovered only when its execution has ended and recovery is safe. It talks to the Freshness table in DynamoDB.",
     "key": ["DynamoSourceLock", "LockTimes"]
   },
   {
@@ -2528,7 +2528,7 @@
   {
     "path": "ingestion/tests/support/fake-dynamo.ts",
     "type": "file",
-    "summary": "A small fake control table that answers strongly consistent reads of the lock record.",
+    "summary": "A small fake Freshness table that answers strongly consistent reads of the lock record.",
     "details": "The import path only reads the lock record, so this fake answers GetCommand only.",
     "key": []
   },
@@ -4665,8 +4665,15 @@
   {
     "path": "docs/operations.md",
     "type": "file",
-    "summary": "The procedures we run on the deployed system.",
-    "details": "Covers diagnosing a user report, the Spend stop, stopping the sync, the daily cap, withdrawn content, resetting a scope, a sync by hand, deploys, rollback, recovery, the weekly report and teardown.",
+    "summary": "The procedures we run on the deployed system day to day and when something goes wrong.",
+    "details": "Covers the shell setup, diagnosing a user report, the Spend stop, stopping the sync, the daily cap, withdrawn content, resetting a scope or a source, a sync by hand, replaying an index request, the source lock, reviewing the Non-answer check and the weekly report.",
+    "key": []
+  },
+  {
+    "path": "docs/operations-change-and-recover.md",
+    "type": "file",
+    "summary": "The procedures to roll back a deploy, recover a table or the Knowledge Base, and delete the stacks.",
+    "details": "Covers rollback in dev and production, recovering a table, replacing the Knowledge Base, deleting the production stacks and tearing down the dev stacks.",
     "key": []
   },
   {
@@ -5400,8 +5407,22 @@
   {
     "path": "docs/system/sync-reference.md",
     "type": "file",
-    "summary": "Reference for the sync: the states of ImportSource and IndexSource, the source lock, the state file of a scope, the limits and RAG pipeline stages 1 to 4.",
-    "details": "The explanation of the sync is on Importing and indexing.",
+    "summary": "Reference for the sync: its parts, the schedules and RAG pipeline stages 1 to 4.",
+    "details": "The explanation of the sync is on Importing and indexing. The state machines are on Sync machines, and the source lock, the state file and the limits are on Sync lock, state file and limits.",
+    "key": []
+  },
+  {
+    "path": "docs/system/sync-machines.md",
+    "type": "file",
+    "summary": "The ImportSource and IndexSource state machines, state by state.",
+    "details": "Covers how to read the machines, the resume rules of an importer call, the index request queue and the outcomes of FinaliseResult.",
+    "key": []
+  },
+  {
+    "path": "docs/system/sync-lock-state-and-limits.md",
+    "type": "file",
+    "summary": "The source lock and its recovery, the state file of a scope, and the limits of the sync.",
+    "details": "Covers what the state file holds, its writes, version identity, failures and held-back documents, removing a scope, and the limits on the sync path at company size.",
     "key": []
   },
   {

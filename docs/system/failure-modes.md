@@ -131,7 +131,9 @@ To find which status and error name a failure returns, look up the stop in this 
 
 ## Failure ids, table columns and severity
 
-In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. The Q failures are on the [question path failures](failure-modes-question-path.md) page, the D failures are on the [document path failures](failure-modes-document-path.md) page, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
+In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. The Q failures are on the [question path failures](failure-modes-question-path.md) page, the D failures are on the [document path failures](failure-modes-document-path.md) page, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover). The D stages are [D1 Schedule](failure-modes-document-path.md#d1-schedule-eventbridge-scheduler-and-step-functions), [D2 Source lock](failure-modes-document-path.md#d2-source-lock), [D3 List](failure-modes-document-path.md#d3-list-source-inventory), [D4 Fetch](failure-modes-document-path.md#d4-fetch), [D5 Write](failure-modes-document-path.md#d5-write-s3-objects-metadata-files), [D6 Index request and ingestion job](failure-modes-document-path.md#d6-index-request-and-ingestion-job) and [D7 Recording the last complete sync](failure-modes-document-path.md#d7-recording-the-last-complete-sync).
+
+The ids are stable, not consecutive.
 
 Each failure is a short paragraph that says what breaks, what the code does next and what users see. A table at the end of each stage (a numbered group of failures, such as Q5) then gives one row for each failure, with these columns:
 

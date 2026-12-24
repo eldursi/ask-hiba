@@ -2,21 +2,21 @@
 
 The sync can fail anywhere from the schedule to the last complete sync. Each failure below, D1 to D7, gives what the system does, what the Owner sees and how we probe it on the dev deployment. To follow a sync step by step, open [a sync in the repo explorer](repo-explorer.html#sync).
 
-Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other. [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes the sync without failures, and [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state) the states of each step function.
+Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other. [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes the sync without failures, and [Sync machines, state by state](sync-machines.md#sync-machines-state-by-state) the states of each step function.
 
 ## How a source run ends
 
-Each ending of a source run decides what happens to the source lock, the item in `FreshnessTable` that says which run owns a source. A run that finds the lock held ends in `Skipped` and sends no email. [The source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) gives the fixed expiry and the recovery.
+Each ending of a source run decides what happens to the source lock, the item in `FreshnessTable` that says which run owns a source. A run that finds the lock held ends in `Skipped` and sends no email. [The source lock and recovery](sync-lock-state-and-limits.md#the-source-lock-and-its-recovery) gives the fixed expiry and the recovery.
 
-A failed import ends in `ImportFailed` and sends one email, "ask-hiba sync: import failed". Whether the machine waits 960 s before it releases the lock, releases at once or keeps it depends on the error ([Sync failure emails](../RUNBOOK.md#sync-failure-emails) gives the lock state for each `error`). A usable import ends in `RequestSent` and keeps the lock for IndexSource ([ImportSource, state by state](sync-reference.md#importsource)).
+A failed import ends in `ImportFailed` and sends one email, "ask-hiba sync: import failed". Whether the machine waits 960 s before it releases the lock, releases at once or keeps it depends on the error ([Sync failure emails](../RUNBOOK.md#sync-failure-emails) gives the lock state for each `error`). A usable import ends in `RequestSent` and keeps the lock for IndexSource ([ImportSource, state by state](sync-machines.md#importsource)).
 
-When IndexSource fails, it sends one email, "ask-hiba sync: index failed", and ends in `IndexFailed` ([IndexSource, state by state](sync-reference.md#indexsource); [the outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult) gives the lock and email of each outcome of the step that records the result).
+When IndexSource fails, it sends one email, "ask-hiba sync: index failed", and ends in `IndexFailed` ([IndexSource, state by state](sync-machines.md#indexsource); [the outcomes of FinaliseResult](sync-machines.md#the-outcomes-of-finaliseresult) gives the lock and email of each outcome of the step that records the result).
 
 A machine that reaches its timeout stops in any state, and the machine sends no failure email; the timed-out alarm for that machine emails the Owner within 6 h. The machine diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start), and D1.2, D2.5 and D6.0 refer to this time. For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and the ingestion job it recorded is no longer active ([D6.2a](#d62a-the-job-outcome-is-unknown) gives the rule when no job id is recorded).
 
 ## When the next import can run
 
-The state of the source lock after a failed run decides when a later ImportSource run can take the source again ([the source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)).
+The state of the source lock after a failed run decides when a later ImportSource run can take the source again ([the source lock and its recovery](sync-lock-state-and-limits.md#the-source-lock-and-its-recovery)).
 
 ## Index age and sync results
 
@@ -62,7 +62,7 @@ A missing permission or target stops the start. The scheduler retries 2 times wi
 
 ### D1.2 A machine reaches its timeout
 
-ImportSource stops at 12 h and IndexSource at 24 h, and for IndexSource the cause is an ingestion job that never ends. A machine cannot catch its own timeout, so it sends no failure email; the timed-out alarm emails the Owner within 6 h. Recovery takes the times in [How a source run ends](#how-a-source-run-ends) ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)). The source is not synced this run, and later runs skip it until recovery is safe (D2.2). A first import that runs out of time resumes from its state files.
+ImportSource stops at 12 h and IndexSource at 24 h, and for IndexSource the cause is an ingestion job that never ends. A machine cannot catch its own timeout, so it sends no failure email; the timed-out alarm emails the Owner within 6 h. Recovery takes the times in [How a source run ends](#how-a-source-run-ends) ([The source lock and its recovery](sync-lock-state-and-limits.md#the-source-lock-and-its-recovery)). The source is not synced this run, and later runs skip it until recovery is safe (D2.2). A first import that runs out of time resumes from its state files.
 
 ### D1.3 A run is stopped by hand
 
@@ -86,7 +86,7 @@ A redrive resets the machine timeout, so the fixed lock expiry could pass while 
 
 ## D2. Source lock
 
-The source lock is one item `lock#<source>` in `FreshnessTable` that says which run owns a source, first `import#<run>` and then `index#<run>`, and the [glossary](../glossary.md#source-lock) defines it. [The source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) in the Sync reference describes how a run takes, hands over and recovers it.
+The source lock is one item `lock#<source>` in `FreshnessTable` that says which run owns a source, first `import#<run>` and then `index#<run>`, and the [glossary](../glossary.md#source-lock) defines it. [The source lock and recovery](sync-lock-state-and-limits.md#the-source-lock-and-its-recovery) in the Sync reference describes how a run takes, hands over and recovers it.
 
 ### D2.1 A run finds the source lock held
 
@@ -94,7 +94,7 @@ Taking the lock skips when the holder execution still runs. When the holder is a
 
 ### D2.2 A run ends without its release
 
-A timeout, an abort or a failed release leaves the lock in place. The next run then inspects it once ([the source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery)), and users see nothing once the takeover runs.
+A timeout, an abort or a failed release leaves the lock in place. The next run then inspects it once ([the source lock and recovery](sync-lock-state-and-limits.md#the-source-lock-and-its-recovery)), and users see nothing once the takeover runs.
 
 ### D2.3 `FreshnessTable` fails when the run takes the lock
 
@@ -147,7 +147,7 @@ When `compare` fails, times out (`compare_timeout`) or sees a force-pushed SHA, 
 
 Each project or space runs as its own child execution. An importer call returns `more`, `retry` (with a wait time), `complete` or `failed`, saves the state file after every batch of 25 documents, and stops when 120 s of its 900 s are left. A child that must retry waits while the others run. Retries allow 180 s of backoff waits per call, and a wait that the source asks for does not count, up to 3,600 s (D3.11). No call count and no deadline stop the loop, so the 12 h ImportSource timeout is the final limit. D3.10 gives the rate settings and the synth rule that refuses a bad pair.
 
-The cleanup Lambda removes the documents of projects or spaces that left the allowlist, deleting by prefix and returning `done` or `more` with no cap, so a very large cleanup can reach the 25,000-event history limit of Step Functions. The ImportSource execution then fails, sends no index request and does not release the lock, and it sends no email, because the machine cannot catch the failure. Saved progress survives, and the next import runs after the lock expiry and the wait. Until the backlog clears, the source keeps its old last complete sync, and later the stale warning shows. Only the freshness alarm of the source reports it, after about 22 h ([Limits and trade-offs](sync-reference.md#limits-and-trade-offs) gives the event counts).
+The cleanup Lambda removes the documents of projects or spaces that left the allowlist, deleting by prefix and returning `done` or `more` with no cap, so a very large cleanup can reach the 25,000-event history limit of Step Functions. The ImportSource execution then fails, sends no index request and does not release the lock, and it sends no email, because the machine cannot catch the failure. Saved progress survives, and the next import runs after the lock expiry and the wait. Until the backlog clears, the source keeps its old last complete sync, and later the stale warning shows. Only the freshness alarm of the source reports it, after about 22 h ([Limits and trade-offs](sync-lock-state-and-limits.md#limits-and-trade-offs) gives the event counts).
 
 The importer duration alarm reports a call that runs long, and a call that reaches the 900 s importer timeout fails the run with the "import failed" email.
 
@@ -236,7 +236,7 @@ A timeout or a crash stops a batch in the middle. Before the first corpus write,
 
 ### The write order and the torn pair
 
-A crash mid-document leaves a torn pair (only body or metadata written). [Why a half-written pair is safe to index](sync-reference.md#why-a-half-written-pair-is-safe-to-index) explains why every torn pair is safe, and [the state file of a scope](sync-reference.md#the-state-file-of-a-scope) gives the write order.
+A crash mid-document leaves a torn pair (only body or metadata written). [Why a half-written pair is safe to index](sync-lock-state-and-limits.md#why-a-half-written-pair-is-safe-to-index) explains why every torn pair is safe, and [the state file of a scope](sync-lock-state-and-limits.md#the-state-file-of-a-scope) gives the write order.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -253,7 +253,7 @@ The consumer Lambda cannot start IndexSource, or the same run name arrives with 
 
 ### D6.1 Bedrock refuses the start
 
-A definitive 4xx or a throttle refuses the start of the job, for example `ConflictException` or `ServiceQuotaExceededException`. The state retries `ConflictException`, `ServiceQuotaExceededException` and `ThrottlingException` ([IndexSource](sync-reference.md#indexsource) gives the waits). These refusals show that no job started. FinaliseResult then inspects the data source and, with no active job, releases the lock with the reason `startRejected`, and the machine sends an email. The source is not indexed this run, and the next schedule tries again.
+A definitive 4xx or a throttle refuses the start of the job, for example `ConflictException` or `ServiceQuotaExceededException`. The state retries `ConflictException`, `ServiceQuotaExceededException` and `ThrottlingException` ([IndexSource](sync-machines.md#indexsource) gives the waits). These refusals show that no job started. FinaliseResult then inspects the data source and, with no active job, releases the lock with the reason `startRejected`, and the machine sends an email. The source is not indexed this run, and the next schedule tries again.
 
 A busy Knowledge Base returns `ConflictException` (HTTP 409), because only one job runs per Knowledge Base. The Service Quotas default `(Knowledge Bases) Concurrent ingestion jobs per knowledge base` is 1 and not adjustable in eu-west-1; this comes from AWS documentation, and no file in the repository records it.
 

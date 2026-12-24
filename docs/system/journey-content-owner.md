@@ -8,7 +8,7 @@ Once the Owner approves and adds an employee-readable project or space, you edit
 
 1. Save a Markdown file in GitLab or a page in Confluence.
 2. The next scheduled sync copies only changed pages. No webhook starts a sync on save. GitLab and Confluence import independently, so a failure in one source does not stop the other.
-3. After a source finishes importing, HIBA runs an [Ingestion job](../glossary.md#ingestion-job) to update the search index. Both sources share 1 Knowledge Base, and Bedrock refuses a second job while 1 runs, so the index step retries for up to about 3 hours; once the job succeeds, answers use your change.
+3. After a source finishes importing, HIBA runs an [Ingestion job](../glossary.md#ingestion-job) to update the search index. Both sources share 1 Knowledge Base, and Bedrock refuses a second job while 1 runs, so the index step retries for up to about 3 hours; once the job succeeds, answers use your change. [Importing and indexing](importing-and-indexing.md) tells the same story in full, with each Lambda and state machine.
 
 ??? example "Watch a change go from a saved page to the answers"
 
@@ -46,7 +46,7 @@ Each edit takes effect after the next completed Ingestion job:
 When a source has a problem, HIBA keeps the previous indexed copy of anything it cannot update and advances the [Last complete sync](../glossary.md#last-complete-sync) only when both import and indexing finish with no failed documents:
 
 - If a single page fails to read, the old copy stays and the last complete sync does not advance.
-- If a page is held back (for example invalid UTF-8, malformed or oversized metadata, or 3 consecutive read failures), answers exclude it, the chat warns that some docs could not be refreshed, and the Owner receives an alarm. [Failures and held-back documents](sync-reference.md#failures-and-held-back-documents) gives the exact rules and recovery.
+- If a page is held back (for example invalid UTF-8, malformed or oversized metadata, or 3 consecutive read failures), answers exclude it, the chat warns that some docs could not be refreshed, and the Owner receives an alarm. [Failures and held-back documents](sync-lock-state-and-limits.md#failures-and-held-back-documents) gives the exact rules and recovery.
 - The other source is unaffected in each case.
 
 [Chat messages and when they show](chat-messages.md#warnings-and-the-age-line) gives the wording of every chat warning. [Failure modes](failure-modes.md) and the [Alarms runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync) cover sync failures and alarms.

@@ -53,6 +53,31 @@ Every alarm goes to the shared `OpsAlerts` topic in `AskHibaIngestionStack`, whi
 
     <div class="hiba-player" data-player="ops"></div>
 
+In order to notify the team when the retrieval stack fails, CloudWatch alarms watch the API, query Lambda and audit log (10 alarms in the diagram below; the feedback and cost alarms appear in the diagrams under [Feedback emails](#feedback-emails) and in [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
+
+??? example "Alarms of the retrieval stack"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+    graph TD
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
+            OPS["SNS OpsAlerts"]
+        end
+
+        subgraph ret["AskHibaRetrievalStack - answers"]
+            APIGW["API Gateway REST"]
+            QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency"]
+            AUD["CloudWatch Logs /ask-hiba/audit-retrieval"]
+            OBS["ObservabilityConstruct - metric filters, dashboard, 6 alarms incl. ObservabilityCapReachedAlarm, ObservabilityPermanentFailuresAlarm"]
+        end
+
+        AUD -->|"metric filters"| OBS
+        QFN -->|"AuditDeliveryFailed metric filter"| OBS
+        OBS -.->|"6 alarms"| OPS
+        APIGW -.->|"API 5xx"| OPS
+        QFN -.->|"errors, throttles,<br/>p95 duration"| OPS
+    ```
+
 The names below are the production names. A dev branch copy adds the branch suffix to every fixed name (`AskHibaIngestionStack-<suffix>-import-source`, `/ask-hiba/audit-retrieval-<suffix>`). The step functions have fixed console names; the others contain the CDK ids plus generated parts:
 
 | Plain name | What the console shows |
@@ -62,7 +87,7 @@ The names below are the production names. A dev branch copy adds the branch suff
 | GitLab and Confluence importer Lambdas | `GitLabImportFn`, `ConfluenceImportFn` |
 | FinaliseResult Lambda | `IndexSourceFinaliseFn` |
 
-[Sync machines, state by state](system/sync-reference.md#sync-machines-state-by-state) describes each step that the sync tables below name. The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
+[Sync machines, state by state](system/sync-machines.md#sync-machines-state-by-state) describes each step that the sync tables below name. The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
 
 ## When no alarm fired
 
@@ -124,7 +149,7 @@ The alarm fires when the number of refused questions in `refusalAlarmMinutes` (d
 
 1. Check the source freshness alarms and the last sync.
 2. Read `steps` in the refused audit records ([Audit record queries](operations.md#audit-record-queries)).
-3. If a deploy came just before, [roll back](operations.md#roll-back).
+3. If a deploy came just before, [roll back](operations-change-and-recover.md#roll-back).
 
 `steps` holds the refusal reason, which can sit at any position in the list (`guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`), and `retrievedSources` holds the retrieved keys, scores and a `cited` flag. A single guardrail block fires no alarm ([A refusal with the block text](operations.md#a-refusal-with-the-block-text)). After the fix, a known-answerable question returns `"refused":false` with citations, and refused questions stay below `refusalAlarmCount` for 1 full `refusalAlarmMinutes` window.
 
@@ -143,7 +168,7 @@ The API returned 5 or more server errors (HTTP 5xx) in 5 minutes, and users see 
 
 1. Read the audit records with `status` 500 to 504 and their `errorKind` ([Audit record queries](operations.md#audit-record-queries)).
 2. If no audit record exists, the Lambda did not run or failed start-up (throttle 500 or cold-start failure 502): read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
-3. If a deploy came just before, [roll back](operations.md#roll-back).
+3. If a deploy came just before, [roll back](operations-change-and-recover.md#roll-back).
 
 The check is fewer than 5 errors in 5 minutes.
 
@@ -153,7 +178,7 @@ The query Lambda failed 5 or more times in 5 minutes. The cause is a crash, a ti
 
 1. Read the query Lambda's log.
 2. A start-up error names the missing setting. Fix it and redeploy `AskHibaRetrievalStack`.
-3. Otherwise, [roll back](operations.md#roll-back).
+3. Otherwise, [roll back](operations-change-and-recover.md#roll-back).
 
 The check is fewer than 5 errors in 5 minutes.
 
@@ -248,7 +273,7 @@ Confirm the fix by [starting a sync](operations.md#start-a-sync-by-hand): `Impor
 
 ### An importer call runs long
 
-A GitLab or Confluence importer call ran for 840 s or longer (its timeout is 900 s), overrunning its stop margin ([Resume rules of an importer call](system/sync-reference.md#resume-rules-of-an-importer-call)).
+A GitLab or Confluence importer call ran for 840 s or longer (its timeout is 900 s), overrunning its stop margin ([Resume rules of an importer call](system/sync-machines.md#resume-rules-of-an-importer-call)).
 
 1. Act only if the errors alarm of the same importer fires with it, which means a timeout.
 2. Then report the `ASK_HIBA_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer (the fix is a code change to the batch size or time margin, not a setting).
@@ -318,7 +343,7 @@ Confirm the fix on the next sync: `get-ingestion-job` returns `COMPLETE` with `n
 An ImportSource run hit its 12-hour timeout. No email went out, because a step function cannot catch its own timeout. Its source lock stays until its expiry plus 960 s.
 
 1. Read the last child executions in the run history.
-2. Do not redrive (`SyncNoRedrive` denies redrive; start a new run instead). To see why redrive breaks the fixed lock expiry, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs).
+2. Do not redrive (`SyncNoRedrive` denies redrive; start a new run instead). To see why redrive breaks the fixed lock expiry, read [Limits and trade-offs](system/sync-lock-state-and-limits.md#limits-and-trade-offs).
 
 The next schedule recovers the lock after its expiry plus the 960 s drain ([When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run)). Confirm recovery when the next ImportSource run acquires the lock (`"acquired":true`) and IndexSource ends `"status":"indexed"`.
 
@@ -407,7 +432,7 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 
 !!! note "When a failed sync sends no email"
 
-    A failed sync sends no email when `NotifyImportFailed` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit ([Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs)). The source freshness alarm still fires after about 22 hours.
+    A failed sync sends no email when `NotifyImportFailed` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit ([Limits and trade-offs](system/sync-lock-state-and-limits.md#limits-and-trade-offs)). The source freshness alarm still fires after about 22 hours.
 
 ### "ask-hiba sync: import failed"
 
@@ -471,6 +496,31 @@ A repeated thumbs-down on the same answer sends another email. There is no daily
 A record that cannot be delivered goes to `FeedbackNotifyDlq` ([A thumbs-down email is lost](#a-thumbs-down-email-is-lost)). The Pipe writes errors to its own log group at level `ERROR`, without the record, so no comment text goes into logs.
 
 To stop the emails, run `aws pipes stop-pipe --name <pipe name>`. To start them again, run `aws pipes start-pipe --name <pipe name>`. The name is in the CloudFormation resources of `AskHibaRetrievalStack` (`FeedbackNotify`).
+
+A Pipe is the AWS service that connects a stream to a target. The diagram shows the path of a thumbs-down report.
+
+??? example "The feedback email"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+    graph TD
+        subgraph ret["AskHibaRetrievalStack - answers"]
+            FB["DynamoDB FeedbackTable - NEW_IMAGE stream"]
+            PIPE["EventBridge Pipe FeedbackNotify - filter verdict = down, batch 1, 2 retries, max age 1 h"]
+            FQ["SQS FeedbackNotifyDlq - failed records"]
+            ALM["CloudWatch FeedbackNotifyDlqAlarm - 1 message in 5 min"]
+        end
+
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
+            OPS["SNS OpsAlerts"]
+        end
+
+        FB -->|"stream, verdict<br/>down only"| PIPE
+        PIPE -.->|"a record that<br/>fails 3 times"| FQ
+        FQ -.->|"visible messages"| ALM
+        PIPE -->|"1 email per report"| OPS
+        ALM -.-> OPS
+    ```
 
 ??? example "A thumbs-down flows to the alarm inbox"
 

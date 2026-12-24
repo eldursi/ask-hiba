@@ -81,7 +81,7 @@ Each fact has one home page ([Writing style](writing-style.md#pages-and-links)).
 | The metadata budget | [Sync reference](system/sync-reference.md#stage-4-index) | `ingestion/core/metadata.ts` |
 | The embedding dimensions | [Sync reference](system/sync-reference.md#stage-3-embedding) | `EMBEDDING_DIMENSIONS` in `contracts/runtime-constants.ts` |
 | Semantic chunking settings | [ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) | `infra/constructs/s3-vectors-kb-construct.ts` |
-| The company corpus size | [Sync reference](system/sync-reference.md#limits-on-the-sync-path-at-company-size) | none |
+| The company corpus size | [Sync lock, state file and limits](system/sync-lock-state-and-limits.md#limits-on-the-sync-path-at-company-size) | none |
 | The starter Evaluation set size | [Requirements](system/requirements.md) | `eval/evaluation_set.json` |
 | The wording of every chat message | [Chat messages](system/chat-messages.md) | `frontend/packages/backstage-plugin-ask-hiba/src/chat/`, `src/modules/answering/answer-policy.ts` |
 | What works in a live account and what is outstanding | [Status and risks](system/status-and-risks.md) | none |
@@ -93,7 +93,7 @@ These facts are also written on other pages on purpose, because a step, a quoted
 | Fact | Also stated on, and why |
 |---|---|
 | The sync schedule hours | [AWS architecture](system/architecture.md#how-a-sync-keeps-the-index-up-to-date), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the sync resumes), [Importing and indexing](system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
-| Sync timing | [Alarms](RUNBOOK.md), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the lock frees), [Sync reference](system/sync-reference.md#sync-machines-state-by-state) (state labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
+| Sync timing | [Alarms](RUNBOOK.md), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the lock frees), [Sync machines](system/sync-machines.md#sync-machines-state-by-state) (state labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
 | Import rates and the highest concurrency | [1. Prepare](deploy/prepare.md); [Failure modes: document path](system/failure-modes-document-path.md). |
 | Daily cap code default 40 | [Update the dev account](deploy-dev-from-a-laptop.md) and `scripts/quick-check.mjs`, which prints it. |
 | Grounding threshold 0.6 | [Update the dev account](deploy-dev-from-a-laptop.md) and [Set up a new dev account](new-dev-account.md) (the `--context` flag); [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md). |

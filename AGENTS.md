@@ -13,7 +13,7 @@ Internal question-answering over configured GitLab Markdown and Confluence pages
 - **Changing code or docs** → `docs/when-you-change-something.md` (required doc and test updates), `docs/writing-style.md` (prose rules for `docs/`).
 - **Terms & decisions** → `GLOSSARY.md` (use canonical terms; respect _Avoid_ lists), `docs/adr/` (active decisions; ADRs override prose; create from `docs/adr/template.md`).
 - **Deploying** → `DEPLOYER.md` (production account), `docs/deploy-dev-from-a-laptop.md` and `docs/new-dev-account.md` (dev account).
-- **CI, alarms & operations** → `docs/ci-pipeline.md` (CI jobs), `docs/RUNBOOK.md` (alarms), `docs/operations.md` (manual sync, rollback, teardown), `docs/system/status-and-risks.md` (open risks and unverified claims).
+- **CI, alarms & operations** → `docs/ci-pipeline.md` (CI jobs), `docs/RUNBOOK.md` (alarms), `docs/operations.md` (manual sync, Spend stop), `docs/operations-change-and-recover.md` (rollback, recover, teardown), `docs/system/status-and-risks.md` (open risks and unverified claims).
 - **Editing a specific area** → read its `AGENTS.md` first: `src/AGENTS.md`, `infra/AGENTS.md`, `ingestion/AGENTS.md`, `frontend/AGENTS.md`, `tests/AGENTS.md`, `eval/AGENTS.md`.
 
 ## Rules

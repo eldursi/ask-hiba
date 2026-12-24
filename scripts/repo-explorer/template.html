@@ -28,6 +28,11 @@ a{color:var(--blue);font-weight:600;text-decoration:none}
 code,.mono{font-family:var(--mono);font-size:.88em}
 p code{white-space:nowrap}
 code{background:var(--code-bg);color:var(--code-ink);border:1px solid var(--line);padding:0 .294em;border-radius:.3rem}
+.docs-strip,.docs-exit,.docs-next{font-size:.64rem;line-height:1.75;color:var(--ink2)}
+.docs-strip{max-width:90rem;margin:0 auto;padding:.5rem 2.5rem 0 3.05rem}
+.docs-exit{margin:.2rem 0 1rem}
+.docs-next{margin:2rem 0 0;padding-top:.8rem;border-top:1px solid var(--line)}
+@media screen and (min-width:76.25em){.docs-strip{padding:.5rem 0 0 .75rem}main>.docs-next{grid-column:2/4;grid-row:2;margin-right:.6rem}}
 header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .top-inner{max-width:90rem;margin:0 auto;padding:0 .2rem;height:2.4rem;display:flex;align-items:center}
 .brand{display:flex;align-items:center;flex:1;min-width:0;white-space:nowrap;color:var(--ink);text-decoration:none;font-size:.9rem;font-weight:750;line-height:2.4rem}
@@ -270,6 +275,7 @@ details summary{cursor:pointer;font-weight:700}
   <a class="brand" href="../index.html" data-file="../index.md" title="Home of Intelligent Business Answers (HIBA)"><img src="../assets/wordmark.svg" alt=""><span class="name">Home of Intelligent Business Answers (HIBA)</span><span class="topic">Repo explorer</span></a>
   <button class="iconbtn" id="themeBtn" title="Switch to dark mode" aria-label="Switch to dark mode"></button>
 </div></header>
+<p class="docs-strip"><a href="../index.html" data-file="../index.md">&larr; Back to the docs</a></p>
 <main id="main">
 <nav class="tabs" aria-label="Explorer views"><div class="tabs-title">Repo explorer</div><div class="tabs-inner" role="tablist" id="tabs"></div></nav>
 
@@ -296,6 +302,7 @@ details summary{cursor:pointer;font-weight:700}
 <section class="view" id="v-question">
   <h1>Ask a question</h1>
   <p class="lead">Pick a scenario, then press <b>Ask</b>. The chat on the left is a mockup of the Backstage widget. The diagram on the right lights up each layer the question passes, and the panel underneath says what happens there, what data moves and which file does the work. Use <span class="kbd">←</span> <span class="kbd">→</span> to step.</p>
+  <p class="docs-exit">Read how this works in <a href="answering.html" data-file="answering.md">Answering</a>.</p>
   <div class="chips" id="qScenarios"></div>
   <div class="chatwrap">
     <div>
@@ -315,8 +322,9 @@ details summary{cursor:pointer;font-weight:700}
 
 <!-- SYNC -->
 <section class="view" id="v-sync">
-  <h1>Sync: how a page gets into answers</h1>
+  <h1>Sync</h1>
   <p class="lead">A sync copies changed pages from 1 source into the Corpus bucket, then asks the Knowledge Base to index them. GitLab and Confluence each run their own sync, at 03:00 and 12:00 UTC. Pick a scenario and step through it.</p>
+  <p class="docs-exit">Read how this works in <a href="importing-and-indexing.html" data-file="importing-and-indexing.md">Importing and indexing</a>.</p>
   <div class="hiba-player" id="sPlayer"></div>
 </section>
 
@@ -324,6 +332,7 @@ details summary{cursor:pointer;font-weight:700}
 <section class="view" id="v-ops">
   <h1>Ops and alarms</h1>
   <p class="lead">The operations path emails the Owner when something fails, and it stops answering when the monthly budget runs out. Pick a scenario and step through it.</p>
+  <p class="docs-exit">Read how this works in <a href="../RUNBOOK.html" data-file="../RUNBOOK.md">Alarms</a>.</p>
   <div class="hiba-player" id="oPlayer"></div>
 </section>
 
@@ -331,6 +340,7 @@ details summary{cursor:pointer;font-weight:700}
 <section class="view" id="v-repo">
   <h1>Files</h1>
   <p class="lead">Every folder and every tracked file, in plain words. Select a folder in the tree to see what it holds, or search by file name, symbol or any word in the descriptions, for example "spend stop", "state file" or "guardrail".</p>
+  <p class="docs-exit">Read how the code is organised in <a href="code.html" data-file="code.md">Code</a>.</p>
   <p class="muted">This view is generated from <code>scripts/repo-explorer/map.json</code> by running <code>node scripts/repo-explorer/build.mjs</code>.</p>
   <div class="grid g4" id="areas" style="margin-bottom:14px"></div>
   <div class="searchbar"><input id="repoSearch" placeholder="Search files, folders, functions or words…"><button class="btn ghost" id="expandAll">Expand all</button><button class="btn ghost" id="collapseAll">Collapse all</button><span class="muted" id="repoCount"></span></div>
@@ -351,7 +361,7 @@ details summary{cursor:pointer;font-weight:700}
 <details><summary>How the map is laid out and what it leaves out</summary><p>Box size grows with the amount of code behind each part. Layer sets the colour, and kind sets the shape.</p><p>Importers group GitLab and Confluence workers. The Query Lambda groups request handling, Router, generation, Answer policy and AWS adapters. The index workflow includes acceptance and finalisation helpers.</p><p>The map leaves out individual alarm instances and dashboard widgets, cost anomaly monitoring, cleanup and lock-recovery substeps, secrets, optional reranking and non-answer checks, the source mock, evaluation, deployment tools and the docs site. These parts exist in the system. The map leaves them out because they are outside the 3 main paths drawn here.</p><p>The Knowledge Base's own reads and writes are not repository code. The map draws only its S3 and S3 Vectors wiring, without moving dots.</p><p>The build reads every cited line from the current code, so a moved or renamed function changes the excerpt, and the build and <code>tests/repo-explorer.test.ts</code> fail when a cited file or anchor is missing or matches more than 1 line.</p></details>
 </aside></div>
 </section>
-
+<p class="docs-next">Next: <a href="code.html" data-file="code.md">Code</a>, the modules and symbols behind these views.</p>
 </main>
 
 <script src="../javascripts/players.js"></script>

@@ -76,7 +76,6 @@ nav:
       - Ask a question: system/journey-employee.md
       - Chat messages and when they show: system/chat-messages.md
       - Publish, change or remove a page: system/journey-content-owner.md
-      - Query the API directly: call-the-api-by-hand.md
   - How it works:
       - Importing and indexing: system/importing-and-indexing.md
       - Answering: system/answering.md
@@ -85,12 +84,15 @@ nav:
       - Reference:
           - AWS resources: system/aws-resources.md
           - Sync reference: system/sync-reference.md
+          - Sync machines: system/sync-machines.md
+          - Sync lock, state file and limits: system/sync-lock-state-and-limits.md
           - Question path reference: system/question-path-reference.md
   - Deploy:
       - Deployment guide: deployer-guide.md
       - 1. Prepare the deploy: deploy/prepare.md
       - 2. Deploy through GitLab CI: deploy/deploy.md
       - 3. Verify and go live: deploy/hand-over.md
+      - Status, risks and owner actions: system/status-and-risks.md
       - Rebuild under the service name: deploy/rename-cutover.md
       - Change a running system: deploy/change-a-running-system.md
       - When a deploy step fails: deploy/when-a-step-fails.md
@@ -107,6 +109,7 @@ nav:
       - Set up a new dev account: new-dev-account.md
       - Update the dev account: deploy-dev-from-a-laptop.md
       - When you change something: when-you-change-something.md
+      - Query the API directly: call-the-api-by-hand.md
       - Probe recipes: probe-recipes.md
       - Write the docs:
           - Writing style: writing-style.md
@@ -114,14 +117,14 @@ nav:
   - Operate:
       - Alarms: RUNBOOK.md
       - Operations: operations.md
+      - Roll back, recover and delete: operations-change-and-recover.md
       - Failure modes:
           - Failure modes: system/failure-modes.md
           - "Failure modes: document path": system/failure-modes-document-path.md
           - "Failure modes: question path": system/failure-modes-question-path.md
-      - Personal data and retention: system/data-flow-inventory.md
   - Decide:
-      - Status, risks and owner actions: system/status-and-risks.md
       - Requirements: system/requirements.md
+      - Personal data and retention: system/data-flow-inventory.md
       - ADRs:
           - ADR index: adr/index.md
           - 0007 Daily cap, Spend stop and budgets: adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md

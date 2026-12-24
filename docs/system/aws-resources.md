@@ -21,6 +21,8 @@ The system has 1 classic `VECTOR` Bedrock Knowledge Base, which reads the Corpus
 | `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | Name `ask-hiba-docs-confluence-sem`, inclusion prefix `confluence/` |
 | Both data sources | | `dataDeletionPolicy: DELETE`; `SEMANTIC` chunking with the settings of [the semantic chunking ADR](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
 
+We use custom resources only where CloudFormation lacks a property, as for `TextSearchConfig`.
+
 ## Amazon Bedrock Guardrails
 
 A guardrail is a Bedrock filter that checks text. We use 2.
@@ -185,9 +187,9 @@ The Pipe forwards thumbs-down records to the ops topic ([Feedback on an answer](
 The sync runs 2 Step Functions state machines, a state machine being a workflow of steps: ImportSource imports a source, and IndexSource indexes it. They exist only when at least 1 GitLab project or Confluence space is configured. Both are Standard machines with a timeout as a safety limit, and both write execution logs at the error level.
 
 - Each has a fixed name, the stack name followed by the machine name, so that its execution role trusts Step Functions for that 1 machine only.
-- The `SyncNoRedrive` managed policy denies redrive on both machines and on the child executions that ImportSource starts. The stack attaches it to no role, so it applies to the roles that the Owner attaches it to ([Limits and trade-offs](sync-reference.md#limits-and-trade-offs)).
+- The `SyncNoRedrive` managed policy denies redrive on both machines and on the child executions that ImportSource starts. The stack attaches it to no role, so it applies to the roles that the Owner attaches it to ([Limits and trade-offs](sync-lock-state-and-limits.md#limits-and-trade-offs)).
 
-[Sync machines, state by state](sync-reference.md#sync-machines-state-by-state) lists every state.
+[Sync machines, state by state](sync-machines.md#sync-machines-state-by-state) lists every state.
 
 | Item | Names |
 |---|---|
@@ -253,6 +255,35 @@ The dev deploy script calls `aws sts get-caller-identity` to fail early on inval
 ## Amazon Bedrock AgentCore Evaluations
 
 The opt-in Eval judge (`pnpm run eval:score --judge agentcore`) scores a run offline on a laptop. No stack deploys anything for it.
+
+In order to score the answers offline, a person can run AgentCore Evaluations (the AWS evaluation service) on a laptop on the output of the eval runner. Context setting `invocationLogging=on` switches on logging of the Bedrock model calls of the account and Region, `evalSchedule` switches on scheduled questions through `/query`, and `docsSite=true` serves the Zensical site through API Gateway.
+
+??? example "The opt-in parts and the docs site"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+    graph TD
+        subgraph ret["AskHibaRetrievalStack - answers"]
+            APIGW["API Gateway REST, REGIONAL - public, stage throttle best effort, X-Ray"]
+            MOD["application inference profile (CDK copy of modelArn), tagged project"]
+            ILC["InvocationLoggingConstruct - opt-in, context invocationLogging=on - KMS key, log group /ask-hiba/bedrock-invocations, 1 AwsCustomResource"]
+            EVS["EvaluationScheduleConstruct - opt-in, context evalSchedule - scheduled run through /query"]
+            AUD["CloudWatch Logs /ask-hiba/audit-retrieval"]
+        end
+
+        subgraph web["AskHibaRetrievalStack - docsSite=true"]
+            CFD["API Gateway plus private S3 - Zensical site"]
+        end
+
+        subgraph laptop["Laptop - offline, deploys nothing"]
+            AGC["pnpm run eval:score --judge agentcore - AgentCore built-in Eval judges, opt-in"]
+        end
+
+        ILC -.->|"logs Bedrock<br/>model calls in<br/>the account and<br/>Region"| MOD
+        EVS -.->|"scheduled POST<br/>/query"| APIGW
+        EVS -.->|"reads audit<br/>records by traceId"| AUD
+        AGC -.->|"scores the eval<br/>runner output"| EVS
+    ```
 
 ## Models
 

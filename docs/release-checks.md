@@ -373,7 +373,7 @@ Expect a group `project$ask-hiba` with an amount above 0. Until this point passe
 
 ### Point 11: a restore and re-index drill
 
-This repository has no procedure for a live restore and re-index drill; `RETAIN` is not a backup. [Recover](operations.md#recover) covers the recovery limits of the tables and the Knowledge Base. Record this point as outstanding, so that a person decides who runs the drill and when.
+This repository has no procedure for a live restore and re-index drill; `RETAIN` is not a backup. [Recover](operations-change-and-recover.md#recover) covers the recovery limits of the tables and the Knowledge Base. Record this point as outstanding, so that a person decides who runs the drill and when.
 
 ### Point 12: the Budget watcher and the Spend stop
 

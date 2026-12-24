@@ -80,7 +80,7 @@ The warning clears on the next question once every configured source completes a
 
 ### "Some docs could not be refreshed."
 
-This warning shows on every reply while at least 1 source's last complete sync is partial (it completed, but held back at least 1 document or could not list at least 1 GitLab project or Confluence space). Answers exclude held-back documents and keep older content for unreadable projects or spaces ([Failures and held-back documents](sync-reference.md#failures-and-held-back-documents)).
+This warning shows on every reply while at least 1 source's last complete sync is partial (it completed, but held back at least 1 document or could not list at least 1 GitLab project or Confluence space). Answers exclude held-back documents and keep older content for unreadable projects or spaces ([Failures and held-back documents](sync-lock-state-and-limits.md#failures-and-held-back-documents)).
 
 The warning clears once a later complete sync of that source leaves nothing out. The Owner receives an alarm for either cause ([Alarms](../RUNBOOK.md#a-document-is-held-back)), and when a page itself caused a hold-back, its Content owner fixes the page. Both warnings can show together.
 

@@ -1,5 +1,9 @@
 # Question path reference
 
+The question path reference lists how a question ends, the checks it passes, the audit record and the limits of the question path.
+
+Stages 5 to 8 of the 8-stage RAG pipeline (retrieval to answer policy) are below; the [Sync reference](sync-reference.md#stages-1-to-4-of-the-rag-pipeline) holds stages 1 to 4.
+
 ## How a question ends
 
 Every question ends in 1 of the exits below, and each exit has an HTTP status. The [Ask a question view](repo-explorer.html#question) of the repo explorer shows 13 scenarios of how a question ends.

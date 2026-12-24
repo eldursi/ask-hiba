@@ -164,7 +164,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="state-file"></a>
 ??? note "State file: the JSON file per project or space that holds paths, ids and hashes"
 
-    It holds no document text. The [Sync reference](system/sync-reference.md#what-the-file-holds) lists what the file holds. The next Importer call resumes from it.
+    It holds no document text. The [Sync lock, state file and limits](system/sync-lock-state-and-limits.md#what-the-file-holds) lists what the file holds. The next Importer call resumes from it.
 
 <a id="owner-mark"></a>
 ??? note "Owner mark: the field that names the Importer call that can write a project or space"

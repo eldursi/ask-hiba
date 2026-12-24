@@ -39,7 +39,37 @@ Two more alerts email `OpsAlerts`: a daily budget (`dailyBudgetUsd`) and a Cost 
 
 The monthly budget counts only spend that carries the `project` tag. CDK creates an application inference profile, a tagged copy of the `eu.` inference profile, and the query Lambda calls the generation and non-answer check models through it. Embedding and Rerank calls use their model ARNs directly, so they carry no `project` tag and the budget does not count them.
 
-Four CloudWatch alarms report cost limits and Budget watcher failures: the daily cap, the Spend stop engaged, an unrecognised Budgets message, and Budget watcher errors. The [runbook](../RUNBOOK.md) says what each means and what to check first, [The Budget watcher](architecture.md#the-budget-watcher) draws them, and [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) sets the production values.
+Four CloudWatch alarms report cost limits and Budget watcher failures: the daily cap, the Spend stop engaged, an unrecognised Budgets message, and Budget watcher errors. The [runbook](../RUNBOOK.md) says what each means and what to check first, the diagram below draws them, and [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) sets the production values.
+
+AWS Budgets notifies the budget topic, which starts the Budget watcher Lambda.
+
+??? example "The Budget watcher"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+    graph TD
+        subgraph ing["AskHibaIngestionStack - owns the Corpus"]
+            OPS["SNS OpsAlerts"]
+            STATE["DynamoDB FreshnessTable - Spend stop item"]
+        end
+
+        subgraph ret["AskHibaRetrievalStack - answers"]
+            BRK["Lambda Budget watcher - its log group and errors feed 3 alarms"]
+            PROF["application inference profile - CDK copy of modelArn, tagged project=ask-hiba"]
+            BUDG["AWS Budgets monthly - user:project ask-hiba filter, 100 percent starts the Budget watcher"]
+            BSNS["SNS BudgetAlarmTopic - Budget watcher topic"]
+            DBUD["AWS Budgets daily - alert only, tag-scoped"]
+            ANOM["Cost Anomaly Detection - monitor and subscription, IMMEDIATE"]
+        end
+
+        PROF -.->|"model spend"| BUDG
+        BUDG --> BSNS --> BRK
+        BRK -->|"PutItem spend-stop<br/>only"| STATE
+        BRK -.->|"Spend stop set,<br/>unrecognised message,<br/>Budget watcher errors"| OPS
+        BUDG -.->|"50 and 80 percent,<br/>forecast 100 percent"| OPS
+        DBUD -.->|"100 percent"| OPS
+        ANOM -.->|"anomaly"| OPS
+    ```
 
 ### What the limits do not cover
 

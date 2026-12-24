@@ -2,7 +2,7 @@
 
 A requirement id is a theme and a number, such as ANS-3. Ids stay stable, and a new requirement takes the next free number in its theme. The last column names the kind of test, or "not checked yet". "Off by default" means the feature is built and tested but runs only after a deploy setting turns it on.
 
-The [configuration reference](../deploy/configuration-reference.md) and the [Sync reference](sync-reference.md#limits-and-trade-offs) give the values of limits and settings.
+The [configuration reference](../deploy/configuration-reference.md) and the [Sync lock, state file and limits](sync-lock-state-and-limits.md#limits-and-trade-offs) give the values of limits and settings.
 
 ## Answering
 
@@ -117,7 +117,7 @@ An evaluation set is a list of questions, each with the source that should answe
 | SPEED-5 | The API must throttle runaway traffic before it reaches a paid step. The limit is the API Gateway stage throttle. | The stage allows a fixed rate and burst below the reserved Lambda slots. A sudden parallel burst still reaches the Lambda and throttles there. | Architecture test of the question API |
 | SPEED-6 | The question Lambda must run at most 20 copies at a time. | The query Lambda has a reserved concurrency of 20. | Architecture test of the question API |
 | SPEED-7 | The index must suit low traffic at the lowest running cost. | S3 Vectors fits an internal tool of about 25 daily users. | not checked yet |
-| SPEED-8 | The system must handle a stated corpus size and throughput. | No target set. The company holds about 960 GitLab projects and 127 Confluence spaces, and [Sync reference](sync-reference.md#limits-on-the-sync-path-at-company-size) covers the sizing. | not checked yet |
+| SPEED-8 | The system must handle a stated corpus size and throughput. | No target set. The company holds about 960 GitLab projects and 127 Confluence spaces, and [Sync lock, state file and limits](sync-lock-state-and-limits.md#limits-on-the-sync-path-at-company-size) covers the sizing. | not checked yet |
 
 ## Reliability
 
@@ -141,9 +141,9 @@ An evaluation set is a list of questions, each with the source that should answe
 | OPS-7 | Every log group must keep its logs for a bounded time. | A test checks every explicit log group across the stacks. The CDK-provided handlers for asset uploads and dev auto-delete have no explicit log group. | Architecture test of observability |
 | OPS-8 | Each refusal must be logged with the steps that led to it. | The handler writes the recorded steps on refusals and answers. | Test of the answer policy |
 | OPS-9 | An operations dashboard must show the question metrics. | A CloudWatch dashboard shows the query metrics. | Architecture test of observability |
-| OPS-10 | Documented procedures must let a person start a sync by hand and roll back a deploy. | The operations page has the procedures "Start a sync by hand" and "Roll back". | not checked yet |
+| OPS-10 | Documented procedures must let a person start a sync by hand and roll back a deploy. | The operations pages have the procedures "Start a sync by hand" ([Operations](../operations.md#start-a-sync-by-hand)) and "Roll back" ([Roll back, recover and delete](../operations-change-and-recover.md#roll-back)). | not checked yet |
 | OPS-11 | A runbook must give each alarm its meaning and what to check or do first, and a list must say what can fail and what catches it. | The runbook has 1 row per alarm id. | Architecture test of the alarm names |
-| OPS-12 | A change to an index setting that cannot change in place must follow [a documented procedure](../operations.md#replace-the-knowledge-base-in-production) that runs in a maintenance window. | The procedure empties the index, destroys it and deploys it again. | not checked yet |
+| OPS-12 | A change to an index setting that cannot change in place must follow [a documented procedure](../operations-change-and-recover.md#replace-the-knowledge-base-in-production) that runs in a maintenance window. | The procedure empties the index, destroys it and deploys it again. | not checked yet |
 | OPS-13 | A new machine, a target account and a deployment must each have a check. | A toolchain script, a read-only account check and a quick check cover them in that order. | Test of the toolchain check script |
 | OPS-14 | A collection of 7 requests must let a person call the deployed API by hand. | The Bruno collection holds the 7 requests. | Test of the Bruno collection |
 | OPS-15 | Production must deploy only through CI, after a reviewed diff and a manual approval. Laptops deploy dev only. | The pipeline has 2 manual jobs, a review job that shows the diff and a deploy job. | Test of the production deploy guard |

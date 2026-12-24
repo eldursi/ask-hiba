@@ -25,7 +25,7 @@ Thumbs-down opens a short report. Select 1 category and add a comment, both opti
 
 ## When the chat cannot answer
 
-[Chat messages and when they show](chat-messages.md) says what each message means (including the [Daily question cap](../glossary.md#daily-question-cap)), what to do and which questions count against the cap.
+[Chat messages and when they show](chat-messages.md) says what each message means (including the [Daily question cap](../glossary.md#daily-question-cap)), what to do and which questions count against the cap. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the cap, the Spend stop and the monthly budget limit use, and [Chat widget](chat-widget.md) describes how the chat behaves.
 
 ??? example "Checks and guardrails that can refuse a question"
     <div role="region" aria-label="Each check can refuse the question; otherwise the answer returns with citations. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
@@ -52,4 +52,4 @@ HIBA answers only from the GitLab projects and Confluence spaces configured for 
 - It does not import attachments, such as PDF, Word or Excel files attached to a page.
 - It does not read images.
 
-If a page you expect is missing, ask the [Owner](../glossary.md#owner) whether its project or space is configured for import.
+If a page you expect is missing, ask the [Owner](../glossary.md#owner) whether its project or space is configured for import. [Publish, change or remove a page](journey-content-owner.md) says how a page reaches answers.

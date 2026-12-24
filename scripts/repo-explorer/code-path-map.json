@@ -72,7 +72,11 @@
           "anchor": "const logged = await writeAudit(auditLog, served);",
           "role": "definition"
         },
-        { "path": "src/compose.ts", "anchor": "answerPolicy: new AnswerPolicy(", "role": "definition" }
+        {
+          "path": "src/compose.ts",
+          "anchor": "answerPolicy: new AnswerPolicy(",
+          "role": "definition"
+        }
       ]
     },
     {
@@ -106,7 +110,7 @@
       "name": "Vector index (Amazon S3 Vectors)",
       "kind": "store",
       "layer": "Storage",
-      "lane": 0,
+      "lane": 1,
       "views": ["query", "sync"],
       "responsibility": "Amazon S3 Vectors stores the searchable vectors and the passage metadata that hybrid search uses.",
       "citations": [
@@ -479,6 +483,90 @@
         {
           "path": "infra/constructs/feedback-notify-construct.ts",
           "anchor": "const dlq = new Queue(this, 'Dlq', {",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "B28",
+      "name": "Acceptance Lambda (AWS Lambda)",
+      "kind": "service",
+      "layer": "Ingestion",
+      "lane": 0,
+      "views": ["sync"],
+      "responsibility": "AWS Lambda `IndexSourceAcceptFn` takes the source lock for an import, or moves it to the index workflow. Before it takes a held lock it reads the holder's workflow execution and Bedrock ingestion job.",
+      "citations": [
+        {
+          "path": "ingestion/handlers/accept-index-request.ts",
+          "anchor": "export const handleAcceptance = async (",
+          "role": "definition"
+        },
+        {
+          "path": "infra/constructs/index-machine.ts",
+          "anchor": "const acceptFn = ingestionFunction(this, 'AcceptFn', {",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "B29",
+      "name": "GitLab cleanup Lambda (AWS Lambda)",
+      "kind": "service",
+      "layer": "Ingestion",
+      "lane": 4,
+      "views": ["sync"],
+      "responsibility": "AWS Lambda removes the documents and state files of GitLab projects that are no longer configured. It checks the import owner on the source lock first.",
+      "citations": [
+        {
+          "path": "ingestion/handlers/cleanup-removed-content.ts",
+          "anchor": "const run = async (event: CleanupEvent, context: LambdaCall, env: Env) => {",
+          "role": "definition"
+        },
+        {
+          "path": "infra/ingestion-stack.ts",
+          "anchor": "cleanupFn: gitlabImport.cleanupFn,",
+          "role": "wiring"
+        }
+      ]
+    },
+    {
+      "id": "B30",
+      "name": "Confluence cleanup Lambda (AWS Lambda)",
+      "kind": "service",
+      "layer": "Ingestion",
+      "lane": 6,
+      "views": ["sync"],
+      "responsibility": "AWS Lambda removes the documents and state files of Confluence spaces that are no longer configured. It checks the import owner on the source lock first.",
+      "citations": [
+        {
+          "path": "ingestion/handlers/cleanup-removed-content.ts",
+          "anchor": "const run = async (event: CleanupEvent, context: LambdaCall, env: Env) => {",
+          "role": "definition"
+        },
+        {
+          "path": "infra/ingestion-stack.ts",
+          "anchor": "cleanupFn: confluenceImport.cleanupFn,",
+          "role": "wiring"
+        }
+      ]
+    },
+    {
+      "id": "B31",
+      "name": "Finalise Lambda (AWS Lambda)",
+      "kind": "service",
+      "layer": "Ingestion",
+      "lane": -1,
+      "views": ["sync"],
+      "responsibility": "AWS Lambda `IndexSourceFinaliseFn` ends the index workflow's work on a source: it commits the Last complete sync and releases the source lock, or only releases or keeps the lock.",
+      "citations": [
+        {
+          "path": "ingestion/handlers/finalise-index.ts",
+          "anchor": "export const finalise = async (",
+          "role": "definition"
+        },
+        {
+          "path": "infra/constructs/index-machine.ts",
+          "anchor": "const finaliseFn = ingestionFunction(this, 'FinaliseFn', {",
           "role": "definition"
         }
       ]
@@ -859,18 +947,22 @@
       "payload": "wiring · vector store",
       "detail": "The Knowledge Base storage configuration names `S3_VECTORS` and `indexArn`. AWS writes the vectors outside this repository; this is a static configuration link.",
       "citations": [
-        { "path": "infra/constructs/s3-vectors-kb-construct.ts", "anchor": "storageConfiguration: {", "role": "wiring" }
+        {
+          "path": "infra/constructs/s3-vectors-kb-construct.ts",
+          "anchor": "storageConfiguration: {",
+          "role": "wiring"
+        }
       ]
     },
     {
       "id": "E19",
-      "source": "B17",
+      "source": "B31",
       "target": "B9",
       "channel": "data",
       "wiring": false,
       "views": ["sync"],
       "payload": "last complete sync",
-      "detail": "The index workflow invokes its finalisation Lambda. A clean, complete job commits the source record and releases ownership in one transaction.",
+      "detail": "A clean, complete job commits the source record and releases ownership in one transaction.",
       "citations": [
         {
           "path": "ingestion/aws/source-lock.ts",
@@ -896,14 +988,9 @@
       "channel": "control",
       "wiring": false,
       "views": ["sync"],
-      "payload": "source lock",
-      "detail": "The import workflow takes the source lock through the acceptance Lambda. `MarkLockDraining` sets `draining` and `drainUntil` with an Amazon DynamoDB `updateItem`, and `ReleaseSourceLock` deletes the lock with `deleteItem`. Both writes need the import owner.",
+      "payload": "drain and release source lock",
+      "detail": "Two import workflow states write the source lock with native Amazon DynamoDB tasks, with no Lambda between. `MarkLockDraining` sets `draining` and `drainUntil` with an `updateItem`, and `ReleaseSourceLock` deletes the lock with `deleteItem`. Both writes need the import owner.",
       "citations": [
-        {
-          "path": "infra/constructs/import-machine.ts",
-          "anchor": "const acquire = LambdaInvoke.jsonata(this, 'AcquireSourceLock', {",
-          "role": "call / write"
-        },
         {
           "path": "infra/constructs/import-machine.ts",
           "anchor": "const markDraining = jsonataState(this, 'MarkLockDraining', {",
@@ -924,7 +1011,7 @@
       "wiring": false,
       "views": ["sync"],
       "payload": "read source lock",
-      "detail": "An importer call reads the source lock with a strongly consistent Amazon DynamoDB `GetCommand` before each write. The cleanup Lambda reads it the same way.",
+      "detail": "An importer call reads the source lock with a strongly consistent Amazon DynamoDB `GetCommand` before each write.",
       "citations": [
         {
           "path": "ingestion/aws/source-lock.ts",
@@ -1131,7 +1218,11 @@
       "payload": "Spend stop on",
       "detail": "Amazon DynamoDB `PutCommand` writes `pk=spend-stop`, `engaged=true`, `engagedAt` and `engagedBy`. The write runs only after the notification is recognised.",
       "citations": [
-        { "path": "infra/lambdas/budget-watcher/index.ts", "anchor": "await client.send(", "role": "call / write" },
+        {
+          "path": "infra/lambdas/budget-watcher/index.ts",
+          "anchor": "await client.send(",
+          "role": "call / write"
+        },
         {
           "path": "infra/lambdas/budget-watcher/index.ts",
           "anchor": "await setSpendStop(client, config.spendStop);",
@@ -1188,8 +1279,16 @@
       "payload": "wiring · ALARM / OK",
       "detail": "Amazon CloudWatch alarm and recovery actions target the shared ops alerts topic (Amazon SNS). This is declared managed notification wiring.",
       "citations": [
-        { "path": "infra/constructs/ops-alarm.ts", "anchor": "alarm.addAlarmAction(action);", "role": "wiring" },
-        { "path": "infra/constructs/ops-alarm.ts", "anchor": "alarm.addOkAction(action);", "role": "wiring" }
+        {
+          "path": "infra/constructs/ops-alarm.ts",
+          "anchor": "alarm.addAlarmAction(action);",
+          "role": "wiring"
+        },
+        {
+          "path": "infra/constructs/ops-alarm.ts",
+          "anchor": "alarm.addOkAction(action);",
+          "role": "wiring"
+        }
       ]
     },
     {
@@ -1272,6 +1371,189 @@
           "path": "infra/ingestion-stack.ts",
           "anchor": "this.opsTopic.addSubscription(new EmailSubscription(opsAlertEmail));",
           "role": "wiring"
+        }
+      ]
+    },
+    {
+      "id": "E39",
+      "source": "B11",
+      "target": "B28",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "acquire source lock",
+      "detail": "The first state of the import workflow, `AcquireSourceLock`, invokes the acceptance Lambda with the action `acquireImport` and the source name. The Lambda answers whether it took the lock.",
+      "citations": [
+        {
+          "path": "infra/constructs/import-machine.ts",
+          "anchor": "const acquire = LambdaInvoke.jsonata(this, 'AcquireSourceLock', {",
+          "role": "call / write"
+        }
+      ]
+    },
+    {
+      "id": "E40",
+      "source": "B17",
+      "target": "B28",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "accept index request",
+      "detail": "The first state of the index workflow, `AcceptIndexRequest`, invokes the acceptance Lambda with the action `acceptIndexRequest`, the index request and this execution.",
+      "citations": [
+        {
+          "path": "infra/constructs/index-machine.ts",
+          "anchor": "const accept = LambdaInvoke.jsonata(this, 'AcceptIndexRequest', {",
+          "role": "call / write"
+        }
+      ]
+    },
+    {
+      "id": "E41",
+      "source": "B28",
+      "target": "B9",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "take or move source lock",
+      "detail": "`acquireImport` writes the source lock for the import. When another holder's record is there, it first reads that holder's execution, and for an index holder its ingestion job. `takeOver` moves the record from the import to the IndexSource execution in 1 conditional write.",
+      "citations": [
+        {
+          "path": "ingestion/handlers/accept-index-request.ts",
+          "anchor": "const acquired = await lock.acquireImport(",
+          "role": "call / write"
+        },
+        {
+          "path": "ingestion/handlers/accept-index-request.ts",
+          "anchor": "await lock.takeOver(source, request.importId, parseExecution(event.execution), now);",
+          "role": "call / write"
+        },
+        {
+          "path": "ingestion/aws/source-lock.ts",
+          "anchor": "async takeOver(source: string, importId: string, execution: Execution, now: Date = new Date()): Promise<string> {",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "E42",
+      "source": "B17",
+      "target": "B31",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "finalise request",
+      "detail": "After the ingestion job ends, or when starting or reading it fails, the `FinaliseResult` state invokes the finalisation Lambda with the job result or error, the index request and this execution.",
+      "citations": [
+        {
+          "path": "infra/constructs/index-machine.ts",
+          "anchor": "const finalise = LambdaInvoke.jsonata(this, 'FinaliseResult', {",
+          "role": "call / write"
+        }
+      ]
+    },
+    {
+      "id": "E43",
+      "source": "B17",
+      "target": "B9",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "job id on source lock",
+      "detail": "The `SaveJobIdOnLock` state writes `indexJobId` on the source lock with a native Amazon DynamoDB `updateItem`, only while this index execution owns the lock.",
+      "citations": [
+        {
+          "path": "infra/constructs/index-machine.ts",
+          "anchor": "const recordJob = jsonataState(this, 'SaveJobIdOnLock', {",
+          "role": "call / write"
+        }
+      ]
+    },
+    {
+      "id": "E44",
+      "source": "B11",
+      "target": "B29",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "clean up removed content",
+      "detail": "After the import Map, `CleanupRemovedContent` invokes the source's cleanup Lambda with the `source` and the import owner. It invokes the Lambda again while the result is `more`.",
+      "citations": [
+        {
+          "path": "infra/constructs/import-machine.ts",
+          "anchor": "const cleanup = jsonataState(this, 'CleanupRemovedContent', {",
+          "role": "call / write"
+        },
+        {
+          "path": "infra/ingestion-stack.ts",
+          "anchor": "cleanupFn: gitlabImport.cleanupFn,",
+          "role": "wiring"
+        }
+      ]
+    },
+    {
+      "id": "E45",
+      "source": "B11",
+      "target": "B30",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "clean up removed content",
+      "detail": "After the import Map, `CleanupRemovedContent` invokes the source's cleanup Lambda with the `source` and the import owner. It invokes the Lambda again while the result is `more`.",
+      "citations": [
+        {
+          "path": "infra/constructs/import-machine.ts",
+          "anchor": "const cleanup = jsonataState(this, 'CleanupRemovedContent', {",
+          "role": "call / write"
+        },
+        {
+          "path": "infra/ingestion-stack.ts",
+          "anchor": "cleanupFn: confluenceImport.cleanupFn,",
+          "role": "wiring"
+        }
+      ]
+    },
+    {
+      "id": "E46",
+      "source": "B29",
+      "target": "B9",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "read source lock",
+      "detail": "The cleanup Lambda checks the import owner with a strongly consistent `GetCommand` read of the source lock before it starts, and again through `assertOwner` while it deletes.",
+      "citations": [
+        {
+          "path": "ingestion/handlers/cleanup-removed-content.ts",
+          "anchor": "await ownerCheck();",
+          "role": "check"
+        },
+        {
+          "path": "ingestion/aws/source-lock.ts",
+          "anchor": "new GetCommand({ TableName: this.tableName, Key: { pk }, ConsistentRead: true }),",
+          "role": "call"
+        }
+      ]
+    },
+    {
+      "id": "E47",
+      "source": "B30",
+      "target": "B9",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "read source lock",
+      "detail": "The cleanup Lambda checks the import owner with a strongly consistent `GetCommand` read of the source lock before it starts, and again through `assertOwner` while it deletes.",
+      "citations": [
+        {
+          "path": "ingestion/handlers/cleanup-removed-content.ts",
+          "anchor": "await ownerCheck();",
+          "role": "check"
+        },
+        {
+          "path": "ingestion/aws/source-lock.ts",
+          "anchor": "new GetCommand({ TableName: this.tableName, Key: { pk }, ConsistentRead: true }),",
+          "role": "call"
         }
       ]
     }

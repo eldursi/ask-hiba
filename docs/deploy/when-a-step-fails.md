@@ -38,9 +38,9 @@ Otherwise:
 
 ### Clear a failed stack
 
-The person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them.
+The person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them.
 
-The resources that each stack keeps are listed in [Delete the production stacks](../operations.md#delete-the-production-stacks).
+The resources that each stack keeps are listed in [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks).
 
 A second deploy fails while the Knowledge Base, its data sources and the audit log group exist, because their names are fixed. `ImportSource` and `IndexSource` also have fixed names, but the stack deletes them with itself, so they do not block a second deploy. The other kept resources get generated names, so a second deploy creates new ones beside the old ones. The fixed names are:
 
@@ -121,4 +121,4 @@ The feedback table stream starts the Pipe, the Pipe publishes to the `OpsAlerts`
 
 Stop and investigate, and do not continue, when the account, the Region, the stacks, the model ARN, the allowed origins, the configured sources or the diff differ from the reviewed values.
 
-To stop answering, use the [Spend stop](../operations.md#spend-stop). To roll back, follow [Roll back](../operations.md#roll-back). To delete production on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks); the `RETAIN` removal policy is not a backup. To pause ingestion first, follow [Stop the sync](../operations.md#stop-the-sync). Do not destroy production resources to recreate them.
+To stop answering, use the [Spend stop](../operations.md#spend-stop). To roll back, follow [Roll back](../operations-change-and-recover.md#roll-back). To delete production on purpose, follow [Delete the production stacks](../operations-change-and-recover.md#delete-the-production-stacks); the `RETAIN` removal policy is not a backup. To pause ingestion first, follow [Stop the sync](../operations.md#stop-the-sync). Do not destroy production resources to recreate them.

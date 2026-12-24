@@ -120,7 +120,7 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
 
    This read-only role does not hold the actions of the operations procedures that change the system (start a sync, set or clear the Spend stop, delete objects, stop the feedback emails, disable a schedule).
 
-3. Attach the managed policy `SyncNoRedrive` (created by `AskHibaIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
+3. Attach the managed policy `SyncNoRedrive` (created by `AskHibaIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-lock-state-and-limits.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
 
    ```bash
    aws cloudformation describe-stack-resources --region eu-west-1 --stack-name AskHibaIngestionStack \

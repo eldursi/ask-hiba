@@ -191,7 +191,7 @@ While the full-text field is building, the retriever falls back to vector search
 
 ### Q7.16 The embedding or the vector query fails
 
-When the embedding of the question, the list of numbers that stands for the question, or the vector query fails for another reason, the error goes through the same mapping from AWS errors to error kinds, and a missing index (`NotFoundException`) is `retrieval/permanent`. Users get 502 `retrieval/backend-unavailable`, `retrieval/permanent` or `retrieval/invalid-input` (a validation error). The fix is a [rollback](../operations.md#roll-back).
+When the embedding of the question, the list of numbers that stands for the question, or the vector query fails for another reason, the error goes through the same mapping from AWS errors to error kinds, and a missing index (`NotFoundException`) is `retrieval/permanent`. Users get 502 `retrieval/backend-unavailable`, `retrieval/permanent` or `retrieval/invalid-input` (a validation error). The fix is a [rollback](../operations-change-and-recover.md#roll-back).
 
 ### Q7.17 The conversation store or the follow-up rewrite fails
 

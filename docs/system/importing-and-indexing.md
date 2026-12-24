@@ -4,7 +4,7 @@ hide: [toc]
 
 # Importing and indexing
 
-In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. Each source has 1 [Source lock](../glossary.md#source-lock), held from the start of the import to the end of indexing ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)).
+In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. Each source has 1 [Source lock](../glossary.md#source-lock), held from the start of the import to the end of indexing ([The source lock and its recovery](sync-lock-state-and-limits.md#the-source-lock-and-its-recovery)).
 
 ??? example "Step through a sync"
 
@@ -60,7 +60,7 @@ In order to copy the changed documents of a source into the Corpus bucket while 
         end
     ```
 
-With the source locked, ImportSource starts one child execution, a separate Step Functions run, for each project or space, and a setting of each source caps how many children run at once. Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, until it answers `complete` or `failed`. A held-back document (one the importer did not write because it could not read it or its metadata was invalid) marks the result as partial. Any other answer, or an importer failure, makes the child report the scope as unsafe, because the call can still be writing ([ImportSource](sync-reference.md#importsource)).
+With the source locked, ImportSource starts one child execution, a separate Step Functions run, for each project or space, and a setting of each source caps how many children run at once. Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, until it answers `complete` or `failed`. A held-back document (one the importer did not write because it could not read it or its metadata was invalid) marks the result as partial. Any other answer, or an importer failure, makes the child report the scope as unsafe, because the call can still be writing ([ImportSource](sync-machines.md#importsource)).
 
 ??? example "A child execution for each project or space"
 
@@ -175,7 +175,7 @@ In order to let a large project or space span multiple Lambda calls, the importe
         end
     ```
 
-The write rules and held-back conditions are in [The state file of a scope](sync-reference.md#the-state-file-of-a-scope).
+The write rules and held-back conditions are in [The state file of a scope](sync-lock-state-and-limits.md#the-state-file-of-a-scope).
 
 ## How IndexSource indexes the source
 
@@ -191,7 +191,7 @@ The queue does not make the 2 sources take turns on the Knowledge Base. Bedrock 
 
 ### How the index run works
 
-In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. When the job ends, `FinaliseResult` decides the outcome ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)). Both sources share 1 Knowledge Base, so IndexSource retries a refused start ([IndexSource](sync-reference.md#indexsource)). The queue is described in [The index request queue](sync-reference.md#the-index-request-queue).
+In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. When the job ends, `FinaliseResult` decides the outcome ([The outcomes of FinaliseResult](sync-machines.md#the-outcomes-of-finaliseresult)). Both sources share 1 Knowledge Base, so IndexSource retries a refused start ([IndexSource](sync-machines.md#indexsource)). The queue is described in [The index request queue](sync-machines.md#the-index-request-queue).
 
 ??? example "The consumer starts IndexSource, which owns the source lock and runs the ingestion job"
 
