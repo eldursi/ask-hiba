@@ -29,13 +29,10 @@ const ALLOWED_ANYWHERE: readonly { text: string; reason: string }[] = [
   { text: 'the-rag-pipeline', reason: 'a heading anchor for the retrieval-augmented generation pipeline concept' },
 ];
 
-/** The production account still runs the legacy stacks until the cutover, so these pages must name them. */
+/** Only the cutover procedure and Status and risks name the legacy stacks. */
 const LEGACY_STACKS = ['RagDocsStack', 'RagRetrievalStack', 'RagIngestionStack'];
 const ALLOWED_IN_FILE: Record<string, readonly string[]> = {
   'docs/deploy/rename-cutover.md': [...LEGACY_STACKS, 'RagSystem/Query', 'RagCostControl'], // the procedure that deletes the legacy stacks
-  'docs/deployer-guide.md': LEGACY_STACKS, // tells the Deployer production still runs them
-  'docs/operations.md': [...LEGACY_STACKS, 'legacy `Rag` stacks'], // same; the sentence names the legacy stack prefix
-  'docs/adr/0028-aws-names-and-endpoint-discovery-use-ask-hiba.md': ['old `rag` route'], // says what the rename removed
   'tests/no-rag-names.test.ts': ['rag (request|upstream)', 'no old rag names', 'or rag log message'], // the narrower guard names the old log wording it bans
   'docs/when-you-change-something.md': ['old `rag` name forms'], // says what this test looks for
   'docs/system/status-and-risks.md': [...LEGACY_STACKS, 'rag-s3v-kb'], // open risk; the old dev Knowledge Base

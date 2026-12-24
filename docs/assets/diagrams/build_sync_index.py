@@ -41,7 +41,9 @@ for y, src in ((250, "gitlab"), (590, "confluence")):
     p.chip(530, y + 58, 220, 55, ["AcceptIndexRequest", "acceptance Lambda: moves", f"lock#{src} import# to index#"])
     p.chip(765, y + 58, 230, 55, ["StartIngestionJob", "Conflict, Quota, Throttling:", "retried 10 x, 60 s to 30 min"])
     p.chip(1010, y + 58, 240, 55, ["SaveJobIdOnLock", f"saves indexJobId on lock#{src}", "(DynamoDB updateItem)"])
-    p.chip(1010, y + 128, 240, 55, ["WaitJob 60 s, then GetJob", "until COMPLETE, FAILED or", "STOPPED; no poll limit"])
+    p.chip(1010, y + 128, 80, 55, ["WaitJob", "60 s, then", "GetJob"])
+    p.chip(1104, y + 128, 146, 55, ["GetJob", "until COMPLETE, FAILED,", "STOPPED; no poll limit"], size=11)
+    p.text(1010, y + 207, ["a transient GetJob error", "goes back to WaitJob"], size=11, color=MUTED, gap=13)
     p.chip(765, y + 128, 230, 55, ["CheckJobAndOutcome", "an ended job goes to", "FinaliseResult, then its outcome"])
     p.chip(530, y + 128, 220, 55, ["FinaliseResult", "Lambda: commit or release", "(outcomes: right panel)"])
     p.chip(530, y + 198, 220, 55, ["Done (Succeed)", "indexed, superseded or", "import incomplete"], fill="#EEF7EC", stroke=GREEN)
@@ -51,8 +53,10 @@ for y, src in ((250, "gitlab"), (590, "confluence")):
            size=11, color=MUTED, gap=13)
     p.arrow([(750, y + 85), (763, y + 85)], "control")
     p.arrow([(995, y + 85), (1008, y + 85)], "control")
-    p.arrow([(1130, y + 113), (1130, y + 126)], "control")
-    p.arrow([(1010, y + 155), (997, y + 155)], "control")
+    p.arrow([(1050, y + 113), (1050, y + 126)], "control")
+    p.arrow([(1090, y + 145), (1102, y + 145)], "control")
+    p.arrow([(1102, y + 167), (1092, y + 167)], "control")
+    p.arrow([(1227, y + 183), (1227, y + 191), (955, y + 191), (955, y + 185)], "control")
     p.arrow([(765, y + 148), (752, y + 148)], "control")
     p.arrow([(752, y + 165), (763, y + 165)], "control")
     p.arrow([(790, y + 183), (790, y + 190), (640, y + 190), (640, y + 196)], "control")
@@ -63,21 +67,21 @@ p.arrow([(340, 494), (340, 575), (640, 575), (640, 588)], "control")
 # Bedrock Knowledge Base.
 p.panel(1290, 158, 290, 744, "Indexing into Bedrock", "1 ingestion job per data source", tint="#E3F4D7", border="#7AA116")
 p.service("AmazonBedrock", 1302, 238, ["Amazon Bedrock", "Knowledge Base", "ask-hiba-docs"], size=48)
-p.text(1304, 316, ["1 active ingestion job per Knowledge", "Base (Service Quotas default 1,", "not adjustable)"],
+p.text(1304, 830, ["1 active ingestion job per Knowledge", "Base (Service Quotas default 1,", "not adjustable)"],
        size=11, weight="bold", gap=14)
 for y, prefix in ((366, "gitlab"), (426, "confluence")):
     p.box(1302, y, 266, 48, stroke="#7AA116", r=8)
     p.icon("AmazonSimpleStorageServiceBucketWithObjects", 1310, y + 8, 32)
     p.text(1350, y + 20, ["S3 data source", f"ask-hiba-docs-{prefix}-sem"], size=12, weight="first-bold", gap=16)
-p.service("AmazonSimpleStorageServiceBucketWithObjects", 1302, 500, ["Amazon S3 corpus", "bucket: reads gitlab/,", "confluence/"],
+p.service("AmazonSimpleStorageServiceBucketWithObjects", 1302, 580, ["Amazon S3 corpus", "bucket: reads gitlab/,", "confluence/"],
           size=40)
-p.text(1304, 590, ["SEMANTIC chunking: 512 tokens,", "buffer 1, breakpoint 95", "Embedding model from embeddingModelArn,",
+p.text(1304, 672, ["SEMANTIC chunking: 512 tokens,", "buffer 1, breakpoint 95", "Embedding model from embeddingModelArn,",
                    "Titan Text Embeddings V2 in dev, 1024"], size=11, gap=14)
-p.service("AmazonSimpleStorageServiceS3Vectors", 1302, 680, ["Amazon S3 Vectors", "vector index"], size=48)
-p.arrow([(1322, 474), (1322, 498)], "data")
-p.arrow([(1326, 650), (1326, 678)], "data", "embeddings", at=(1420, 664), anchor="start")
-p.arrow([(1260, 300), (1282, 300), (1282, 390), (1300, 390)], "control")
-p.arrow([(1260, 640), (1286, 640), (1286, 450), (1300, 450)], "control")
+p.service("AmazonSimpleStorageServiceS3Vectors", 1302, 750, ["Amazon S3 Vectors", "vector index"], size=48)
+p.arrow([(1322, 580), (1322, 562), (1500, 562), (1500, 476)], "data")
+p.arrow([(1326, 730), (1326, 748)], "data", "embeddings", at=(1420, 742), anchor="start")
+p.arrow([(1260, 300), (1282, 300), (1282, 390), (1300, 390)], "control", ["StartIngestionJob,", "GetIngestionJob"], at=(1297, 322), anchor="start")
+p.arrow([(1260, 640), (1286, 640), (1286, 450), (1300, 450)], "control", ["StartIngestionJob,", "GetIngestionJob"], at=(1297, 520), anchor="start")
 
 # FinaliseResult outcomes.
 p.panel(1600, 158, 270, 744, "FinaliseResult", "outcome, source lock, email")

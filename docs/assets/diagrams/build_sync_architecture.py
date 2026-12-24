@@ -103,7 +103,7 @@ icon("AWSCloudlogo", 24, 18, 60)
 out.append(f'<line x1="98" y1="22" x2="98" y2="80" stroke="{INK}" stroke-width="2"/>')
 text(116, 50, "Queue-Driven Document Sync for Amazon Bedrock Knowledge Base", size=31, weight="bold")
 text(116, 76, "Independent import and index executions per source; 1 shared queue; 1 Knowledge Base with 2 S3 data sources", size=16, color=MUTED)
-text(116, 97, "State names as in the synthesized ImportSource and IndexSource definitions (ADR-0022)", size=13, color=MUTED, weight="bold")
+text(116, 97, "State names as in the synthesized ImportSource and IndexSource definitions (ADR-0022). Schedules stay disabled until syncSchedulesEnabled is true.", size=13, color=MUTED, weight="bold")
 for i, (kind, label) in enumerate((("data", "Data flow"), ("control", "Control flow"), ("monitor", "Monitoring"))):
     y = 22 + i * 22
     color, dash, width = STYLES[kind]
@@ -129,9 +129,9 @@ panel(190, 158, 690, 700, "Phase 1 - Import configured content", "1 ImportSource
 for y, src, unit in ((250, "gitlab", "project"), (575, "confluence", "space")):
     name = "GitLab" if src == "gitlab" else "Confluence"
     icon("AmazonEventBridgeScheduler", 215, y + 30, 48)
-    text(239, y + 98, ["Schedule", src, "03:00, 12:00", "UTC; failed", "start: DLQ"], size=12, weight="first-bold", anchor="middle", gap=15)
+    text(239, y + 98, ["Schedule", src, "03:00, 12:00", "UTC; failed", "start: DLQ", "disabled until", "turned on"], size=12, weight="first-bold", anchor="middle", gap=15)
     execution(300, y, 570, 270, "ImportSource execution", f"source = {src}; same definition")
-    chip(306, y + 58, 130, 56, ["AcquireSourceLock", "Lambda: takes the", "lock or Skipped"], size=11)
+    chip(306, y + 58, 130, 62, ["AcquireSourceLock", "IndexSourceAcceptFn", "takes the lock", "or Skipped"], size=11)
     box(441, y + 58, 221, 190, fill="#FFF7FB", stroke=EXEC, r=8, width=1.4)
     text(451, y + 76, "ImportProjectsOrSpaces", size=13, weight="bold")
     text(451, y + 93, [f"Distributed Map, 1 child per {unit}", "concurrency setting, 1 to 40"], size=12, color=MUTED, gap=15)
@@ -142,14 +142,14 @@ for y, src, unit in ((250, "gitlab", "project"), (575, "confluence", "space")):
     icon("AWSLambda", 606, y + 116, 40)
     text(626, y + 172, [name, "importer", "Lambda"], size=11, weight="first-bold", anchor="middle", gap=13)
     text(451, y + 202, ["each CallImporter call resumes", "from the state file; repeats on", "more or retry; ends complete,", "failed or unsafe"], size=11, color=MUTED, gap=13)
-    chip(672, y + 58, 190, 40, ["CleanupRemovedContent", "Lambda; repeats on more"])
-    chip(672, y + 113, 190, 40, ["CheckCleanupAndResults", "choose the ending"])
-    chip(672, y + 168, 190, 40, ["SendIndexRequest", "to SQS; lock stays held"])
-    text(674, y + 220, ["drain 960 s, then release:", "unsafe child, CleanupDeferred,", "Map Run failed, cleanup error"], size=11, color=MUTED, gap=12)
+    chip(672, y + 58, 190, 50, ["CleanupRemovedContent", "Lambda; repeats on more;", "deletes documents and state"], size=11)
+    chip(672, y + 120, 190, 40, ["CheckCleanupAndResults", "choose the ending"])
+    chip(672, y + 170, 190, 38, ["SendIndexRequest", "to SQS; lock stays held"])
+    text(674, y + 221, ["drain 960 s, then release:", "unsafe child, CleanupDeferred,", "Map Run failed, cleanup error"], size=11, color=MUTED, gap=12)
     arrow([(436, y + 78), (439, y + 78)], "control")
     arrow([(662, y + 78), (670, y + 78)], "control")
-    arrow([(767, y + 98), (767, y + 111)], "control")
-    arrow([(767, y + 153), (767, y + 166)], "control")
+    arrow([(767, y + 108), (767, y + 118)], "control")
+    arrow([(767, y + 160), (767, y + 168)], "control")
     arrow([(263, y + 54), (298, y + 54)], "control")
 pill(640, 527, 236, "No cross-source barrier")
 
@@ -181,7 +181,7 @@ arrow([(1189, 468), (1189, 433)], "control")
 arrow([(1189, 566), (1189, 588)], "control")
 for y, src in ((250, "gitlab"), (575, "confluence")):
     execution(1280, y, 270, 275, "IndexSource execution", f"run {src}-<import id>")
-    chip(1290, y + 58, 250, 38, ["AcceptIndexRequest (Lambda)", "check request, move lock to index#"])
+    chip(1290, y + 58, 250, 38, ["AcceptIndexRequest", "IndexSourceAcceptFn: lock to index#"])
     chip(1290, y + 104, 250, 52, ["StartIngestionJob,", "SaveJobIdOnLock; busy: native retry", "10 x, to 30 min; then WaitJob, GetJob"])
     chip(1290, y + 162, 250, 52, ["FinaliseResult (Lambda)", "commit Last complete sync and", "release lock in 1 transaction"])
     text(1292, y + 228, ["commits only after a clean job and a", "complete import; else releases or keeps the lock"], size=11, color=MUTED, gap=13)
@@ -200,20 +200,30 @@ for y, prefix in ((360, "gitlab/"), (700, "confluence/")):
     box(1600, y, 240, 56, stroke="#7AA116", r=8)
     icon("AmazonSimpleStorageServiceBucketWithObjects", 1608, y + 10, 36)
     text(1652, y + 23, ["S3 data source", prefix], size=14, weight="bold", gap=17)
-service("AmazonSimpleStorageServiceS3Vectors", 1600, 505, ["Amazon S3 Vectors", "vector index"], size=48)
+box(1600, 446, 240, 78, stroke="#7AA116", r=8)
+icon("AmazonBedrock", 1608, 456, 36)
+text(1652, 470, ["Embedding model", "Titan Text Embeddings V2", "(embeddingModelArn)"], size=12, weight="first-bold", gap=15)
+service("AmazonSimpleStorageServiceS3Vectors", 1600, 580, ["Amazon S3 Vectors", "vector index"], size=48)
 
 # Control table.
-box(560, 870, 722, 84, stroke="#C925D1", width=2)
+box(560, 864, 722, 100, stroke="#C925D1", width=2)
 icon("AmazonDynamoDB", 572, 884)
 text(640, 892, ["Amazon DynamoDB FreshnessTable, per source: lock#<source> and source#<source>",
                 "Source lock: AcquireSourceLock takes; AcceptIndexRequest moves; FinaliseResult commits or releases",
+                "The importers and the cleanup Lambda read the lock (GetItem) before they write",
                 "Last complete sync and partial status: written with the release in 1 transaction"], size=13, weight="first-bold", gap=19)
+
+# The acceptance Lambda: 1 function behind AcquireSourceLock and AcceptIndexRequest.
+box(1580, 868, 282, 96, stroke="#ED7100", r=8, width=1.6)
+icon("AWSLambda", 1590, 880, 40)
+text(1640, 888, ["IndexSourceAcceptFn", "serves AcquireSourceLock and", "AcceptIndexRequest; reads ImportSource", "executions and Bedrock ingestion jobs", "to recover a lock"],
+     size=11, weight="first-bold", gap=14)
 
 # Observability band.
 box(190, 972, 1670, 120, fill="#FFF4EC", stroke="#F0A05A", width=2)
 text(210, 1014, "Observability", size=21, weight="bold")
 text(210, 1040, ["Failure emails, DLQs, timeouts and", "a silent Last complete sync metric"], size=14, color=MUTED, gap=18)
-service("AmazonCloudWatch", 560, 1002, ["Amazon CloudWatch", "logs; timeout, abort, queue and DLQ", "alarms; freshness per source"])
+service("AmazonCloudWatch", 560, 1002, ["Amazon CloudWatch", "logs; timeout, abort, queue and DLQ", "alarms; freshness per source;", "KbIngestionFailure (KB log delivery)"])
 service("AmazonSimpleNotificationService", 1180, 1002, ["Amazon SNS", "ops alerts to email"])
 
 # Data flow.
@@ -225,15 +235,16 @@ arrow([(885, 500), (908, 500)], "data")
 arrow([(885, 721), (885, 545), (908, 545)], "data")
 arrow([(1110, 313), (1125, 313), (1125, 243), (1575, 243), (1575, 400), (1598, 400)], "data")
 arrow([(1110, 721), (1125, 721), (1125, 855), (1575, 855), (1575, 742), (1598, 742)], "data")
-arrow([(1624, 416), (1624, 503)], "data", "embeddings", at=(1680, 470), anchor="start")
-arrow([(1624, 700), (1624, 555)], "data")
+arrow([(1624, 416), (1624, 444)], "data")
+arrow([(1624, 524), (1624, 578)], "data", "embeddings", at=(1680, 556), anchor="start")
+arrow([(1828, 700), (1828, 526)], "data")
 
 # Control flow between parts.
 arrow([(860, 438), (1132, 438), (1132, 494), (1163, 494)], "control")
 arrow([(860, 763), (1136, 763), (1136, 510), (1163, 510)], "control")
 arrow([(1540, 380), (1598, 380)], "control")
 arrow([(1540, 712), (1598, 712)], "control")
-arrow([(500, 858), (500, 912), (558, 912)], "control", ["acquire, mark draining,", "release"], at=(420, 890))
+arrow([(500, 858), (500, 912), (558, 912)], "control", ["acquire, mark draining,", "release; importers and", "cleanup read it"], at=(420, 884))
 arrow([(1420, 858), (1420, 912), (1284, 912)], "control", ["move, record job,", "commit or release"], at=(1352, 898))
 
 # Monitoring.

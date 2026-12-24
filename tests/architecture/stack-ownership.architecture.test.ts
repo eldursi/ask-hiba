@@ -10,7 +10,7 @@ import { importerProperties, synthIngestion, synthStacks } from '../support/synt
 const configuredTemplate = (): Template => synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' });
 
 // ARCHITECTURE TEST (author-owned): the two-stack split. IngestionStack owns the corpus,
-// the system state table, and the S3 Vectors Knowledge Base; RetrievalStack owns /query serving.
+// the FreshnessTable, and the S3 Vectors Knowledge Base; RetrievalStack owns /query serving.
 // Resources must never drift across the boundary.
 describe('architecture: stack ownership', () => {
   const { ingestionTemplate: template, retrievalTemplate } = synthStacks();
@@ -70,10 +70,10 @@ describe('architecture: stack ownership', () => {
     template.resourceCountIs('AWS::ApiGateway::RestApi', 0);
   });
 
-  // IngestionStack owns the system state table (source records, locks, the Spend stop and counters) and
+  // IngestionStack owns the FreshnessTable (source records, locks, the Spend stop and counters) and
   // the importers. The table lives here so the sync machines can write the last complete sync without
   // AskHibaIngestionStack depending on AskHibaRetrievalStack.
-  it('IngestionStack owns the system state table, the importers and the sync queues', () => {
+  it('IngestionStack owns the FreshnessTable, the importers and the sync queues', () => {
     template.resourceCountIs('AWS::DynamoDB::Table', 1);
     template.hasResourceProperties('AWS::DynamoDB::Table', {
       KeySchema: [{ AttributeName: 'pk', KeyType: 'HASH' }],

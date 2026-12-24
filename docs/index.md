@@ -24,7 +24,7 @@ HIBA answers employees' questions in Backstage from the GitLab Markdown and Conf
 
 <figure class="hiba-home-shot">
 <div class="hiba-home-shot-crop">
-<img src="assets/chat-messages/answer.png" alt="The HIBA chat in Backstage answering a question, with 1 cited source">
+<a href="assets/chat-messages/answer-crop.png"><img src="assets/chat-messages/answer-crop.png" alt="The HIBA chat in Backstage answering a question, with 1 cited source"></a>
 </div>
 <figcaption>The chat in Backstage. <a href="system/chat-messages.html">All chat messages</a></figcaption>
 </figure>
@@ -96,7 +96,7 @@ The [AWS architecture](system/architecture.md) explains where each part runs and
 
 ## Step through a question, a sync, an alarm or every file
 
-The offline [Repo explorer](system/repo-explorer.html) steps through a question, a sync, an alarm or any file.
+The offline [Repo explorer](system/repo-explorer.html) steps through a [question](system/repo-explorer.html#question), a [sync](system/repo-explorer.html#sync), an [alarm](system/repo-explorer.html#ops) or any [file](system/repo-explorer.html#repo).
 
 </div>
 

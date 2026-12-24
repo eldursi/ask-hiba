@@ -8,25 +8,33 @@ A question passes Backstage (the documentation website that hosts the chat) and 
 
 ### Before the Lambda (Backstage and API Gateway)
 
-Before a question reaches the query Lambda, the Backstage backend, the API Gateway stage throttle and the reserved concurrency of the Lambda can refuse it. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives each limit. Nothing in this part writes an audit record, because the Lambda did not run.
+Before a question reaches the query Lambda, the Backstage backend, the API Gateway stage throttle and the reserved concurrency of the Lambda can refuse it. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives each limit. Nothing in this part writes an audit record, because the Lambda did not run. [Ask a question in the repo explorer](repo-explorer.html#question) shows the layers a question passes.
 
 ??? example "A question before the Lambda"
 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 30}}}%%
     flowchart TD
-      R(["Reader asks a question in Backstage"]) --> B["Backstage backend: a limit is hit?"]
+      R(["Reader asks a question in Backstage"]) --> A["Backstage backend: signed in?"]
+      A -- no --> A1["401 or 403 sign-in refused"]
+      A -- yes --> B["Backstage backend: a limit is hit?"]
       B -- yes --> B1["429 request/rate-limited"]
       B -- no --> G["API Gateway: stage throttle hit?"]
       G -- yes --> G1["429 request/rate-limited"]
       G -- no --> L["Query Lambda: all reserved slots busy?"]
       L -- yes --> L1["API Gateway 500. Backstage retries once, then 503 request/rate-limited"]
       L -- no --> IN(["The query Lambda runs: next diagram"])
+      L -. API unreachable .-> U1["502 serving/unexpected"]
+      L -. "plugin deadline passes: only when askHiba.timeoutMs is below 35 s" .-> U2["504 answering/timeout"]
       classDef busy stroke:#b7791f,stroke-width:3px
+      classDef broken stroke:#c53030,stroke-width:3px
       classDef ok stroke:#2f855a,stroke-width:3px
-      class B1,G1,L1 busy
+      class A1,B1,G1,L1 busy
+      class U1,U2 broken
       class IN ok
     ```
+
+    The border colour gives the outcome class: amber is a refusal by a sign-in check or a limit, red is a fault, and green is the start of the Lambda path. By default the chat client stops waiting after 35 seconds, before the plugin deadline, and shows `timeout` ([Q1.1](failure-modes-question-path.md#q1-client)).
 
 ### Inside the Lambda
 
@@ -50,8 +58,8 @@ The diagram shows where each step of [the question path](answering.md#the-questi
         C["Cost guard: daily cap reached?"]
         C -- yes --> C1["429 cost/over-cap"]
         C -- no --> GN
-        GN["Generation: timeout or backend error?"]
-        GN -- yes --> GN1["504 answering/timeout, or 502 retrieval/* or generation/*"]
+        GN["Generation: search, Rerank or model call fails?"]
+        GN -- yes --> GN1["502 retrieval/* or generation/*"]
         GN -- no --> GB
         GB["Guardrail blocked the question?"]
         GB -- yes --> GB1["200 refused, guardrail block"]
@@ -63,10 +71,12 @@ The diagram shows where each step of [the question path](answering.md#the-questi
         P2 --> SV
         SV["Conversation save: skipped once the deadline has passed"]
       end
+      DL -. deadline passes at any step .-> T1["504 answering/timeout"]
       K1 --> A
       C1 --> A
       GN1 --> A
-      GB1 --> A
+      GB1 --> SV
+      T1 --> A
       SV --> A
       A["Audit record written? Every routed outcome"]
       A -- no --> A1["502 audit/backend-unavailable"]
@@ -80,15 +90,15 @@ The diagram shows where each step of [the question path](answering.md#the-questi
       class E1 rejected
       class K1,C1 paused
       class GB1,P1 refused
-      class GN1,A1 broken
+      class GN1,T1,A1 broken
       class OK,P2 ok
     ```
 
-    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a system state table failure in the cost guard (502), a Grounding check failure (502), and an unexpected exception (502).
+    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a `FreshnessTable` failure in the cost guard (502), a Grounding check failure (502), and an unexpected exception (502).
 
 ### What each failure returns
 
-To find which status and error name a failure returns, look up the stop in this table. Each link opens the failure id (`Q1` to `Q9`) on the [question path failures](failure-modes-question-path.md) page; [Failure ids, table columns and severity](#failure-ids-table-columns-and-severity) explains the id scheme. The column `kind` holds the error name, and "(client)" means the browser client sets that kind because the response body has no `error` field.
+To find which status and error name a failure returns, look up the stop in this table. Each link opens the failure id (`Q1` to `Q9`; some numbers are unused, for example there is no `Q6`) on the [question path failures](failure-modes-question-path.md) page; [Failure ids, table columns and severity](#failure-ids-table-columns-and-severity) explains the id scheme. The column `kind` holds the error name, and "(client)" means the browser client sets that kind, because the failure has no response body with an `error` field.
 
 | Where it stops (row) | Trigger | HTTP | `kind` |
 |---|---|---|---|
@@ -105,18 +115,19 @@ To find which status and error name a failure returns, look up the stop in this 
 | API entry ([Q3.3 to Q3.4](failure-modes-question-path.md#q3-api-entry)) | Bad JSON, empty or over-long text | 400 | `request/malformed` |
 | Cost guard ([Q5.2](failure-modes-question-path.md#q5-cost-guard)) | Spend stop set | 429 | `cost/spend-stop` |
 | Cost guard ([Q5.1](failure-modes-question-path.md#q5-cost-guard)) | Daily cap reached | 429 | `cost/over-cap` |
-| Cost guard ([Q5.3](failure-modes-question-path.md#q5-cost-guard)) | The system state table call fails | 502 | `cost/backend-unavailable` |
+| Cost guard ([Q5.3](failure-modes-question-path.md#q5-cost-guard)) | `FreshnessTable` call fails | 502 | `cost/backend-unavailable` |
 | Generation ([Q7.3](failure-modes-question-path.md#q7-generation)) | The request deadline passes | 504 | `answering/timeout` |
 | Generation ([Q7](failure-modes-question-path.md#q7-generation)) | Malformed request | 502 | `retrieval/invalid-input` or `generation/invalid-input` |
-| Generation ([Q7.1, Q7.2](failure-modes-question-path.md#q7-generation)) | Legacy model, wrong vector index, throttle | 502 | `retrieval/*` (search, Rerank) or `generation/*` (model call), `permanent` or `backend-unavailable` |
+| Generation ([Q7.1, Q7.2, Q7.9](failure-modes-question-path.md#q7-generation)) | Legacy model, wrong vector index, throttle, Rerank failure | 502 | `retrieval/*` (search, Rerank) or `generation/*` (model call), `permanent` or `backend-unavailable` |
+| Generation ([Q7.5](failure-modes-question-path.md#q7-generation)) | Converse returns no answer text | 502 | `generation/backend-unavailable` |
 | Generation ([Q7.6](failure-modes-question-path.md#q7-generation)) | The guardrail blocks the question | 200, `refused: true` | none |
 | Answer policy ([Q7.4](failure-modes-question-path.md#q7-generation), [Q8.3](failure-modes-question-path.md#q8-answer-policy)) | No evidence, not grounded, or a non-answer | 200, `refused: true` | none |
 | Answer policy ([Q8.1](failure-modes-question-path.md#q8-answer-policy)) | The grounding guardrail fails | 502 | `grounding/backend-unavailable` |
 | Audit ([Q9.1](failure-modes-question-path.md#q9-audit)) | The audit write fails for an answered request | 502 | `audit/backend-unavailable` |
 | Serving | An unexpected exception | 502 | `serving/unexpected` |
-| Client ([Q1.1](failure-modes-question-path.md#q1-client)) | No response before the client deadline | none | `timeout` |
-| Client ([Q1.1](failure-modes-question-path.md#q1-client)) | Network or CORS failure | none | `network_error` |
-| Client ([Q1.2](failure-modes-question-path.md#q1-client)) | A 429, 502, 503 or 504 with a JSON body that has no `error`: the API Gateway request limit, or a gateway error or timeout. A body that is not JSON gives `network_error` | 429, 502, 503, 504 | `busy` (client) |
+| Client ([Q1.1](failure-modes-question-path.md#q1-client)) | No response before the client deadline | none | `timeout` (client) |
+| Client ([Q1.1](failure-modes-question-path.md#q1-client)) | Network or CORS failure | none | `network_error` (client) |
+| Client ([Q1.2](failure-modes-question-path.md#q1-client)) | A 429, 502, 503 or 504 with a JSON body that has no `error`: a throttle, a gateway error or a timeout. A body that is not JSON gives `network_error` | 429, 502, 503, 504 | `busy` (client) |
 | Client ([Q1.2](failure-modes-question-path.md#q1-client)) | Another status the chat does not expect, with no message, such as a 500 | that status | `unknown_error` (client) |
 | Client | The user selects Stop while the question runs | none | `cancelled` (client) |
 
@@ -124,7 +135,7 @@ To see the title and the text that the reader sees for each `kind`, read the [ch
 
 ## Failure ids, table columns and severity
 
-In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. The failures of a deploy are on the deploy pages, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
+In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. The Q failures are on the [question path failures](failure-modes-question-path.md) page, the D failures are on the [document path failures](failure-modes-document-path.md) page, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
 
 Each failure is a short paragraph that says what breaks, what the code does next and what users see. A table at the end of each stage (a numbered group of failures, such as Q5) then gives one row for each failure, with these columns:
 
@@ -132,9 +143,9 @@ Each failure is a short paragraph that says what breaks, what the code does next
 |---|---|
 | Row | The id of the failure. |
 | Users see | What users see when the failure happens. Only some tables have this column. |
-| Reported by | The alarm or the email that reports the failure. "Nothing" means that no alarm and no email reports it. Alarm names are the logical ids in the [alarm table](../RUNBOOK.md#alarm-names-periods-and-alert-emails), so a search there finds what to check or do first. The console name starts with the stack name. |
+| Reported by | The alarm or the email that reports the failure. "Nothing" means that no alarm and no email reports it. Alarm names are the logical ids in the [alarm table](../RUNBOOK.md#alarm-names-periods-and-alert-emails), so a search there finds what to check or do first, and [Ops and alarms in the repo explorer](repo-explorer.html#ops) shows the paths. The console name starts with the stack name. |
 | Probe | A command or fixture that shows the failure on the dev deployment. `R<n>` is a recipe on the [probe recipes](../probe-recipes.md) page. |
-| Gap | A risk that nothing covers yet. Its type is `test missing`, `alarm missing`, `pre-deploy check missing`, `doc` or `design`, and it also names a severity and the decision that would close it. |
+| Gap | A risk that nothing covers yet. Its type is `test missing`, `alarm missing`, `pre-deploy check missing`, `doc` or `design`, or a short verdict such as Deliberate, Accepted or Documented, and it can also name a severity and the decision that would close it. |
 
 In an alarm name, `<Source>` stands for `GitLab` or `Confluence`, and `<source>` for `gitlab` or `confluence`. "Goes into alarm" means that an alarm changes to the ALARM state and emails the ops address. "(inferred)" marks a conclusion from code or AWS documentation that nobody has observed yet.
 
@@ -205,13 +216,13 @@ The invocation log holds full prompts and answers before the guardrail masks the
 | S2 | `ObservabilityCapReachedAlarm` (Q5.1) | R1 (100-question burst) | Design, High: any caller can consume the shared daily cap |
 | S3 | Nothing | R9 | Documented |
 | S4 | Nothing | Commit a test page with an instruction sentence, then ask a question that retrieves it | Design, Medium: the Evaluation set has no prompt-injection cases |
-| S5 | Nothing | Restrict a test page for a group but not for the service account, run R5, and ask about it | Design, Medium: a process control on the service account's access |
+| S5 | Nothing | Restrict a test page for a group but not for the service account, run a sync of that source, and ask about it | Design, Medium: a process control on the service account's access |
 | S6 | Nothing | `curl` `/feedback` with a made-up `traceId` | Design, Low: the Owner approves each Evaluation set case |
 | S7 | Nothing | none | Low |
 | S8 | Nothing | `aws logs tail /ask-hiba/audit-retrieval` | Design, Low |
 | S9 | The Budget watcher declines | R3 with a wrong `TopicArn` | none |
 | S10 | Nothing | Ask once, then send the returned `sessionId` from a second client | Design, Low: an accepted risk to confirm |
-| S11 | Nothing | Deploy dev with the flag and read 1 record | Design, Medium: off in dev. The Owner names who may hold `logs:Unmask` (data-flow inventory). |
+| S11 | Nothing | Deploy dev with the flag and read 1 record | Design, Medium: off by default. The Owner names who may hold `logs:Unmask` (data-flow inventory). |
 
 ## Operations
 
@@ -225,7 +236,7 @@ The freshness alarm treats missing data as breaching, so it stays in ALARM until
 
 ### O3 Alarm thresholds do not fit the traffic
 
-The 5xx alarm of the API and the errors alarm of the query Lambda need 5 errors in 5 min, and the refusals alarm needs a count of refusals within a window (`refusalAlarmCount` refusals in `refusalAlarmMinutes` minutes). At the dev cap, the 5xx alarms rarely go into alarm. The refusals alarm does not depend on the number of answered questions, so it can go into alarm at any cap, while the 5xx thresholds still need 5 errors in 5 min (inferred). As a result, a slow trickle of server errors goes unseen. Each of 4 error kinds has its own alarm on 1 audit record: the daily cap (Q5.1), the permanent errors (Q7.1), the grounding failure (Q8.1, Q8.2) and the failed audit write (Q3.6, Q9.1).
+The 5xx alarm of the API and the errors alarm of the query Lambda need 5 errors in 5 min, and the refusals alarm needs a count of refusals within a window (`refusalAlarmCount` refusals in `refusalAlarmMinutes` minutes). At the dev cap, the 5xx alarms rarely go into alarm. The refusals alarm does not depend on the number of answered questions, so it can go into alarm at any cap, while the 5xx thresholds still need 5 errors in 5 min (inferred). As a result, a slow trickle of server errors goes unseen. Each of 3 error kinds has its own alarm on 1 audit record: the daily cap (Q5.1), the permanent errors (Q7.1) and the grounding failure (Q8.1, Q8.2). The failed audit write (Q3.6, Q9.1) has its own alarm on 1 `audit-delivery-failed` log line, because no audit record exists for it.
 
 ### O5 The Spend stop is cleared by hand
 
@@ -233,7 +244,7 @@ Answering stays off until a person with DynamoDB write rights clears the Spend s
 
 ### O6 A vector index in `CLASSIC` mode breaks hybrid search
 
-A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation has no index-mode property, so production review refuses an index that is not `ENHANCED`, and a first deploy only warns because no index exists yet. The fix is `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`; the [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) has the steps.
+A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation has no index-mode property, so production review refuses an index that is not `ENHANCED`, and a first deploy only warns because no index exists yet. The fix is `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`; a CLI too old to have the command answers `invalid choice` (the CI pipeline pins 2.44.5); the [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) has the steps.
 
 ### O8 The feedback email Pipe fails
 

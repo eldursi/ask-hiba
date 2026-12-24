@@ -1,6 +1,10 @@
+---
+hide: [toc]
+---
+
 # Alarms
 
-In order to respond to an alarm email, find its id in the table below and do what the row says first. Each link leads to the steps for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns, and [Operations](operations.md) holds the procedures.
+In order to respond to an alarm email, find its id in the table below and do what the row says first. Each link leads to the steps for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns, and [Operations](operations.md) holds the procedures. The [repo explorer](system/repo-explorer.html#ops) shows how alarms, feedback and cost reach the alert inbox.
 
 | Alarm | Meaning | What to check or do first |
 |---|---|---|
@@ -44,6 +48,10 @@ In the AWS console, search for the id that the alarm email shows. The console na
 Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. An alarm returns to `OK` after 1 quiet period of its own length. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
 
 Every alarm goes to the shared `OpsAlerts` topic in `AskHibaIngestionStack`, which sends alert emails through SNS. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
+
+??? example "Step through the alert paths"
+
+    <div class="hiba-player" data-player="ops"></div>
 
 The names below are the production names. A dev branch copy adds the branch suffix to every fixed name (`AskHibaIngestionStack-<suffix>-import-source`, `/ask-hiba/audit-retrieval-<suffix>`). The step functions have fixed console names; the others contain the CDK ids plus generated parts:
 

@@ -24,7 +24,7 @@ p.cloud(170, 112, 1712, 1023)
 # Entry.
 p.panel(190, 158, 300, 744, "Entry", "1 API, 1 query Lambda")
 p.icon("AmazonAPIGateway", 205, 245, 44)
-p.text(259, 260, ["Amazon API Gateway", "REST, REGIONAL, stage prod", "POST /query, POST /feedback", "3 req/s, burst 10"],
+p.text(259, 260, ["Amazon API Gateway", "REST, REGIONAL, stage prod", "POST /query, POST /feedback", "3 req/s, burst 10", "GET /docs: docsSite=true only"],
        size=13, weight="first-bold", gap=16)
 p.chip(205, 400, 272, 118, ["API access (ADR-0020)", "Public endpoint", "No credential check", "Authentication: separate ticket", "Backstage retains host sign-in"])
 p.icon("AWSLambda", 205, 550, 44)
@@ -46,10 +46,11 @@ A = [(245, 62, ["1  API entry checks", "origin, content type, body"]),
 B = [(245, 108, ["5  Generate (ConverseGeneration)", "follow-up: Converse rewrites the question",
                  "InvokeModel: the question embedding", "S3 Vectors QueryVectors: hybrid, 100 candidates",
                  "optional Rerank in eu-central-1 keeps 20", "Converse with the input-output guardrail"]),
-     (367, 78, ["6  Answer policy: AnswerPolicy.finalise", "the 1 grounding check: ApplyGuardrail on",
-                "source, query and answer; optional", "Non-answer check (Converse)"]),
-     (459, 47, ["7  Record the turn", "ConversationTable: put the turn"]),
-     (520, 62, ["8  Audit record", "CloudWatch Logs /ask-hiba/audit-retrieval,", "30 days; a failed write returns 502"])]
+     (367, 94, ["6  Answer policy: AnswerPolicy.finalise", "first: no resolvable citation, refuse",
+                "the 1 grounding check: ApplyGuardrail on", "source, query and answer; optional",
+                "Non-answer check (Converse)"]),
+     (475, 47, ["7  Record the turn", "ConversationTable: put the turn"]),
+     (536, 62, ["8  Audit record", "CloudWatch Logs /ask-hiba/audit-retrieval,", "30 days; a failed write returns 502"])]
 for y, h, lines in A:
     p.chip(525, y, 320, h, lines)
 for y, h, lines in B:
@@ -59,15 +60,15 @@ for (y1, h1, _), (y2, _, _) in zip(A, A[1:]):
 for (y1, h1, _), (y2, _, _) in zip(B, B[1:]):
     p.arrow([(1050, y1 + h1), (1050, y2 - 2)], "control")
 p.arrow([(845, 496), (862, 496), (862, 280), (878, 280)], "control")
-p.chip(880, 596, 340, 62, ["Response", "answer, citations, index status", "(stale, partial), session id"], fill="#EEF7EC", stroke=GREEN)
-p.arrow([(1050, 582), (1050, 594)], "control")
+p.chip(880, 612, 340, 62, ["Response", "answer, citations, index status", "(stale, partial), session id"], fill="#EEF7EC", stroke=GREEN)
+p.arrow([(1050, 598), (1050, 610)], "control")
 p.text(555, 640, ["A refusal (cap reached, Spend stop, no grounded", "answer) ends the steps early with its own status."],
        size=11, color=MUTED, gap=13)
 # Feedback path.
 p.text(525, 712, "Feedback", size=15, weight="bold")
 p.chip(525, 726, 210, 62, ["POST /feedback", "QueryFn puts 1 verdict in", "FeedbackTable (TTL 30 days)"])
 p.chip(750, 726, 200, 62, ["FeedbackTable stream", "new image", "feeds the Pipe"])
-p.chip(965, 726, 255, 62, ["EventBridge Pipe", "1 email per report", "thumbs-down only, no daily cap"])
+p.chip(965, 726, 255, 78, ["EventBridge Pipe", "1 email per report", "thumbs-down only, no daily cap", "failed events: FeedbackNotifyDlq, alarm"])
 p.arrow([(735, 757), (748, 757)], "control")
 p.arrow([(950, 757), (963, 757)], "control")
 p.text(650, 830, ["The feedback email is a thumbs-down notice to the Owner.", "It never changes an answer."], size=11,
@@ -96,12 +97,12 @@ p.pill(1580, 540, 280, "1 answer check: finalise")
 
 p.icon("AmazonDynamoDB", 1264, 622, 40)
 p.text(1314, 648, "Amazon DynamoDB tables", size=15, weight="bold")
-TABLES = ((1264, 676, ["FreshnessTable", "Spend stop, day counter,", "last syncs, sync locks"]),
+TABLES = ((1264, 676, ["FreshnessTable (ingestion stack)", "Spend stop, day counter,", "last syncs, sync locks"]),
           (1567, 676, ["ConversationTable", "the last 6 turns of a session,", "TTL 24 h after the last turn"]),
           (1264, 750, ["FeedbackTable", "verdicts, TTL 30 days, stream"]))
 for x, y, lines in TABLES:
     p.chip(x, y, 290, 62 if len(lines) == 3 else 47, lines, stroke="#C925D1")
-p.arrow([(540, 520), (540, 668), (1240, 668), (1240, 707), (1262, 707)], "data", "steps 2 to 4 and 7", at=(960, 668))
+p.arrow([(540, 520), (540, 692), (1240, 692), (1240, 707), (1262, 707)], "data", "steps 2 to 4 and 7", at=(960, 697))
 p.arrow([(630, 788), (630, 880), (1240, 880), (1240, 773), (1262, 773)], "data", "verdict", at=(960, 880))
 
 # Observability and cost band.
@@ -111,12 +112,11 @@ p.text(210, 1074, ["Alarms, budgets and", "the feedback email"], size=14, color=
 p.service("AmazonCloudWatch", 470, 1036, ["Amazon CloudWatch", "14 alarms: 4 QueryApi, 6 Observability,",
                                           "FeedbackNotifyDlq, 3 cost"])
 p.text(930, 1040, ["AWS Budgets: monthly 100 % actual sends to", "BudgetAlarmTopic; the Budget watcher Lambda",
-                   "sets the Spend stop in FreshnessTable;", "other budget notices go to OpsAlerts"], size=13, gap=17)
+                   "sets the Spend stop in FreshnessTable;", "other budget notices, the daily budget and Cost", "Anomaly Detection alerts go to OpsAlerts"], size=13, gap=17)
 p.service("AmazonSimpleNotificationService", 1450, 1036, ["Amazon SNS OpsAlerts", "email to the Owner"])
 p.arrow([(1260, 1060), (1448, 1060)], "monitor", "alarm actions", at=(1355, 1065))
 p.arrow([(1100, 804), (1100, 1000), (1478, 1000), (1478, 1034)], "monitor", "thumbs-down email",
         at=(1560, 995))
-p.arrow([(1050, 582), (1050, 590)], "control")
 
 p.save("answer-generation", "Answer generation on AWS: the Backstage plugin calls API Gateway; 1 query Lambda run checks "
        "freshness, the cost guard, and the conversation, then searches S3 Vectors, calls Converse "

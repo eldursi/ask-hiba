@@ -4,11 +4,13 @@ To follow a sync in the order it happens, with the actor of each step, read [Imp
 
 ## The parts of the sync
 
+The [Sync view](repo-explorer.html#sync) of the repo explorer steps through a sync.
+
 A sync relies on these parts:
 
 - ImportSource is the AWS Step Functions state machine, the AWS service that runs workflows as a set of states, that copies the changed documents of one source into S3. It has 15 states. For each project or space it starts a child execution, which runs a child state machine with 5 states; the ImportSource run that starts the children is the parent execution.
 - IndexSource is the state machine that indexes one source in the Knowledge Base and records its last complete sync. It has 10 states.
-- The source lock is one item per source in the system state table (`FreshnessTable`), the DynamoDB table of the system. It names its owner, and only the owner writes the documents of the source or indexes them.
+- The source lock is one item per source in `FreshnessTable`, the DynamoDB table of the system. It names its owner, and only the owner writes the documents of the source or indexes them.
 - An index request is the message, in Amazon SQS (the AWS message queue service), that ImportSource sends after a usable import, an import that finished without an unsafe result and without deferred cleanup. It has 5 keys.
 
 The sync parts exist only when at least one GitLab project or Confluence space is configured for import. The reason each import ends with a queued index request is in [the ADR on queued index requests](../adr/0022-each-source-import-ends-with-a-queued-index-request.md).
@@ -48,6 +50,8 @@ Each source has its own schedule, ImportSource execution, importer and cleanup L
         SFI["Step Functions IndexSource - 1 run per index request, timeout"]
         FIN["Lambda FinaliseResult - commit or release, 30 s"]
         KB["Bedrock Knowledge Base - 1 data source per prefix"]
+        DDB["DynamoDB FreshnessTable - Source lock and last complete sync"]
+        SNS["SNS OpsAlerts - 1 email per failed run"]
 
         SCHG -->|"start"| SFG
         SCHC -->|"start"| SFC
@@ -61,6 +65,14 @@ Each source has its own schedule, ImportSource execution, importer and cleanup L
         SFI -->|"AcceptIndexRequest"| ACC
         SFI -->|"StartIngestionJob,<br/>poll"| KB
         SFI -->|"FinaliseResult"| FIN
+        SFG -->|"MarkLockDraining,<br/>ReleaseSourceLock"| DDB
+        SFC --> DDB
+        ACC -->|"lock writes"| DDB
+        SFI -->|"SaveJobIdOnLock"| DDB
+        FIN -->|"commit or release"| DDB
+        SFG -.->|"import failed"| SNS
+        SFC -.-> SNS
+        SFI -.->|"index failed"| SNS
     ```
 
 ### What the importers and the Knowledge Base use
@@ -205,6 +217,8 @@ If the draining mark itself fails, the execution does not drain or release: it s
       CL -.error.-> MD
       SR -.send failed after 3 retries.-> RL
       MD -.error - no wait, no release,<br/>lock kept to expiry plus the drain.-> NF
+      RL -.error - the email adds it,<br/>the lock may stay held.-> NF
+      NF -.send failed.-> IF
     ```
 
 ??? example "The ImportSource child execution"
@@ -302,7 +316,7 @@ When the lock is kept, the next scheduled `AcquireSourceLock` takes it back ([Th
 | The same, but a newer import is already recorded | `superseded` | released | no | `Done` |
 | Job COMPLETE, 0 failed documents, import incomplete | `released`, `importIncomplete` | released | no | `Done` |
 | Job FAILED or STOPPED | `released`, `jobFailed` | released | yes | `IndexFailed` |
-| Job COMPLETE with failed documents | `released`, `documentsFailed` | released | yes | `IndexFailed` |
+| Job COMPLETE with failed documents, or with no failed-document count | `released`, `documentsFailed` | released | yes | `IndexFailed` |
 | Definitive start error, no active job on this source's data source | `released`, `startRejected` | released | yes | `IndexFailed` |
 | Definitive start error, a job is active on this data source | `retained`, `activeJob` | kept | yes | `IndexFailed` |
 | Uncertain start error | `retained`, `uncertainStart` | kept | yes | `IndexFailed` |
@@ -338,13 +352,13 @@ Recovery is one conditional write that names the exact lock it inspected, so whe
       Free --> Import: AcquireSourceLock
       Import --> Index: AcceptIndexRequest
       Import --> Draining: MarkLockDraining, an importer call may still run
-      Import --> Free: ReleaseSourceLock at once, invalid or all-unreadable result, or send failed
+      Import --> Free: ReleaseSourceLock at once, invalid or all-unreadable result, send failed, or an AcquireSourceLock Lambda error
       Draining --> Free: ReleaseSourceLock after 960 s
       Index --> Free: FinaliseResult commits or releases
       Index --> Index: outcome unknown, lock kept, 1 email
-      Import --> Import: a new run takes over after expiry plus 960 s
-      Draining --> Import: a new run takes over after drainUntil
-      Index --> Import: a new run takes over, no active job
+      Import --> Import: a new run takes over once the holder execution has ended and expiry plus 960 s has passed
+      Draining --> Import: a new run takes over once the holder execution has ended and drainUntil has passed
+      Index --> Import: a new run takes over once the holder execution has ended and no ingestion job is active
       Import: Import, owner import#run
       Draining: Draining, draining true and drainUntil set
       Index: Index, owner index#run
@@ -369,7 +383,7 @@ The file holds the change cursor (for GitLab the default branch and HEAD SHA, fo
 1. Every state write is conditional on the ETag of the previous write (`If-Match`), and the first write on the object not existing (`If-None-Match: *`). A refused write, or a write whose answer is lost, ends the call (`ScopeOwned`), because the write may have been applied. Only `AccessDenied` or `NoSuchBucket` proves that S3 applied nothing: the call then ends under that name and writes nothing more.
 2. Every corpus write is conditional. A known stored ETag is the condition for a replacement (`If-Match`), and a new object is conditional on not existing (`If-None-Match: *`). For an in-flight or refetch key, the importer first reads the headers of the object (`HEAD`) and then writes conditionally.
 3. After a refusal (HTTP 412), the importer reads the ETag of the object. If it equals the MD5 of the bytes the importer meant to write, the importer adopts the object and writes nothing; otherwise the write fails (`CorpusWriteRefused`). The bucket uses SSE-S3 and single-part writes, so the ETag is the MD5 of the bytes.
-4. A call writes the owner mark only when it has in-flight keys or documents to fetch or remove; a call that only saves a listing or moves the cursor writes the state file once, on the same ETag condition, with no owner mark. An unchanged scope costs 1 state read and 0 writes. Every normal exit clears the owner mark in its last state write. The owner mark expires at the call start plus the remaining Lambda time plus 60 seconds.
+4. A call writes the owner mark only when it has in-flight keys or documents to fetch or remove; a call that only saves a listing or moves the cursor writes the state file once, on the same ETag condition, with no owner mark. An unchanged scope costs 1 state read and 0 writes. Every normal exit clears the owner mark in its last state write. The owner mark expires at the time of the write plus the remaining Lambda time plus 60 seconds.
 5. The write order inside one document makes a half-written pair safe to index. A new version that is deprecated writes its metadata file first, then the body. A removal deletes the body first, then the metadata file. Anything else writes the body first, then the metadata file.
 6. A batch has up to 25 documents. A state file exists before any corpus object of its scope, because it lists the keys of the batch as in flight before the first corpus write of those keys.
 7. The next read of a refetch key skips the SHA check: the importer reads the headers of each object and adopts it when the ETag equals the MD5 of the new bytes, and otherwise writes it conditionally. Recovery is by refetch from the source, and no bytes are staged outside the corpus.
@@ -426,12 +440,12 @@ The company list holds about 960 GitLab projects and 127 Confluence spaces, and 
     flowchart TD
       SG["GitLab schedule<br/>twice a day"] --> EG["ImportSource execution, gitlab<br/>12 h timeout<br/>one child execution per project"]
       SC["Confluence schedule<br/>twice a day"] --> EC["ImportSource execution, confluence<br/>12 h timeout<br/>one child execution per space"]
-      EG --> GB["First import: 960 projects<br/>the source's import rate<br/>and concurrency<br/>state file per project"]
-      EC --> CB["First import: 127 spaces<br/>the source's import rate<br/>and concurrency<br/>state file per space"]
+      EG -->|"default 1 child at a time, at most 40<br/>default 200 calls a minute, shared"| GB["First import: 960 projects<br/>the source's import rate<br/>and concurrency<br/>state file per project"]
+      EC -->|"default 1 child at a time, at most 40<br/>default 300 calls a minute, shared"| CB["First import: 127 spaces<br/>the source's import rate<br/>and concurrency<br/>state file per space"]
       GB --> RG["Index request<br/>SQS, consumer Lambda"]
       CB --> RC["Index request<br/>SQS, consumer Lambda"]
-      RG --> IG["IndexSource run, one per request<br/>poll every 60 s"]
-      RC --> IC["IndexSource run, one per request<br/>poll every 60 s"]
+      RG -->|"1 ingestion job at a time<br/>for both sources"| IG["IndexSource run, one per request<br/>poll every 60 s"]
+      RC -->|"a second start retries up to 10 times<br/>over about 3 hours"| IC["IndexSource run, one per request<br/>poll every 60 s"]
       IG --> W["Last complete sync written<br/>source lock deleted"]
       IC --> W
     ```
@@ -452,7 +466,7 @@ The scope run keeps these rules:
 
 - The importer normalises the text (line endings and trailing whitespace), hashes it and writes only changed bytes, so the Knowledge Base never embeds unchanged bytes again.
 - A key that a finished inventory does not list loses its object and its metadata file, body first; after a GitLab compare, a key goes only on an explicit removal. The data source deletes the vectors of a removed object (`dataDeletionPolicy: 'DELETE'`). A project or space that the source cannot list ends its call `failed` with `ListingUnavailable` before any removal, so a source outage never deletes the corpus. A state file that does not parse also stops the call (`StateCorruptError`).
-- GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), which takes 2 source calls when nothing changed, fetches only the paths that the compare reports, and walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed, and also lists the pages that carry the deprecated label. The parent id is not a change token.
+- GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), fetches only the paths that the compare reports, and walks the tree only when it must. When the HEAD SHA matches the cursor, no compare runs and the project takes 2 source calls, the project and branch lookups. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed, and also lists the pages that carry the deprecated label. The parent id is not a change token.
 - The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget ([stage 4](#stage-4-index)). It keeps any stored older version, marks it `deprecated: true` and writes one log line (`ASK_HIBA_INGEST_HELD_BACK`). A held-back document makes `partial` true but does not make the import incomplete. The retry rules are in [Failures and held-back documents](#failures-and-held-back-documents).
 
 Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer keeps identifier metadata from the front matter for evaluation drafting.
@@ -485,6 +499,6 @@ A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 key
 
 The Knowledge Base writes the chunk body and its own metadata into every vector, and the index declares both of these keys (`AMAZON_BEDROCK_TEXT` and `AMAZON_BEDROCK_METADATA`), plus `url`, `title` and `commit`, as non-filterable (`nonFilterableMetadataKeys`). Without them the Knowledge Base rejects the chunks. This list is fixed when the index is created, and a change replaces the index.
 
-We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because, as a code comment in the construct records, the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode. A `CLASSIC` index changes in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`.
+We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because, as a code comment in the construct records, the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode. A `CLASSIC` index changes in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`. A CLI too old to have that command answers `invalid choice`; CI pins 2.44.5.
 
 A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data source per prefix. The Knowledge Base sends its per-document ingestion results to CloudWatch Logs, and a metric filter on the failed count (`number_of_resources_failed`) raises an alarm, which catches a job that ends `COMPLETE` while some documents failed to embed.

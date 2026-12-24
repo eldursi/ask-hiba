@@ -13,7 +13,7 @@ To import a repository, put its full path in the GitLab list and deploy. In prod
 - `gitlabProjects` holds full project paths (`group/subgroup/repo`): a JSON list in the production file, a comma-separated list on a dev command line. Empty means GitLab import is off. Setting it also stops the dev deploy from uploading the sample corpus, the small set of example documents that a dev deploy uploads while no GitLab project is configured.
 - `gitlabBaseUrl` is the root address of the GitLab host. Do not add `/api/v4`, because the code adds it.
 - We import only Markdown (`.md`) files, and each `.md` file becomes one citable document.
-- A file can set `title`, `identifiers` and deprecation (`status: deprecated`, or `deprecated:` set to `true`, `yes` or `1`) in its front matter to feed the metadata file. The edit date of the document comes from the file's last commit date, not front matter.
+- A file can set `title`, `identifiers` and deprecation (`status: deprecated`, or `deprecated:` set to `true`, `yes`, `1` or `deprecated`) in its front matter to feed the metadata file. The edit date of the document comes from the file's last commit date, not front matter.
 
 To remove a project, take it out of the list and deploy. While GitLab keeps at least 1 other project, the next sync marks the removed documents for removal, and a successful Knowledge Base ingestion job removes their vectors. Removing the last project of a source is not supported, because that deployment has no sync steps for the source and no sync marks its documents. For an urgent removal, follow [Withdrawn content](operations.md#withdrawn-content).
 
@@ -70,7 +70,7 @@ The Confluence token belongs to a service account with read access to exactly th
    unset TOKEN
    ```
 
-   Expect HTTP `200` and `"results"` holding 1 space object with an `"id"`. An empty `"results": []` means a wrong space key or missing space view permission; `401` means a wrong token, email or `confluenceBaseUrl` form. Note that Basic auth with a scoped service-account token on the gateway URL has not been tested against a live Confluence site.
+   Expect HTTP `200` and `"results"` holding 1 space object with an `"id"`. An empty `"results": []` means a wrong space key or missing space view permission; `401` means a wrong token, email or `confluenceBaseUrl` form. Status and risks records that Basic auth with a scoped service-account token on the gateway URL is [untested against a live Confluence site](system/status-and-risks.md#claims-we-have-not-verified).
 
 ## Production needs at least 1 source
 

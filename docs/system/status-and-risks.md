@@ -106,7 +106,7 @@ Record the date, the command and its output for each item, and report them with 
 - Check that a real budget notification reaches the Budget watcher.
 - Compare the embedding cost of the first full ingestion (estimated at about 10 USD, [ADR-0021](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md#consequences)) with the bill.
 - Run [Review the Non-answer check](../operations.md#review-the-non-answer-check) before the 30-day audit log expires (row 5.5).
-- Read the p95 of the query Lambda `Duration` against the stage rate that [Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess) assumes (about 6 s per answer). In dev, 2 records of the p95 differ: 3.07 s over 11 invocations on this page, and 4.37 s over 81 test invocations in 30 days in the comment of `infra/constructs/query-api-construct.ts`. Neither is real traffic, and which figure the dev log shows is unknown; a read of `Duration` in the dev CloudWatch log group settles it.
+- Read the p95 of the query Lambda `Duration` against the stage rate that [Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess) assumes (about 6 s per answer). In dev, 2 records of the p95 differ: 3.07 s over 11 invocations, a figure whose source the repository does not record, and 4.37 s over 81 test invocations in 30 days in the comment of `infra/constructs/query-api-construct.ts`. Neither is real traffic, and which figure the dev log shows is unknown; a read of `Duration` in the dev CloudWatch log group settles it.
 - Check the alarm thresholds against real traffic, starting with `ObservabilityBedrockThrottlesAlarm` (5 throttles in 5 minutes, not calibrated, [Alarms](../RUNBOOK.md#bedrock-throttles-model-calls)) and the [O3](failure-modes.md#o3-alarm-thresholds-do-not-fit-the-traffic) thresholds.
 - Check that the stale-index warning appears when a sync has not completed for longer than the warning age.
 
@@ -129,7 +129,7 @@ The Owner works through these risks before access opens in the production accoun
 | Medium | The Backstage plugin has not run in the company Backstage. | Install the exact tarball, test that a signed-out request is denied, test the backend, and record the egress. | |
 | Deferred | There are no attachments and no per-document access control. | Do not index content that needs them. | |
 | | The audit log keeps the raw question and the source IP. Deletion is by automatic expiry. A project or space stays indexed while it is configured for import. | [Personal data and retention](data-flow-inventory.md) lists the constraints. | Row 2.6 |
-| | The code runs the reranker only when `rerankerModelArn` is set, and the deploys set it, so every question there is reranked ([Stage 6: Reranking](question-path-reference.md#stage-6-reranking)). | | `rerankerModelArn`, `rerankCandidates` and `passagesToModel` in `contracts/query-settings.ts` |
+| | The code runs the reranker only when `rerankerModelArn` is set, and the deploys set it, so every question that retrieves passages is reranked; a question with no passages skips Rerank and the model ([Stage 6: Reranking](question-path-reference.md#stage-6-reranking)). | | `rerankerModelArn`, `rerankCandidates` and `passagesToModel` in `contracts/query-settings.ts` |
 | | The Rerank fee carries no `project` tag, so the budget does not see it. [Cost](cost.md#what-a-question-costs) gives 0.002 to 0.004 USD a question, 7.50 to 15.00 USD a month at the cap. We do not know how AWS counts the queries for passages of up to 512 tokens or for a question of 8,500 tokens. | A Rerank usage report from the account settles the query count. | `rerankerModelArn` |
 | | Each data source's `inclusionPrefixes` must stay scoped to its source prefix (`gitlab/`, `confluence/`), so that the connector never crawls `ingestion-state/`. | | |
 | | Lock-in, and tuning that we cannot inspect: the Bedrock Knowledge Base owns chunking, embedding and indexing. | The Corpus bucket and the `AnswerGeneration` interface reduce the lock-in, and the guardrails and answer steps in the audit record give control around the managed service. | |
@@ -156,7 +156,7 @@ CI runs `pnpm audit --prod --audit-level=high` in both install roots. 1 react-ro
 
 ### Every Node Lambda bundles its own AWS SDK (low)
 
-All 10 Node Lambdas (query, Budget watcher, eval runner and the 7 ingestion Lambdas) bundle their pinned AWS SDK clients. Artefacts are larger and an SDK security fix requires redeploying every function, which we accept so runtime versions stay pinned.
+In production, all 10 Node Lambdas (query, Budget watcher, eval runner and the 7 ingestion Lambdas; the eval runner exists only when `evalSchedule` is set, and a dev deploy with the source mock adds 1 more) bundle their pinned AWS SDK clients. Artefacts are larger and an SDK security fix requires redeploying every function, which we accept so runtime versions stay pinned.
 
 ## AWS limits the design depends on
 
@@ -193,6 +193,7 @@ Each item names the claim, the page that holds it and what would settle it.
 
 ### Personal data and retention
 
+- What an X-Ray trace segment of the query API stage holds ([Data flow inventory](data-flow-inventory.md)). A read of a trace from dev settles it.
 - Invocation-log delivery after removing a stack with `RETAIN` ([Invocation log content](data-flow-inventory.md#9-invocation-log-content)): the delivery role and its grants follow normal stack deletion. A dev test that removes a retained stack and checks a later model call settles it.
 - The production account has no account-level model invocation logging configuration ([EU residency](data-flow-inventory.md#eu-residency)). Dev returns an empty configuration. A read of `GetModelInvocationLoggingConfiguration` in production settles it.
 - How long AWS keeps the input of an on-demand AgentCore `Evaluate` call ([Eval judge data](data-flow-inventory.md#11-eval-judge-data)). The AWS docs do not say, so an answer from AWS settles it.
@@ -205,13 +206,16 @@ Each item names the claim, the page that holds it and what would settle it.
 - ADR-0029 says the API Gateway response-size limit applies to each file of the docs site. The deployed verification of the [cutover rehearsal](../deploy/rename-cutover.md#recovery-and-dev-rehearsal) settles it.
 - The IndexSource polling figure of 9 events per poll ([Sync reference](sync-reference.md)) comes from an observation on dev that the repository does not record. A read of one IndexSource execution history settles it.
 - The filter on `ImportSourceSchedule` in [Stop the sync](../operations.md#stop-the-sync) assumes that the generated schedule names contain that text. A listing of the schedules on a deployed stack settles it.
-- Only the alt text of an image in a Confluence page reaches the index ([Journey of an employee](journey-employee.md)). An import of a page with an image, and a read of its metadata file, settles it.
+- Ingestion stores the page HTML unchanged and reads no image, and whether the Knowledge Base parser keeps the alt text of an image is not known ([Journey of an employee](journey-employee.md)). An import of a page with an image, and a read of its metadata file, settles it.
 
 ### Failure modes
 
+- Basic auth with a scoped Confluence service-account token on the gateway URL ([Sources and tokens](../sources-and-tokens.md)). A request against a live Confluence site settles it.
+- Whether each action in the read-only Owner role table is correct ([Hand over](../deploy/hand-over.md)). A check against the IAM reference settles it.
+- The importer rate settings ([D3.5](failure-modes-document-path.md)) and a large document body in the Knowledge Base ([D4.1](failure-modes-document-path.md)). The first real run settles the rate settings: read `ASK_HIBA_INGEST_SCOPE_DONE` and `REPORT Duration` in the importer log. Probe R11 settles the body size.
 - Feedback delivery while the DynamoDB stream view type changes to `NEW_IMAGE` ([AWS resources](aws-resources.md#amazon-dynamodb)). A changed [stream view type](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-dynamodb-table-streamspecification.html) creates a new stream, and a changed [Pipe source requires replacement](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pipes-pipe.html#cfn-pipes-pipe-source). AWS does not document what happens to records written meanwhile. A dev update with thumbs-down reports before, during and after the change settles it.
 - The exact S3 Vectors error message while the full-text field builds ([Q7.15](failure-modes-question-path.md#q715-the-full-text-field-is-not-active-yet)).
-- After a GitLab project is renamed, the importer keeps importing under the old keys, because the Node.js HTTP client follows the redirect ([D3.3](failure-modes-document-path.md#d33-a-gitlab-project-is-renamed-or-moved)). A rename on a deployed system settles it.
+- What the importer does after a GitLab project is renamed. The HTTP client refuses redirects (`redirect: 'error'`), so if GitLab answers the old path with a redirect, the importer call for that project fails instead of importing under the old keys. Nobody has observed whether GitLab redirects the old path here ([D3.3](failure-modes-document-path.md#d33-a-gitlab-project-is-renamed-or-moved)). A rename on a deployed system settles it.
 - The Confluence `content/labels` call lists the global `deprecated` label ([D3.7](failure-modes-document-path.md#d37-a-confluence-label-change-does-not-change-the-page-version)). A test page with the label settles it.
 - An `AccessDenied` or `NoSuchBucket` on a state write reaches ImportSource under its own name, and the workflow marks draining, waits and releases ([Writes](sync-reference.md#writes), [Removal of a scope](sync-reference.md#removal-of-a-scope)). Only the ASL simulator and a fake S3 have run it. A dev run with `s3:PutObject` on the state prefix removed from the importer role settles it.
 - The request timeouts of the AWS clients abort a request that never answers ([Sync reference](sync-reference.md#writes)). Only a local server that never answers has proved it (`@smithy/node-http-handler` 4.14.2). The timeout covers the time to the response headers only, so a body that stalls afterwards is not bounded. A dev call with a network block mid-body settles it.
@@ -242,7 +246,7 @@ Each item names the claim, the page that holds it and what would settle it.
 ### Operations
 
 - `errorKind` and `errorDetail` appear only in a record with an error, and none was read in dev ([Audit record queries](../operations.md#audit-record-queries)). A query on such a record settles it.
-- These procedures have not run on a deployed stack, and running each in dev settles it: [Re-index existing S3 content only](../operations.md#re-index-existing-s3-content-only) (with its `iam:PassRole` permission list), steps 1 to 3 of [Recover a table](../operations.md#recover-a-table) (a restore of the system state table, CDK id `FreshnessTable`, with PITR on), [Replay an index request](../operations.md#replay-an-index-request) from `IndexSourceDlq`, and the full sequence of [Replace the Knowledge Base in dev](../operations.md#replace-the-knowledge-base-in-dev) since the step that sets the data sources to `RETAIN` was added.
+- These procedures have not run on a deployed stack, and running each in dev settles it: [Re-index existing S3 content only](../operations.md#re-index-existing-s3-content-only) (with its `iam:PassRole` permission list), steps 1 to 3 of [Recover a table](../operations.md#recover-a-table) (a restore of `FreshnessTable` with PITR on), [Replay an index request](../operations.md#replay-an-index-request) from `IndexSourceDlq`, and the full sequence of [Replace the Knowledge Base in dev](../operations.md#replace-the-knowledge-base-in-dev) since the step that sets the data sources to `RETAIN` was added.
 - The permission list of [Stop the sync](../operations.md#stop-the-sync) is not checked action by action. Running it with a role that holds only that list settles it.
 - That the check prints `null` (`None` with text output) after a Spend stop reset comes from the AWS CLI output code, not from a run ([Spend stop](../operations.md#spend-stop)).
 
@@ -256,7 +260,8 @@ Each item names the claim, the page that holds it and what would settle it.
 - We have no real request numbers per project or space from the `ASK_HIBA_INGEST_SCOPE_DONE` lines ([Configuration reference](../deploy/configuration-reference.md#what-one-run-covers)).
 - The rights listed for the Owner's AWS role are not checked against the IAM reference, and the repository holds no policy for the role ([3. Verify and go live](../deploy/hand-over.md#create-the-owners-aws-role)).
 
-- Whether a vector index created in a new vector bucket defaults to `ENHANCED` is not confirmed. AWS documents the default only for buckets created before 30 September 2026 (`CLASSIC`). The first deploy settles it: read `indexMode` with `get-index --debug` ([META-2](../release-checks.md#meta-2-the-vector-index-has-the-expected-mode)).
+- Whether a vector index created in a new vector bucket defaults to `ENHANCED` is not confirmed. AWS documents the default only for older vector buckets (`CLASSIC`). The first deploy settles it: read `indexMode` with `get-index --debug` ([META-2](../release-checks.md#meta-2-the-vector-index-has-the-expected-mode)).
+- Which AWS CLI version first has `aws s3vectors update-index-mode` is not confirmed, and neither is whether the CI pin 2.44.5 has it. Running `aws s3vectors update-index-mode help` in the CI image settles it.
 
 ### GitLab CI pipeline
 

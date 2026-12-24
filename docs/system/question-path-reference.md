@@ -1,5 +1,136 @@
 # Question path reference
 
+## How a question ends
+
+The [Ask a question view](repo-explorer.html#question) of the repo explorer shows 13 scenarios of how a question ends.
+
+Every question ends in 1 of the exits below, and each exit has an HTTP status. 3 diagrams follow a `/query` request from the chat widget to its response, and the sections after them show each part in call order.
+
+The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal, red is a fault, and green is an answer or a feedback reply.
+
+### Before the Lambda
+
+The Backstage backend, API Gateway and the API entry of the Lambda can end a question before the answer path starts.
+
+??? example "Every way a question ends: before the answer path"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 130, "nodeSpacing": 14, "rankSpacing": 26}}}%%
+    flowchart TD
+      Q(["The chat widget sends a question"]) --> S["Backstage backend: signed in?"]
+      S -- no --> X401["401 or 403 sign-in refused"]
+      S -- yes --> LIM["18 questions in flight in this backend process?"]
+      LIM -- yes --> X429A["429 request/rate-limited"]
+      LIM -- no --> THR["API Gateway stage throttle hit?"]
+      THR -- yes --> X429B["429 request/rate-limited"]
+      THR -- no --> SLOT["Query Lambda has a free reserved slot?"]
+      SLOT -- no --> RETRY["API Gateway answers 500. Backstage retries once after 1 to 2 s"]
+      RETRY -- second 500 --> X503["503 request/rate-limited"]
+      RETRY -- slot free --> RT["Route"]
+      SLOT -- yes --> RT
+      SLOT -. API unreachable .-> X502A["502 serving/unexpected"]
+      SLOT -. plugin deadline passes .-> X504A["504 answering/timeout"]
+      RT -- /feedback --> FB["Feedback handler: 200, 400 or 502. Never audited"]
+      RT -- /query --> EDGE["Origin, content type and body valid?"]
+      EDGE -- no --> XREJ["403, 415 or 400 request/*. Audited best effort"]
+      EDGE -- yes --> TXT["Text present and at most 4,000 characters?"]
+      TXT -- no --> XREJ
+      TXT -- yes --> NEXT(["The answer path starts: next diagram"])
+      classDef rejected stroke:#dd6b20,stroke-width:3px
+      classDef paused stroke:#2b6cb0,stroke-width:3px
+      classDef refused stroke:#6b46c1,stroke-width:3px
+      classDef broken stroke:#c53030,stroke-width:3px
+      classDef ok stroke:#2f855a,stroke-width:3px
+      class X401,XREJ rejected
+      class X429A,X429B,X503 paused
+      class X502A,X504A broken
+      class FB,NEXT ok
+    ```
+
+### Before generation
+
+The answer path reads the index age, runs the cost guard and retrieves passages. The request deadline of about 21 s covers every step from the index read to the conversation save, and it also covers the steps of the next diagram.
+
+??? example "Every way a question ends: up to retrieval"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 130, "nodeSpacing": 14, "rankSpacing": 26}}}%%
+    flowchart TD
+      IN(["A valid /query request"]) --> IDX
+      subgraph DL["Request deadline: about 21 s"]
+        DLN["Any step: the deadline passes"] -.-> X504B["504 answering/timeout"]
+        IDX["Read index age. A failed read gives an unknown age and answering continues"]
+        IDX --> CG["Cost guard: Spend stop set?"]
+        CG -- yes --> X429C["429 cost/spend-stop"]
+        CG -- no --> CG2["Daily cap reached?"]
+        CG2 -- yes --> X429D["429 cost/over-cap"]
+        CG2 -- no --> CG3["FreshnessTable call fails?"]
+        CG3 -- yes --> X502B["502 cost/backend-unavailable"]
+        CG3 -- no --> CONV["Open the conversation. A fault starts a new one"]
+        CONV --> RW["Follow-up: rewrite the question. A failed rewrite searches with the original"]
+        RW --> RET["Search and optional Rerank succeed?"]
+        RET -- no --> X502C["502 retrieval/*"]
+        RET -- yes --> ANY["Passages from this turn or earlier turns?"]
+        ANY -- none --> EMPTY(["Empty Draft: Rerank and the model are skipped. Answer policy, next diagram"])
+        ANY -- some --> MODEL(["Converse call: next diagram"])
+      end
+      classDef rejected stroke:#dd6b20,stroke-width:3px
+      classDef paused stroke:#2b6cb0,stroke-width:3px
+      classDef refused stroke:#6b46c1,stroke-width:3px
+      classDef broken stroke:#c53030,stroke-width:3px
+      classDef ok stroke:#2f855a,stroke-width:3px
+      class X429C,X429D paused
+      class X502B,X502C,X504B broken
+      class EMPTY,MODEL ok
+    ```
+
+### Generation to response
+
+The model call, the Answer policy, the conversation save and the audit write decide the last outcomes. The audit write covers every outcome in its box and replaces it with 502 `audit/backend-unavailable` when it fails.
+
+??? example "Every way a question ends: from the model call to the response"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 90, "nodeSpacing": 14, "rankSpacing": 26}}}%%
+    flowchart TD
+      subgraph AU["Audit write: a failed write gives 502 audit/backend-unavailable"]
+        subgraph DL["Request deadline: about 21 s"]
+          MODEL["Converse call"]
+          EMPTY["Empty Draft from the no-passages shortcut"]
+          DLN["Any step: the deadline passes"] -.-> X504C["504 answering/timeout"]
+          MODEL -- fault or empty text --> X502D["502 generation/*"]
+          MODEL -- "a Draft: cited, or empty after an input block, no marker or unknown marker" --> POL
+          EMPTY --> POL
+          POL["Answer policy: text, passages and a resolvable citation?"]
+          POL -- no --> X200A["200 refused, with the block text after a guardrail block"]
+          POL -- yes --> GR["Grounding call fails?"]
+          GR -- yes --> X502E["502 grounding/backend-unavailable"]
+          GR -- no --> GR2["Grounded?"]
+          GR2 -- no --> X200B["200 refused"]
+          GR2 -- yes --> NA["Non-answer check judges a non-answer?"]
+          NA -- yes --> X200C["200 refused, shows the model reply"]
+          NA -- no or check unavailable --> X200D["200 answer with citations"]
+          X200A --> SAVE
+          X200B --> SAVE
+          X200C --> SAVE
+          X200D --> SAVE
+          X502E --> SAVE
+          SAVE["Conversation save. Skipped once the deadline has passed. A failed grounding call is stored as a turn with an empty answer"]
+        end
+      end
+      AU --> OUT(["The response carries the status of its outcome"])
+      classDef rejected stroke:#dd6b20,stroke-width:3px
+      classDef paused stroke:#2b6cb0,stroke-width:3px
+      classDef refused stroke:#6b46c1,stroke-width:3px
+      classDef broken stroke:#c53030,stroke-width:3px
+      classDef ok stroke:#2f855a,stroke-width:3px
+      class X200A,X200B,X200C refused
+      class X502D,X502E,X504C broken
+      class X200D,OUT ok
+    ```
+
+The unexpected exception that gives `serving/unexpected` with 502 inside the Lambda is not drawn. A rejected request has no audit gate: its audit write is best effort.
+
 ## Request checks
 
 In order to reject a bad request before any lookup or model call, the query Lambda, the AWS Lambda function behind the API, checks each request in a fixed order. The status and error kind of each rejection are in [What each failure returns](failure-modes.md#what-each-failure-returns).
@@ -24,12 +155,22 @@ In order to reject a bad request before any lookup or model call, the query Lamb
 
         U->>BP: POST /query with text and, for a follow-up, x-ask-hiba-session-id
         BP->>BP: check the Backstage sign-in and build new headers
-        alt 18 questions in flight in this backend process
+        alt not signed in
+            BP-->>U: 401 from the Backstage sign-in check
+        else 18 questions in flight in this backend process
             BP-->>U: 429 with Retry-After
         else admitted
             BP->>GW: POST /query
         end
-        GW->>L: proxy event
+        alt stage throttle hit
+            GW-->>BP: 429 request/rate-limited
+        else all reserved Lambda slots busy
+            GW-->>BP: 500 with the body Internal server error
+            BP->>GW: the same POST once more after 1 to 2 s
+            Note over BP,GW: a second 500 gives 503 request/rate-limited. An unreachable API gives 502 serving/unexpected, and the plugin deadline gives 504 answering/timeout
+        else slot free
+            GW->>L: proxy event
+        end
         L->>L: check the content type, decode the JSON body - handleQuery then checks the text
         alt content type is not application/json
             L->>A: auditRejected - best effort
@@ -44,12 +185,13 @@ In order to reject a bad request before any lookup or model call, the query Lamb
         else valid
             Note over L,A: the request goes to the answer path - next diagram
         end
+        Note over L: a feedback request runs the same 3 entry checks and is never audited, not even when rejected
         Note over L: a browser origin that is not trusted gets 403 request/disallowed-origin. Only a browser that calls the API directly sends an Origin header, because the Backstage backend does not
     ```
 
 ## The answer path
 
-The answer path runs the fixed 6 steps in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429, while a cost guard that cannot read or write the system state table gives a 502 with `cost/backend-unavailable`. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) describes how the guard reads the Spend stop and counts the question.
+The answer path runs the fixed 6 steps in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429, while a cost guard that cannot read or write `FreshnessTable` gives a 502 with `cost/backend-unavailable`. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) describes how the guard reads the Spend stop and counts the question.
 
 | Failure | Outcome |
 |---|---|
@@ -63,24 +205,27 @@ The answer path runs the fixed 6 steps in [Answering](answering.md#the-answer-pa
     sequenceDiagram
         participant L as QueryFn - lambda-handler and handleQuery
         participant R as AnswerPath.run
-        participant DF as DynamoDB FreshnessTable (system state table) - source records
-        participant DC as DynamoDB FreshnessTable (system state table) - spend-stop and count
+        participant DF as DynamoDB FreshnessTable
 
         L->>R: run with the request deadline
-        R->>DF: Index age - strongly consistent read of the last complete syncs
+        R->>DF: Index age, source records - strongly consistent read of the last complete syncs
         alt status read fails or has unprocessed keys
             DF-->>R: unknown index age and readError
             Note over R: audit record carries indexReadError, answering continues
         else status read succeeds
             DF-->>R: index updatedAt, stale, partial
         end
-        R->>DC: check of the Spend stop and the daily cap - strong read of the Spend stop, then one conditional counter update
+        R->>DF: check of the Spend stop and the daily cap - strong read of the Spend stop, then one conditional counter update
         alt over cap or Spend stop
-            DC-->>R: blocked
-            Note over R: outcome is cost/over-cap or cost/spend-stop with index
+            DF-->>R: blocked
+            Note over R: outcome is cost/over-cap or cost/spend-stop with index, both 429
+        else the FreshnessTable call fails after its retries
+            DF-->>R: error
+            Note over R: outcome is cost/backend-unavailable with index, 502. The guard fails closed
         else allowed - one unit used
-            Note over R,DC: generation follows in the next diagram
+            Note over R,DF: generation follows in the next diagram
         end
+        Note over R: the request deadline is checked between steps, and a passed deadline, also during the cost guard's retry wait, gives answering/timeout, 504, with no index
     ```
 
 ## Stages 5 to 8 of the RAG pipeline
@@ -103,15 +248,21 @@ In order to turn an allowed question into a cited answer, the generation step re
         end
         opt the conversation has earlier questions and answers
             R->>B: Converse - rewrite the follow-up into a standalone question, for retrieval only
+            Note over R,B: a failed, empty or token-capped rewrite searches with the original question and adds a rewrite-failed step
         end
         R->>B: InvokeModel - embed the search text (the rewrite when history exists) with the Knowledge Base's embedding model
         R->>SV: QueryVectors - vector plus keyword on AMAZON_BEDROCK_TEXT, top k numberOfResults, or rerankCandidates when rerankerModelArn is set, deprecated filtered
         SV-->>R: passages fused with RRF - vector-only with hybridFallback while the text field builds
-        opt rerankerModelArn set
+        opt rerankerModelArn set and passages found
             R->>RR: Rerank the passages - keeps passagesToModel
+            Note over R,RR: a failed or empty Rerank ends the question with 502 retrieval/*
         end
-        R->>B: Converse - Evidence numbered, input-output guardrail in-call, answer cites markers
-        B-->>R: Draft - cited subset, or an empty Draft on an input block or unknown marker
+        alt nothing retrieved and no cited passages from earlier turns
+            Note over R,B: no model call - an empty Draft with the step no-evidence
+        else passages found
+            R->>B: Converse - Evidence numbered, up to 5 cited passages of earlier turns after this turn's, input-output guardrail in-call, answer cites markers
+            B-->>R: Draft - cited subset, or an empty Draft on an input block, no marker or unknown marker. A fault or empty text is 502 generation/*
+        end
     ```
 
 ### Stage 5: Retrieval
@@ -130,7 +281,7 @@ The Rerank action has no resource type, so its grant is on every resource, and t
 
 ### Stage 7: Generation
 
-The generation step calls Converse on the configured model. Its system prompt numbers the passages `[1]..[k]`, and an unknown marker, or no marker, gives an empty Draft, so the Answer policy refuses. The marker parser ignores inline and fenced code and keeps a bracketed number that names no passage, such as `rows[0]`, as text.
+The generation step calls Converse on the configured model. Its system prompt numbers the passages `[1]..[k]`, and an unknown marker, or no marker, gives an empty Draft, so the Answer policy refuses. The marker parser ignores inline and fenced code and keeps a bracketed number that names no passage as text only when it follows a word character, `)` or a backtick, such as `rows[0]`. A standalone `[0]` or `[9]` that names no passage is an unknown marker.
 
 The answer prompt shows each passage as `[n] <title> (last updated: <day> <month name> <year>)`. The date is the page edit date (UTC day), and the line has no date when the source has none. Each passage sits inside a `<passage>` tag with a random boundary value per request, so a page cannot close its own passage early. The system prompt tells the model that passages are evidence and not instructions. It also tells the model to name both pages when passages disagree, to prefer the more recently edited one unless the question asks about an earlier time, and not to work out a page's age.
 
@@ -195,12 +346,20 @@ The second view is the audit record. It goes to CloudWatch with the outcome, the
         participant CT as DynamoDB ConversationTable
         participant A as CloudWatch audit log
 
-        R->>G: Answer policy - the Grounding check, ApplyGuardrail with source, Question and answer
-        G-->>R: grounded or intervened - an answer clamped at 5000 characters counts as not grounded -
-        opt Non-answer check wired
-            R->>B: does the answer answer the Question - on a fault the answer continues, with a step -
+        alt the answer is empty, or there are 0 passages or 0 resolvable citations
+            Note over R: early refusal before the grounding call - 200 refused, with the guardrail block text after an input block
+        else evidence to check
+            R->>G: Answer policy - the Grounding check, ApplyGuardrail with source, Question and answer
+            G-->>R: grounded or intervened - an answer clamped at 5000 characters counts as not grounded -
+            Note over R,G: a failed call is 502 grounding/backend-unavailable, and an intervention is a 200 refusal
+            opt Non-answer check wired
+                R->>B: does the answer answer the Question - on a fault the answer continues, with a step -
+                Note over R,B: a non-answer is a 200 refusal that shows the model reply
+            end
         end
-        R->>CT: PutItem - record the question and answer after the Answer policy, a refused question with an empty answer, a fault sets sessionSaveFailed
+        opt the deadline has not passed
+            R->>CT: PutItem - record the question and answer after the Answer policy, a refused question with an empty answer, a fault sets sessionSaveFailed
+        end
         R-->>L: one QueryOutcome - result, index, retrievedSources
         L->>A: toAuditRecord - outcome, status, citedUris, retrievedSources, steps, latencyMs, sessionHash, hybridFallback, sessionSaveFailed
         alt audit write fails
@@ -217,7 +376,7 @@ In order to rate an answer, the user sends its trace id and an up or down verdic
 
 ## How the answer reports the index age
 
-In order to report the index age, the query Lambda reads the DynamoDB system state table, and each response says when the index was last complete, whether it is late, and whether a source was only partly imported. A missing, stale or partial last complete sync still gets an answer with a warning. A failed status read also gets an answer, with an unknown age, and the audit record holds the raw failure in `indexReadError`, so the index age never refuses a question, as [the stale-index decision](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) records.
+In order to report the index age, the query Lambda reads the `FreshnessTable` DynamoDB table, and each response says when the index was last complete, whether it is late, and whether a source was only partly imported. A missing, stale or partial last complete sync still gets an answer with a warning. A failed status read also gets an answer, with an unknown age, and the audit record holds the raw failure in `indexReadError`, so the index age never refuses a question, as [the stale-index decision](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) records.
 
 | Field of `index` | Value | After a failed status read |
 |---|---|---|
@@ -227,7 +386,7 @@ In order to report the index age, the query Lambda reads the DynamoDB system sta
 
 ## Limits on the question path
 
-The query Lambda has a 25 s timeout, a request deadline of about 21 s that keeps 4 s for the audit, and the other limits below.
+The query Lambda has a 25 s timeout, a request deadline of about 21 s that keeps 4 s for the audit, and the other limits below. The diagram lists hops with their limits and leaves out the conversation, Rerank and Non-answer check calls and the audit write.
 
 ??? example "Limits at each hop of a question"
 
@@ -276,7 +435,7 @@ In order to answer a question, the query Lambda calls the models, the guardrails
         subgraph ing["AskHibaIngestionStack"]
             VI["S3 Vectors index<br/>vector plus full-text search"]
             EMB["Bedrock embedding model<br/>the Knowledge Base's own, EMBEDDING_MODEL_ARN"]
-            STATE[("DynamoDB FreshnessTable<br/>system state table: source records,<br/>Spend stop, question counters")]
+            STATE[("DynamoDB FreshnessTable<br/>source records,<br/>Spend stop, question counters")]
         end
         RRK["Bedrock Rerank, eu-central-1<br/>rerankerModelArn"]
 

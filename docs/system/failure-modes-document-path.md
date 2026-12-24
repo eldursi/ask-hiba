@@ -1,18 +1,18 @@
 # Failure modes: document path
 
-The sync can fail anywhere from the schedule to the last complete sync. This page lists each failure, D1 to D7, with what the system does then, what the Owner sees and how we probe the failure on the dev deployment.
+The sync can fail anywhere from the schedule to the last complete sync. This page lists each failure, D1 to D7, with what the system does then, what the Owner sees and how we probe the failure on the dev deployment. To follow a sync step by step, open [a sync in the repo explorer](repo-explorer.html#sync).
 
 Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other. One ImportSource execution runs per schedule, and one IndexSource run follows each index request. [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes the sync without failures, and [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state) the states of each step function.
 
 ## How a source run ends
 
-Each ending of a source run decides what happens to the source lock, the item in the system state table (`FreshnessTable`) that says which run owns a source. [The source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) gives its fixed expiry and its recovery.
+Each ending of a source run decides what happens to the source lock, the item in `FreshnessTable` that says which run owns a source. [The source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) gives its fixed expiry and its recovery.
 
 A failed import ends in `ImportFailed` and sends one email, "ask-hiba sync: import failed". Whether the machine waits 960 s before it releases the lock, releases at once or keeps it depends on the error ([Sync failure emails](../RUNBOOK.md#sync-failure-emails) gives the lock state for each `error`). A usable import ends in `RequestSent` and keeps the lock for IndexSource ([ImportSource, state by state](sync-reference.md#importsource)).
 
 When IndexSource fails, it sends one email, "ask-hiba sync: index failed", and ends in `IndexFailed` ([IndexSource, state by state](sync-reference.md#indexsource); [the outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult) gives the lock and email of each outcome of the step that records the result).
 
-A machine that reaches its timeout stops in any state, and no email goes out. The diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start), and D1.2, D2.5 and D6.0 refer to this time. For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and no ingestion job of that data source is active.
+A machine that reaches its timeout stops in any state, and no email goes out. The machine diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start), and D1.2, D2.5 and D6.0 refer to this time. For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and the ingestion job it recorded is no longer active ([D6.2a](#d62a-the-job-outcome-is-unknown) gives the rule when no job id is recorded).
 
 ## When the next import can run
 
@@ -31,7 +31,7 @@ A run records a last complete sync, which counts as verified, only when its inge
       [*] --> RunEnds
       RunEnds --> Verified: job COMPLETE with 0 document failures, and a complete import
       RunEnds --> VerifiedPartial: a project or space unreadable, or a document excluded
-      RunEnds --> NotMovedNoEmail: a listed file could not be read
+      RunEnds --> NotMovedNoEmail: a listed file could not be read, or a machine reached its timeout
       RunEnds --> Superseded: a newer import is already recorded
       RunEnds --> NotMovedEmail: import failed, job failed, documents failed, start rejected, or lock kept
       VerifiedPartial: Verified, partial true
@@ -40,10 +40,12 @@ A run records a last complete sync, which counts as verified, only when its inge
       NotMovedEmail: Not moved, 1 email
       NotMovedNoEmail --> Stale: after indexWarnAfterHours
       NotMovedEmail --> Stale: after indexWarnAfterHours
-      Superseded --> [*]
-      Verified --> [*]
-      VerifiedPartial --> [*]
-      Stale --> [*]
+      Verified --> Stale: after indexWarnAfterHours with no newer sync
+      VerifiedPartial --> Stale: after indexWarnAfterHours with no newer sync
+      Superseded --> RunEnds: the next run ends
+      Verified --> RunEnds: the next run ends
+      VerifiedPartial --> RunEnds: the next run ends
+      Stale --> RunEnds: the next run ends
     ```
 
 ## D1. Schedule (EventBridge Scheduler and Step Functions)
@@ -64,7 +66,7 @@ A stopped run leaves the source lock and the old last complete sync in place. A 
 
 ### D1.4 One source fails, the other carries on
 
-Each source is its own ImportSource execution, and each index request is its own IndexSource run, named `<source>-<import id>`. Only the failed source keeps its old last complete sync and later shows the stale warning, and one email names it.
+Each source is its own ImportSource execution, and each index request is its own IndexSource run, named `<source>-<import id>`, which a hash shortens when the name is over 80 characters. Only the failed source keeps its old last complete sync and later shows the stale warning, and one email names it.
 
 ### D1.5 A failed run is not redriven
 
@@ -80,17 +82,17 @@ A redrive resets the machine timeout, so the fixed lock expiry could pass while 
 
 ## D2. Source lock
 
-The source lock is one item `lock#<source>` in the system state table (`FreshnessTable`) that says which run owns a source, first `import#<run>` and then `index#<run>`, and the [glossary](../glossary.md#source-lock) defines it. [The source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) in the Sync reference describes how a run takes, hands over and recovers it.
+The source lock is one item `lock#<source>` in `FreshnessTable` that says which run owns a source, first `import#<run>` and then `index#<run>`, and the [glossary](../glossary.md#source-lock) defines it. [The source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) in the Sync reference describes how a run takes, hands over and recovers it.
 
 ### D2.1 A run finds the source lock held
 
-Taking the lock skips when the holder execution still runs, or has ended while an ingestion job of that source is active. ImportSource then ends in `Skipped` and sends no email. Users see nothing, because the run that holds the lock does the work.
+Taking the lock skips when the holder execution still runs. When the holder is an ended IndexSource run, the lock also skips while an ingestion job of that source is active. An ended ImportSource holder keeps the lock until its fixed expiry plus the drain wait. ImportSource then ends in `Skipped` and sends no email. Users see nothing, because the run that holds the lock does the work.
 
 ### D2.2 A run ends without its release
 
 A timeout, an abort or a failed release leaves the lock in place. The next run then inspects it once ([the source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery)), and users see nothing once the takeover runs.
 
-### D2.3 The system state table fails when the run takes the lock
+### D2.3 `FreshnessTable` fails when the run takes the lock
 
 A DynamoDB throttle or outage fails the call, and Step Functions retries the Lambda task 3 times. The machine then releases the lock with no wait, under the owner condition, and sends the failure email. No importer call has started.
 
@@ -131,11 +133,11 @@ A 404, a 403 for that project only, or a GitLab project with no default branch o
 
 ### D3.3 A GitLab project is renamed or moved
 
-Old citations stay until the allowlist has the new path; if another project claims the old path, a 404 makes the project unreadable (D3.2).
+Old citations stay until the allowlist has the new path. If another project claims the old path, no code detects it, and a test for it is missing. The GitLab client has no rename handling, and its HTTP client refuses redirects, so a redirect from the old path fails the importer call ([Status and risks](status-and-risks.md#claims-we-have-not-verified) records what we expect).
 
 ### D3.4 GitLab `compare` fails
 
-When `compare` fails, times out (`compare_timeout`), sees a force-pushed SHA, or reports more than 500 paths, the adapter falls back to a full tree walk, which costs GitLab more calls, and logs a warning.
+When `compare` fails, times out (`compare_timeout`) or sees a force-pushed SHA, the adapter logs a warning and falls back to a full tree walk, which costs GitLab more calls. When `compare` reports more than 500 paths, the adapter falls back to the tree walk without a log line.
 
 ### D3.5 A large project or space needs many importer calls
 
@@ -171,9 +173,9 @@ The company's GitLab projects run as one child execution each, `concurrency` at 
 | D3.2 | `index.partial: true` and the UI warning | `<Source>ImportStaleProjectAlarm` on every run | Deploy with `--context gitlabProjects=meridian/handbook,meridian/does-not-exist`, run R5 once, and read `ASK_HIBA_INGEST_PROJECT_STALE` in the importer log | none |
 | D3.3 | Old citations until the allowlist changes | `GitLabImportStaleProjectAlarm` on a 404 | Rename a test project, run R5, read the importer log | Test missing, Low: a rename on a deployed system |
 | D3.4 | Nothing | A warning log only | Force-push a test branch, run R5 | none |
-| D3.5 | The stale warning later | History limit: the freshness alarm only, after about 22 h. Long call: `<Source>ImportDurationAlarm`. Importer timeout: `<Source>ImportErrorsAlarm` and the email. | No dev fixture of real size. After the first real run, read `ASK_HIBA_INGEST_SCOPE_DONE` and `REPORT Duration` in the importer log. | Low: nobody has measured the rate settings |
+| D3.5 | The stale warning later | History limit: the freshness alarm only, after about 22 h. Long call: `<Source>ImportDurationAlarm`. Importer timeout: `<Source>ImportErrorsAlarm` and the email. | No dev fixture of real size. After the first real run, read `ASK_HIBA_INGEST_SCOPE_DONE` and `REPORT Duration` in the importer log. | Low: [rate settings are unmeasured](status-and-risks.md#failure-modes) |
 | D3.6 | The citation URL changes | Nothing | Move a page between 2 allowlisted test spaces, run R5, list `confluence/` in the corpus bucket | none |
-| D3.7 | A deprecated page until the next run | Nothing | Add the `deprecated` label to a test page, run R5, read its metadata file in S3 | We have not checked that `content/labels` lists the global `deprecated` label |
+| D3.7 | A deprecated page until the next run | Nothing | Add the `deprecated` label to a test page, run R5, read its metadata file in S3 | [Not checked](status-and-risks.md#failure-modes): that `content/labels` lists the global `deprecated` label |
 | D3.8 | The stale warning later | `<Source>ImportErrorsAlarm`, and the email "ask-hiba sync: import failed" names `StateCorruptError` | Upload `{` to `ingestion-state/confluence/<project or space>.json` in a scratch copy of the bucket, never the live one | none |
 | D3.9 | Nothing | Nothing | The adapter regression imports a page with 51 labels, with `deprecated` last, checks the stored metadata and checks that the next import reads no body and writes no corpus object | none |
 | D3.10 | `stale` on every answer until the first import ends | `GitLabImportDurationAlarm`, and `ImportSourceTimedOutExecutionsAlarm` for the ImportSource timeout | The first real sync with the full list; read `ASK_HIBA_INGEST_SCOPE_DONE` in the importer log | Low: an import that passes the 12 h timeout resumes from its state files after the expiry and the wait |
@@ -211,7 +213,7 @@ The held-back log line and alarm fire once per held-back document version, so an
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
-| D4.1 | Nothing, or a missing document | `S3VectorsKbKbIngestionFailureAlarm` if the Knowledge Base fails the document | R11 (a large file) | Low: nobody has measured a large body in the Knowledge Base |
+| D4.1 | Nothing, or a missing document | `S3VectorsKbKbIngestionFailureAlarm` if the Knowledge Base fails the document | R11 (a large file) | Low: [large bodies are unmeasured](status-and-risks.md#failure-modes) |
 | D4.2 | `index.partial: true` | `<Source>ImportHeldBackAlarm` on the log line `ASK_HIBA_INGEST_HELD_BACK` | R11 (a non-UTF-8 file) | none |
 | D4.3 | The stale warning later | `IndexSourceSourceFreshnessAlarm<source>` only | No safe dev trigger; the unit tests cover it | none |
 | D4.4 | `index.partial: true` | `<Source>ImportHeldBackAlarm` once | R11, then R5 twice. The second run logs no held-back line. | Alarm missing, Low: count the held-back documents per run |
@@ -249,7 +251,7 @@ The consumer Lambda cannot start IndexSource, or the same run name arrives with 
 
 A definitive 4xx or a throttle refuses the start of the job, for example `ConflictException` or `ServiceQuotaExceededException`. The state retries `ConflictException`, `ServiceQuotaExceededException` and `ThrottlingException` up to 10 times, with waits from 60 s doubling to at most 30 minutes, so it waits up to about 3 hours for the Knowledge Base. These refusals show that no job started. FinaliseResult then inspects the data source and, with no active job, releases the lock with the reason `startRejected`, and the machine sends an email. The source is not indexed this run, and the next schedule tries again.
 
-A busy Knowledge Base returns `ConflictException` (HTTP 409), because only one job runs per Knowledge Base. The Service Quotas default `(Knowledge Bases) Concurrent ingestion jobs per knowledge base` is 1 and not adjustable (eu-west-1).
+A busy Knowledge Base returns `ConflictException` (HTTP 409), because only one job runs per Knowledge Base. The Service Quotas default `(Knowledge Bases) Concurrent ingestion jobs per knowledge base` is 1 and not adjustable in eu-west-1; this comes from AWS documentation, and no file in the repository records it.
 
 ### D6.2 The job fails
 
@@ -269,7 +271,7 @@ The loop polls every 60 s until the IndexSource timeout, with no poll limit; a t
 
 ### D6.4 The vector index or Knowledge Base is deleted or replaced
 
-The sync then fails when it starts the job. The query path maps the error to `retrieval/permanent` or `retrieval/invalid-input` (inferred). Deleting the Knowledge Base breaks ingestion only, because the retriever calls the embedding model and S3 Vectors directly. Deleting the vector index breaks retrieval, and every question that reaches retrieval gets 502. The vector index is in the `ENHANCED` mode.
+When the Knowledge Base is deleted, the sync fails when it starts the job. When the vector index is deleted, the start can succeed and the job then fails or reports failed documents. The query path maps the error to `retrieval/permanent` or `retrieval/invalid-input` (inferred). Deleting the Knowledge Base breaks ingestion only, because the retriever calls the embedding model and S3 Vectors directly. Deleting the vector index breaks retrieval, and every question that reaches retrieval gets 502. Hybrid search needs the `ENHANCED` index mode, and [Status and risks](status-and-risks.md#claims-we-have-not-verified) records that the default mode of an index in a new vector bucket is not confirmed.
 
 ### D6.5 A retried job start relies on untested `ClientToken` behaviour
 

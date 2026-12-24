@@ -1,3 +1,7 @@
+---
+hide: [toc]
+---
+
 # Code tour: a question through the code
 
 In order to show which code does each step of an answer, we follow one question from the employee's browser to the audit record, and we name the functions, classes and constants that do the work. The [Code page](code.md) explains why we cite by name.
@@ -56,7 +60,7 @@ Serving, the module that turns a request into a response, runs the answer path u
 
 ### 6. Answer path
 
-Every question takes the same single answer path. The path first runs the freshness check, which reads how old the index is from the DynamoDB system state table, and then the cost guard, which checks whether we have stopped spending for the month or reached the daily question cap (layer 7). It then loads the earlier questions and answers of the Conversation, runs generation and the Answer policy, the single check before an answer is released, and last it records the question and answer.
+Every question takes the same single answer path. The path first runs the freshness check, which reads how old the index is from the `FreshnessTable` DynamoDB table, and then the cost guard, which checks whether we have stopped spending for the month or reached the daily question cap (layer 7). It then loads the earlier questions and answers of the Conversation, runs generation and the Answer policy, the single check before an answer is released, and last it records the question and answer.
 
 ??? example "Step through the answer path"
 
@@ -64,7 +68,7 @@ Every question takes the same single answer path. The path first runs the freshn
 
 ### 7. Cost guard
 
-The cost guard checks whether we have stopped spending for the month or reached the daily question cap. It reads the Spend stop item in the DynamoDB system state table with a strongly consistent read, which sees the latest write, and then counts the question in the same table with an update that fails once the daily limit is reached. A question over the daily cap, or any question while the Spend stop is set, gets 429. A question counts also when it ends in a Refusal.
+The cost guard checks whether we have stopped spending for the month or reached the daily question cap. It reads the Spend stop item in the `FreshnessTable` DynamoDB table with a strongly consistent read, which sees the latest write, and then counts the question in the same table with an update that fails once the daily limit is reached. A question over the daily cap, or any question while the Spend stop is set, gets 429. A question counts also when it ends in a Refusal.
 
 ??? example "Step through the cost guard"
 
@@ -126,18 +130,19 @@ To see both halves of the system on real data, we follow one real document of th
 
 ### How the page reaches the index
 
-The page starts with front matter, which is a block of `key: value` lines between 2 `---` lines. It declares a title and 3 identifiers:
+The page starts with front matter, which is a block of `key: value` lines between 2 `---` lines. It declares a title, 3 identifiers and a `date` line:
 
 ```markdown
 ---
 title: checkout-api Service
 identifiers: service-repo:payments/checkout-api, route:/api/payments, feature-flag:new_checkout_v2
+date: 2024-01-06
 ---
 ```
 
-The body below it says, among other things, that `checkout-api` serves the public route `/api/payments` behind the API gateway. The page edit date does not come from the front matter: GitLab gives it as the date of the last commit that changed the file (`modified_at`), here 6 January 2024. The page then goes through these steps:
+The body below it says, among other things, that `checkout-api` serves the public route `/api/payments` behind the API gateway. The importer ignores the `date` line, and the page edit date does not come from the front matter: GitLab gives it as the date of the last commit that changed the file (`modified_at`), here 6 January 2024. The page then goes through these steps:
 
-1. When the page sits in a configured GitLab project, the import workflow first takes the source lock (`lock#gitlab`) in the DynamoDB system state table so only 1 sync writes a source at a time. Inside each project, the scope run reads its S3 state file, lists the project, reads the changed documents and writes them in batches, as [Importing and indexing](importing-and-indexing.md#how-importsource-imports-a-source) describes.
+1. When the page sits in a configured GitLab project, the import workflow first takes the source lock (`lock#gitlab`) in the `FreshnessTable` DynamoDB table so only 1 sync writes a source at a time. Inside each project, the scope run reads its S3 state file, lists the project, reads the changed documents and writes them in batches, as [Importing and indexing](importing-and-indexing.md#how-importsource-imports-a-source) describes.
 
     First the importer Lambda's read step removes the front matter and normalises the line endings and trailing whitespace. Then it computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. The importer writes the body only in 3 cases:
 
@@ -165,7 +170,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
         <div class="hiba-player" data-player="sync" data-steps="job,vectors"></div>
 
-5. When the job ends, the finalisation Lambda of IndexSource checks the result. Only a job that ends `COMPLETE` with 0 failed documents, after a complete import, makes it record a last complete sync for the source in the DynamoDB system state table, with the time the import captured the source. Every response reports the oldest of these times across the configured sources as the index age, and an unknown age when a record is missing or invalid.
+5. When the job ends, the finalisation Lambda of IndexSource checks the result. Only a job that ends `COMPLETE` with 0 failed documents, after a complete import, makes it record a last complete sync for the source in the `FreshnessTable` DynamoDB table, with the time the import captured the source. Every response reports the oldest of these times across the configured sources as the index age, and an unknown age when a record is missing or invalid.
 
 ??? example "Step through the last complete sync"
 
@@ -233,4 +238,4 @@ A Refusal is a 200 response, not an error. The reason for it, such as the step `
 | Non-answer check | `BedrockNonAnswerCheck` in `src/implementations/bedrock/bedrock-non-answer-check.ts`; context `nonAnswerCheck` |
 | The response | `AnswerBody` and `toResponse` in `src/modules/serving/query-handler.ts`; `ResponseCitation` in `src/core/entities/entities.ts`; `REFUSAL_TEXT` in `src/modules/answering/answer-policy.ts`; the cases `e1` and `r2` in `eval/evaluation_set.json` |
 
-To inspect any of these files visually with interactive path walkthroughs, open the [Repo explorer](repo-explorer.html). Before changing code in any of these layers, read [When you change something](../when-you-change-something.md) so the matching docs and checks stay in line.
+To inspect these files, open the [Files view](repo-explorer.html#repo) of the repo explorer, or follow the code on its [Code path map](repo-explorer.html#code-path-map). Before changing code in any of these layers, read [When you change something](../when-you-change-something.md) so the matching docs and checks stay in line.

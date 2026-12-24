@@ -1,4 +1,4 @@
-// The sync and question players (docs/javascripts/players.js) show state names, key names and conditions as
+// The sync, question and ops players (docs/javascripts/players.js) show state names, key names and conditions as
 // code. Each must exist in the synthesized templates or in the code constants, so a rename fails here.
 // The player is a browser script with no exports, so the test runs it with a stub window and reads the
 // scenario data it registers; the data itself is not text-matched.
@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import syncProtocol from '../contracts/sync-protocol.contract.json' with { type: 'json' };
-import { LOCK_PK_PREFIX } from '../contracts/runtime-constants.js';
+import { LOCK_PK_PREFIX, SPEND_STOP_KEY } from '../contracts/runtime-constants.js';
 import { IMPORT_PREFIX, INDEX_PREFIX, OWNER_ATTR, TAKEOVER_CONDITION } from '../ingestion/core/source-record.js';
 import { IMPORT_LOCK, INDEX_LOCK, SYNC_TIMING } from '../infra/constructs/sync-timing.js';
 import { definitions, type AslDefinition } from './support/asl-simulator.js';
@@ -92,7 +92,7 @@ describe('the sync player matches the synthesized sync machines', () => {
   it('names each state of the machine it says it runs in', () => {
     for (const word of ['SelectSource', 'ImportProjectsOrSpaces', 'MarkLockDraining', 'SendIndexRequest'])
       expect(IMPORT_STATES, word).toContain(word);
-    for (const word of ['AcceptIndexRequest', 'FinaliseResult', 'IndexFailed'])
+    for (const word of ['AcceptIndexRequest', 'SaveJobIdOnLock', 'FinaliseResult', 'IndexFailed'])
       expect(INDEX_STATES, word).toContain(word);
   });
 
@@ -119,6 +119,35 @@ describe('the sync player matches the synthesized sync machines', () => {
     expect(checked.import, 'import steps name at least 1 state').toBeGreaterThan(0);
     expect(checked.index, 'index steps name at least 1 state').toBeGreaterThan(0);
     expect(wrong).toEqual([]);
+  });
+
+  it('shows the acceptance Lambda and the SaveJobIdOnLock step of the index machine', () => {
+    expect(
+      sync.def.nodes.map((n) => n.id),
+      'the acceptance node',
+    ).toContain('acc');
+    const edges = sync.def.edges.map((e) => `${e.f}>${e.t}`);
+    for (const e of ['imp>acc', 'idx>acc', 'acc>lock']) expect(edges, e).toContain(e);
+    const byId = new Map(steps(sync).map((st) => [st.id, st]));
+    expect(byId.get('takeover')?.what, 'takeover names its state').toContain('`AcceptIndexRequest`');
+    expect(byId.get('savejob')?.what, 'savejob names its state').toContain('`SaveJobIdOnLock`');
+    expect(byId.get('savejob')?.n, 'savejob lights the index workflow').toContain('idx');
+  });
+
+  it('has the AcceptIndexRequest state of the index machine invoke the acceptance Lambda', () => {
+    const [, indexMachine] = Object.entries(template.findResources('AWS::StepFunctions::StateMachine')).find(([, r]) =>
+      JSON.stringify((r.Properties as { StateMachineName?: Json }).StateMachineName).includes('-index-source"'),
+    )!;
+    const join = (indexMachine.Properties as { DefinitionString: { 'Fn::Join': [string, unknown[]] } })
+      .DefinitionString['Fn::Join'][1];
+    const text = join.map((p) => (typeof p === 'string' ? p : `{{${JSON.stringify(p)}}}`)).join('');
+    const state = text.slice(text.indexOf('"AcceptIndexRequest":{'));
+    const functionName = /"FunctionName":"(\{\{.*?\}\})"/.exec(state)?.[1] ?? '';
+    const acceptFns = Object.keys(template.findResources('AWS::Lambda::Function')).filter((id) =>
+      id.startsWith('IndexSourceAcceptFn'),
+    );
+    expect(acceptFns, 'exactly 1 acceptance Lambda in the index machine construct').toHaveLength(1);
+    expect(functionName, 'AcceptIndexRequest invokes the acceptance Lambda').toContain(`"${acceptFns[0]}"`);
   });
 
   it('names the state machines by their synthesized names', () => {
@@ -194,7 +223,7 @@ describe('the sync player matches the synthesized sync machines', () => {
     for (const key of syncProtocol.indexRequest.keys) expect(messageBody, key).toContain(`"${key}"`);
   });
 
-  it('shows the state table key as pk', () => {
+  it('shows the FreshnessTable key as pk', () => {
     const keys = Object.values(template.findResources('AWS::DynamoDB::Table')).flatMap(
       (r) => r.Properties.KeySchema as { AttributeName: string }[],
     );
@@ -214,5 +243,50 @@ describe('the question player matches the conversation table', () => {
     const data = texts(PLAYERS.question!, ['data']).join('\n');
     expect(data).toContain('ConversationTable sessionId=<sessionId>');
     expect(data).not.toContain('pk=<sessionId>');
+  });
+});
+
+describe('the ops player matches the cost, alarm and feedback constructs', () => {
+  const ops = PLAYERS.ops!;
+  const retrieval = synthRetrieval();
+
+  it('draws only edges between nodes it defines, and every edge and step reference is used', () => {
+    const ids = new Set(ops.def.nodes.map((n) => n.id));
+    const edges = new Set(ops.def.edges.map((e) => `${e.f}>${e.t}`));
+    const stepEdges = new Set(steps(ops).flatMap((s) => s.e ?? []));
+    expect(ops.def.nodes.length, 'the player defines nodes').toBeGreaterThan(0);
+    expect(ops.def.edges.length, 'the player defines edges').toBeGreaterThan(0);
+    expect(steps(ops).flatMap((s) => s.n ?? []).length, 'steps reference nodes').toBeGreaterThan(0);
+    expect(stepEdges.size, 'steps reference edges').toBeGreaterThan(0);
+    for (const e of ops.def.edges) expect([ids.has(e.f), ids.has(e.t)], `${e.f}>${e.t}`).toEqual([true, true]);
+    for (const s of steps(ops)) {
+      for (const n of s.n ?? []) expect(ids.has(n), `${s.id} node ${n}`).toBe(true);
+      for (const e of s.e ?? []) expect(edges.has(e), `${s.id} edge ${e}`).toBe(true);
+    }
+    expect(
+      [...edges].filter((e) => !stepEdges.has(e)),
+      'edges that no step uses',
+    ).toEqual([]);
+  });
+
+  it('draws the evaluation and the feedback paths through the API and the Backstage backend', () => {
+    const edges = ops.def.edges.map((e) => `${e.f}>${e.t}`);
+    for (const e of ['eval>api', 'api>cg', 'be>ft']) expect(edges, e).toContain(e);
+    expect(edges, 'no direct runner to cost guard arrow').not.toContain('eval>cg');
+  });
+
+  it('names the Spend stop alarm and key of the cost-control construct', () => {
+    const shown = texts(ops, ['what', 'data']).join('\n');
+    const alarms = Object.keys(retrieval.findResources('AWS::CloudWatch::Alarm')).concat(
+      Object.keys(template.findResources('AWS::CloudWatch::Alarm')),
+    );
+    const named = [...shown.matchAll(/`(CostControl\w+Alarm)`/g)].map((m) => m[1]!);
+    expect(named.length, 'the player names at least 1 alarm').toBeGreaterThan(0);
+    for (const name of named)
+      expect(
+        alarms.some((id) => id.startsWith(name.replace(/Alarm$/, ''))),
+        name,
+      ).toBe(true);
+    expect(shown).toContain(`pk=${SPEND_STOP_KEY}`);
   });
 });

@@ -1,3 +1,7 @@
+---
+hide: [toc]
+---
+
 # AWS architecture
 
 HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside Backstage, and each reply is either an answer with cited sources or a Refusal (a reply saying the documentation does not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
@@ -26,12 +30,12 @@ Import and index make up **Ingestion**, where each source runs independently. An
 ??? example "System diagram"
 
     ```mermaid
-    %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 50, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
-    flowchart TD
+    %%{init: {"flowchart": {"wrappingWidth": 170, "nodeSpacing": 20, "rankSpacing": 30, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+    flowchart TB
         subgraph P1["Ingestion"]
             SRC[GitLab · Confluence<br/>changed documents only]
             SFN[Sync state machines<br/>AWS Step Functions]
-            BUCKET[(Corpus bucket<br/>Amazon S3<br/>documents and metadata files)]
+            BUCKET[(Corpus bucket<br/>Amazon S3)]
             KB[Knowledge Base<br/>Amazon Bedrock]
         end
 
@@ -42,25 +46,33 @@ Import and index make up **Ingestion**, where each source runs independently. An
 
         subgraph P3["Answering"]
             API[Query API<br/>Amazon API Gateway]
-            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · rewrite a follow-up<br/>search · generate · Answer policy<br/>audit record · error to HTTP status]
+            QLAMBDA[Query Lambda<br/>AWS Lambda]
             CONV[(ConversationTable<br/>Amazon DynamoDB)]
             AUDIT[Audit log<br/>Amazon CloudWatch Logs]
-            BEDROCK[Bedrock models<br/>Amazon Bedrock, eu-west-1<br/>embed · rewrite · answer · checks]
-            RERANK[Bedrock Rerank<br/>Amazon Bedrock, eu-central-1]
+            BEDROCK[Bedrock models<br/>Amazon Bedrock<br/>EU Regions]
+            RERANK[Bedrock Rerank<br/>Amazon Bedrock<br/>eu-central-1]
         end
 
         SRC --> SFN --> BUCKET --> KB
-        KB -->|writes vectors| VEC
-        SFN -.->|writes sync records| FRESH
+        KB -->|writes| VEC
+        SFN -.->|writes| FRESH
+        SFN -->|starts and polls the ingestion job| KB
         API -->|question| QLAMBDA
-        QLAMBDA -->|one result:<br/>answer or refusal<br/>with index status| API
-        QLAMBDA -->|reads vectors| VEC
-        QLAMBDA -.->|reads sync records| FRESH
+        QLAMBDA -->|answer or refusal| API
+        QLAMBDA -->|reads| VEC
+        QLAMBDA -.->|reads and counts| FRESH
         QLAMBDA --> CONV
         QLAMBDA --> AUDIT
         QLAMBDA --> BEDROCK
         QLAMBDA --> RERANK
+        CONV ~~~ BEDROCK
+        AUDIT ~~~ RERANK
+        VEC ~~~ FRESH
     ```
+
+    The Corpus bucket holds documents and metadata files. The Knowledge Base writes vectors to the Vector index, and the sync state machines write sync records to the FreshnessTable. The Query Lambda reads vectors and sync records, updates the daily question counter, and it returns 1 result, an answer or a refusal with the index status, to the Query API.
+
+    The Query Lambda does the freshness check, the cost guard, opening the conversation, rewriting a follow-up, the search, the generation, the Answer policy, the audit record and the translation of an error to an HTTP status. The Bedrock models embed, rewrite, answer and run the checks.
 
 ## The system on AWS
 
@@ -78,13 +90,13 @@ At run time, every compute unit is a Lambda function, a Step Functions state mac
 |---|---|
 | [Amazon EventBridge Scheduler and Pipes](aws-resources.md#amazon-eventbridge-scheduler-and-pipes) | Scheduler starts the import of each source twice a day, and a Pipe turns each thumbs-down record into an email. |
 | [Amazon SQS](aws-resources.md#amazon-sqs) | Carries the index requests from the import machine to the index machine and holds the deliveries that failed. |
-| [AWS Budgets and Cost Anomaly Detection](aws-resources.md#aws-budgets-and-cost-anomaly-detection) | Track the spend of this project and notify us, and at 100 % of the monthly budget they start the Budget watcher, which sets the Spend stop. |
+| [AWS Budgets and Cost Anomaly Detection](aws-resources.md#aws-budgets-and-cost-anomaly-detection) | Track the spend of this project and notify us, and at 100 % of the monthly budget the actual-spend notice starts the Budget watcher, which sets the Spend stop. The other budget notices and Cost Anomaly Detection email the ops topic. |
 | [AWS STS](aws-resources.md#aws-sts) | A laptop tool, not part of the runtime: the dev deploy script asks it who the caller is and fails early when the credentials are invalid. |
 | [Amazon Bedrock AgentCore Evaluations](aws-resources.md#amazon-bedrock-agentcore-evaluations) | A laptop tool, not part of the runtime: the opt-in Eval judge scores a run of the eval runner offline. |
 
 ## The ingestion and retrieval stacks
 
-We split the deployment into 2 stacks. The retrieval stack imports 5 values from the ingestion stack, and the ingestion stack imports nothing from it, so the dependency runs in one direction only. [Code](code.md#2-application-stacks-with-a-one-way-dependency) lists the 5 imported values. A plain `cdk synth` builds the 2 stacks, and a context flag adds documentation hosting to retrieval through its API.
+We split the deployment into 2 stacks. The retrieval stack imports 4 values from the ingestion stack, and the ingestion stack imports nothing from it, so the dependency runs in one direction only. [Code](code.md#2-application-stacks-with-a-one-way-dependency) lists the 4 imported values. A plain `cdk synth` builds the 2 stacks, and a context flag adds documentation hosting to retrieval through its API.
 
 Another project shares the AWS account and Region, so every stack name carries the `AskHiba` prefix and both budgets count only the resources with the project tag. [Sharing the AWS account](aws-resources.md#sharing-the-aws-account) says what that keeps apart. The [configuration reference](../deploy/configuration-reference.md) lists all settings and defaults.
 
@@ -153,6 +165,8 @@ In order to send a notification when something breaks, CloudWatch alarms publish
 
 ### Alarms and observability of the retrieval stack
 
+The [Ops and alarms view](repo-explorer.html#ops) of the repo explorer follows an alarm to the email.
+
 In order to notify the team when the retrieval stack fails, CloudWatch alarms watch the API, query Lambda and audit log (10 alarms in the diagram below; the feedback and cost alarms appear in the next two sections).
 
 ??? example "Alarms of the retrieval stack"
@@ -172,6 +186,7 @@ In order to notify the team when the retrieval stack fails, CloudWatch alarms wa
         end
 
         AUD -->|"metric filters"| OBS
+        QFN -->|"AuditDeliveryFailed metric filter"| OBS
         OBS -.->|"6 alarms"| OPS
         APIGW -.->|"API 5xx"| OPS
         QFN -.->|"errors, throttles,<br/>p95 duration"| OPS
@@ -215,7 +230,7 @@ In order to stop spending when the monthly budget is used up, AWS Budgets notifi
     graph TD
         subgraph ing["AskHibaIngestionStack - owns the Corpus"]
             OPS["SNS OpsAlerts"]
-            STATE["DynamoDB FreshnessTable (the system state table) - Spend stop item"]
+            STATE["DynamoDB FreshnessTable - Spend stop item"]
         end
 
         subgraph ret["AskHibaRetrievalStack - answers"]
@@ -236,11 +251,11 @@ In order to stop spending when the monthly budget is used up, AWS Budgets notifi
         ANOM -.->|"anomaly"| OPS
     ```
 
-### The opt-in parts and the docs stack
+### The opt-in parts and the docs site
 
 In order to score the answers offline, a person can run AgentCore Evaluations (the AWS evaluation service) on a laptop on the output of the eval runner. It deploys nothing. Context setting `invocationLogging=on` switches on logging of the Bedrock model calls of the account and Region, `evalSchedule` switches on scheduled questions through `/query`, and `docsSite=true` serves the Zensical site through API Gateway.
 
-??? example "The opt-in parts and the docs stack"
+??? example "The opt-in parts and the docs site"
 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%

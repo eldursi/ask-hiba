@@ -4,7 +4,7 @@ Each failure below, stage by stage from the chat client to the response, records
 
 ## Q1. Client
 
-These failures happen in the chat client, before a request reaches the server. To follow a question when nothing fails, read the [Answering page](answering.md#the-question-path-end-to-end).
+These failures happen in the chat client, before a request reaches the server. To follow a question when nothing fails, read the [Answering page](answering.md#the-question-path-end-to-end) or open [Ask a question in the repo explorer](repo-explorer.html#question).
 
 ### Q1.1 The client stops waiting
 
@@ -108,13 +108,14 @@ Before any model call, the cost guard checks whether the Spend stop is engaged a
       K -- yes --> U["Counter UpdateItem: 1 attempt, a throttle retried up to 2 times"]
       U -- "condition fails" --> X3["429 cost/over-cap: Daily limit reached"]
       U -- "other error" --> X4["502 cost/backend-unavailable"]
+      U -- "the deadline passes during a retry wait" --> X5["504 answering/timeout"]
       U -- counted --> OK(["Allowance spent: generation runs"])
       X1 ~~~ X2 ~~~ X3
       classDef paused stroke:#2b6cb0,stroke-width:3px
       classDef broken stroke:#c53030,stroke-width:3px
       classDef ok stroke:#2f855a,stroke-width:3px
       class X2,X3 paused
-      class X1 broken
+      class X1,X5 broken
       class OK ok
     ```
 
@@ -126,9 +127,9 @@ When the daily counter (the item `count#<UTC date>`) reaches the cap, the condit
 
 The strongly consistent read finds the stop engaged: the field `engaged` is present and not exactly `false`. An absent item or field, or exactly `false`, means off. The counter is not touched, and every user gets 429 `cost/spend-stop`. An alarm reports the stop only when the Budget watcher set it, and nothing reports it when a person sets it.
 
-### Q5.3 The system state table call fails
+### Q5.3 `FreshnessTable` call fails
 
-The Spend stop read fails after 3 SDK attempts. The counter update makes 1 SDK attempt, and the code retries only a throttle, at most 2 times with full jitter. A 500 or a timeout on the update could have written, so the code does not retry it. Users get 502 `cost/backend-unavailable`.
+The Spend stop read fails after 3 SDK attempts. The counter update makes 1 SDK attempt, and the code retries only a throttle, at most 2 times with full jitter. A 500 or a timeout on the update could have written, so the code does not retry it. Users get 502 `cost/backend-unavailable`. When the request deadline passes while the code waits to retry a throttle, the update stops and returns the same error, but the answer path has already returned `answering/timeout` at the deadline, so users get 504.
 
 ### Q5.4 A repeated request is not deduplicated
 
@@ -156,7 +157,7 @@ Bedrock refuses the call, and the mapping from an AWS error to an error kind giv
 
 ### Q7.2 Bedrock throttles the model call
 
-The call makes 1 attempt and does not retry. The quota is shared with the other project in the account. When Bedrock throttles the call, users get 502 `generation/backend-unavailable`.
+The call makes 1 attempt and does not retry. The Owner states that the quota is shared with another project in the account; the repository does not confirm it. When Bedrock throttles the call, users get 502 `generation/backend-unavailable`.
 
 ### Q7.3 Generation passes the request deadline
 
@@ -164,7 +165,7 @@ The deadline is the remaining time of the Lambda minus 4 s. When generation pass
 
 ### Q7.4 The model reply cites no passage
 
-When the model writes a reply with no citation marker, the bracketed number such as `[1]` that points to a passage, the generation step returns an empty Draft with the step `no-evidence`, and the Answer policy refuses it. Users get 200 `refused: true`. Q7.8 gives the rules for what counts as a marker.
+When the model writes a reply with no citation marker, the bracketed number such as `[1]` that points to a passage, the generation step returns an empty Draft with the step `no-evidence`, and the Answer policy refuses it. Users get 200 `refused: true`. Q7.8 covers a marker that names no passage.
 
 ### Q7.5 Converse returns no answer text
 
@@ -190,7 +191,7 @@ When Rerank, the Bedrock call that reorders the passages, in eu-central-1 fails 
 
 ### Q7.15 The full-text field is not `ACTIVE` yet
 
-While the full-text field is building, the retriever falls back to vector search alone, so exact identifiers rank lower.
+While the full-text field is building, the retriever falls back to vector search alone, so exact identifiers rank lower. The fallback starts only when the error message names a building or inactive full-text field, and the real message is not confirmed ([Status and risks](status-and-risks.md#claims-we-have-not-verified)). With a different message the user gets 502 `retrieval/invalid-input`. The fallback sends a second `QueryVectors` request.
 
 ### Q7.16 The embedding or the vector query fails
 
@@ -228,7 +229,7 @@ Only the first 5,000 characters reach the Grounding check. The check returns `gr
 
 ### Q8.4 A question over 1,000 characters
 
-The Grounding check reads only the first 1,000 characters of the question, and a question whose intent is in the tail can be refused. The refusal carries the step `grounding:input-truncated`.
+The Grounding check reads only the first 1,000 characters of the question, and a question whose intent is in the tail can be refused. The audit record carries the step `grounding:input-truncated`, and the answer is refused only when the check then fails.
 
 ### Q8.5 The Non-answer check fails
 
@@ -243,7 +244,7 @@ The value is the default of the setting `groundingThreshold` in the query settin
 | Q8.1 | 502 `grounding/backend-unavailable` | `ObservabilityGroundingUnavailableAlarm` on the first such audit record; `QueryApiApi5xxAlarm` at 5 per 5 min | No safe trigger | none |
 | Q8.2 | 502 `grounding/backend-unavailable` | As Q8.1 | No safe trigger | none |
 | Q8.3 | 200 `refused: true` | `ObservabilityRefusalsAlarm` can go into alarm | Deploy dev with `--context generationMaxTokens=4096`, then ask for a long procedure. The default of 800 tokens rarely reaches 5,000 characters. | `generationMaxTokens` is the setting that keeps answers short |
-| Q8.4 | 200 `refused: true` | Nothing | R9 with a 3,000-character question | Accepted |
+| Q8.4 | 200 `refused: true` when the check then fails; a grounded answer still ships | Nothing | Ask a 3,000-character question whose intent is in the tail | Accepted |
 | Q8.5 | A non-answer | The step in the audit record only; no alarm | No safe trigger | Rule 5 |
 | Q8.6 | Wrong refusals or wrong answers | `ObservabilityRefusalsAlarm` can go into alarm (see O3) | Run the Evaluation set through `/query` | Design, Medium: the real-corpus Evaluation set |
 

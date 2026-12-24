@@ -29,7 +29,7 @@ Each paragraph walks through one topic in the order things happen.
 
 - Open a page or a section with its purpose and what we do, then say what that gives: "In order to keep the index in line with the source documents, the sync copies the configured documents into S3 and then indexes them." Keep "In order to ..." as the opener, without repeating the heading word for word. State the purpose plainly: "In order to send a notification when something breaks", not "In order to tell the Owner". "On this page we define each term, how it is built and how we use it" is also fine.
 - Explain a mechanism in the order it happens and name the actor of each step: "When the actual spend reaches 100 % of the budget, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop." Do not write "the monthly budget starts the Budget watcher".
-- Say when a step happens ("When every project or space is imported, ImportSource sends an index request") and where data is kept ("in the DynamoDB system state table").
+- Say when a step happens ("When every project or space is imported, ImportSource sends an index request") and where data is kept ("in the `FreshnessTable` DynamoDB table").
 - Keep one topic in a paragraph. A fact that does not belong to the topic moves to the section it belongs to, or leaves the page.
 - Join short statements with connectors such as "then", "so", "because", "which" and "from then on" when each follows from the one before. Do not write runs of 3-word sentences.
 - Do not write dense sentences that pack several facts with parentheses and semicolons. Split them, or move the facts into a table.

@@ -36,7 +36,7 @@ We accept one gap. The state can change between the read and the update, which a
 
 ### The Spend stop
 
-The Spend stop is a switch that blocks every answer. We keep it as a DynamoDB item in the system state table, not as an SSM parameter. The Owner sets it by hand, or the Budget watcher sets it: when actual spend goes above 100 % of the monthly budget, AWS Budgets sends a notification to the Budget watcher topic, the SNS topic that starts the Budget watcher Lambda, and that Lambda sets the Spend stop. From then on, answers stop on the next request.
+The Spend stop is a switch that blocks every answer. We keep it as a DynamoDB item in `FreshnessTable`, not as an SSM parameter. The Owner sets it by hand, or the Budget watcher sets it: when actual spend goes above 100 % of the monthly budget, AWS Budgets sends a notification to the Budget watcher topic, the SNS topic that starts the Budget watcher Lambda, and that Lambda sets the Spend stop. From then on, answers stop on the next request.
 
 ### The budgets
 
@@ -96,7 +96,7 @@ The [shared areas table](../system/aws-resources.md#sharing-the-aws-account) lis
 | What | Where |
 | --- | --- |
 | Cost guard and the method that checks each question | `CostGuard`, `DynamoCostGuard.authorizeAnswer()` in `src/implementations/dynamo/dynamo-cost-guard.ts` |
-| Spend stop item and read | `GetItem` with `pk = 'spend-stop'` in the system state table (CDK id `FreshnessTable`) |
+| Spend stop item and read | `GetItem` with `pk = 'spend-stop'` in `FreshnessTable` |
 | Block reasons | `cost/spend-stop`, `cost/over-cap` (both map to 429 in `ERROR_PRESENTATION`, `src/modules/serving/query-handler.ts`) |
 | Counter update condition | `UpdateItem` with `ADD count 1`, `attribute_not_exists(count) OR count < cap` |
 | Budgets and anomaly detection | `infra/constructs/cost-control-construct.ts` |

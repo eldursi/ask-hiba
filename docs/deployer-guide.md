@@ -5,7 +5,7 @@ The Owner configures HIBA, deploys it to the production AWS account and operates
 <a id="prepare-deploy-and-hand-over"></a>
 ## Prepare, deploy and verify
 
-We deploy to the production account only through the company GitLab pipeline, and a laptop deploys to a dev account only. Production already runs the legacy stacks `RagDocsStack`, `RagRetrievalStack` and `RagIngestionStack`; [Rebuild the production stacks under the service name][cutover] replaces them with the 2 stacks below. The 3 phases run in order.
+We deploy to the production account only through the company GitLab pipeline, and a laptop deploys to a dev account only. The 3 phases create the 2 stacks below and run in order. If the production account already runs a deployment under another name, follow [Rebuild the production stacks under the service name][cutover] first.
 
 1. [Prepare][prepare]: settle the [decisions][decisions], check the AWS account and produce a checked `deployment/production.json`.
 2. [Deploy][deploy]: run `deployment:review`, approve the diff in writing, then run `deployment:production`.
@@ -15,7 +15,7 @@ The [configuration reference][config], [sources and tokens][sources], the [relea
 
 ## What takes waiting time
 
-Start these waits early. The figures below are AWS limits or our estimates, except that the review artifact expires after 1 day. No production run has measured the others, so record each one as [Checks to run after the rebuild][todo] lists.
+Start these waits early. The figures below are AWS limits or our estimates, except that the review artifact expires after 1 day. Record each other duration as [Checks to run after the rebuild][todo] lists.
 
 | What you wait for | How long | Started at | Needed at |
 |---|---|---|---|

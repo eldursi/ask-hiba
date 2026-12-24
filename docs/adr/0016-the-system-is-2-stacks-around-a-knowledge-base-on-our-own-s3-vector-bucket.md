@@ -53,7 +53,7 @@ Without a reranker model, retrieval returns a fixed number of passages and no Re
 
 In order to deploy ingestion and answering separately, we build 2 stacks, ingestion and retrieval, with a one-way dependency from retrieval to ingestion. The retrieval stack also serves optional documentation from a private S3 bucket through the REST API.
 
-The ingestion stack builds the index: the corpus bucket, the system state table, the S3 vector bucket and index, the Knowledge Base with 1 data source per indexed prefix, the importers and the 2 Step Functions state machines, `ImportSource` and `IndexSource`. The retrieval stack serves questions: the REST API, the query Lambda with its Bedrock guardrails, the conversation, feedback and audit stores, the budgets, the Budget watcher and the alarms. [AWS resources](../system/aws-resources.md) lists every resource with its stack, and [AWS architecture](../system/architecture.md) shows how a sync runs.
+The ingestion stack builds the index: the corpus bucket, `FreshnessTable`, the S3 vector bucket and index, the Knowledge Base with 1 data source per indexed prefix, the importers and the 2 Step Functions state machines, `ImportSource` and `IndexSource`. The retrieval stack serves questions: the REST API, the query Lambda with its Bedrock guardrails, the conversation, feedback and audit stores, the budgets, the Budget watcher and the alarms. [AWS resources](../system/aws-resources.md) lists every resource with its stack, and [AWS architecture](../system/architecture.md) shows how a sync runs.
 
 The retrieval stack reads the ingestion stack's identifiers across stacks. It does not receive the Knowledge Base id.
 

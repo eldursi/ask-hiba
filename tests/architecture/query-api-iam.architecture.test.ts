@@ -32,9 +32,9 @@ describe('architecture: /query IAM + Guardrail', () => {
     expect(JSON.stringify(policies)).not.toContain('dynamodb:BatchGetItem');
   });
 
-  // No exact table, so no Query and no Scan. On the shared system state table each action is
+  // No exact table, so no Query and no Scan. On the shared FreshnessTable each action is
   // limited to its key family: reads of source and Spend stop items; updates of count#* only.
-  it('limits every system state table action to its key family, with no Query and no Scan', () => {
+  it('limits every FreshnessTable action to its key family, with no Query and no Scan', () => {
     const t = template({ gitlabProjects: 'team/repo', confluenceSpaces: 'ENG' });
     const json = JSON.stringify(t.toJSON());
     expect(json).not.toContain('dynamodb:Scan');

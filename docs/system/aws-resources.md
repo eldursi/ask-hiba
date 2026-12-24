@@ -1,20 +1,22 @@
 # AWS resources
 
-This page lists the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each, so that a name in the AWS console maps to its purpose. We read the resources from the CDK code, not from a deployed account. The [AWS architecture](architecture.md) shows how the services fit together.
+This page lists the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each, so that a name in the AWS console maps to its purpose. We read the resources from the CDK code, not from a deployed account. The [AWS architecture](architecture.md) shows how the services fit together. The [code path map](repo-explorer.html#code-path-map) in the repo explorer shows the code that runs in them.
 
-The names in this page are the names that the stacks `AskHibaIngestionStack` and `AskHibaRetrievalStack` create. Production runs the legacy stacks until the [rename cutover](../deploy/rename-cutover.md) rebuilds them under these names. A dev branch copy puts its suffix after the base name of every fixed name, for example `AskHibaIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `ask-hiba-query-api-<suffix>` and `/ask-hiba/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
+The names in this page are the names that the stacks `AskHibaIngestionStack` and `AskHibaRetrievalStack` create. A dev branch copy puts its suffix after the base name of every fixed name, for example `AskHibaIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `ask-hiba-query-api-<suffix>` and `/ask-hiba/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
 
 ## Amazon Bedrock Knowledge Bases
 
+The first column of the tables in this page holds construct IDs. CloudFormation builds the logical ID from the construct path plus a hash, for example `S3VectorsKbVectorBucketF84D2AB0` for `VectorBucket`.
+
 The system has 1 classic `VECTOR` Bedrock Knowledge Base, which reads the Corpus bucket and builds the Index in Amazon S3 Vectors. We declare every part of it as a native CloudFormation resource. We use 1 data source for each indexed prefix, the S3 folder such as `gitlab/` that the data source reads, because a classic S3 data source accepts at most 1 inclusion prefix. Chunking and the embedding model cannot change in place ([stage 2](sync-reference.md#stage-2-chunking)).
 
-| Logical ID | Resource | Detail |
+| Construct ID | Resource | Detail |
 |---|---|---|
 | `VectorBucket` | `AWS::S3Vectors::VectorBucket` | The S3 Vectors bucket that holds the index. Deletes only when empty |
 | `VectorIndex` | `AWS::S3Vectors::Index` | `dataType: float32`, `dimension: 1024`, `distanceMetric: cosine`; `nonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT','AMAZON_BEDROCK_METADATA','url','title','commit']`; full-text (BM25) search on `AMAZON_BEDROCK_TEXT`, set by `TextSearchConfig` |
 | `TextSearchConfig` | Custom resource (CDK-provided Lambda, log group `TextSearchConfigLogs`) | Calls S3 Vectors `UpdateMetadataConfiguration` to add the full-text field on the index. Its role can call only that action, on this index. The code comment records that the CloudFormation update handler for this field fails in eu-west-1 with a 403 (measured twice on dev) |
 | `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | Name `ask-hiba-docs`, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn` |
-| `KbRole` | IAM role assumed by `bedrock.amazonaws.com` | `s3vectors:` Get, List, Put, Query and DeleteVectors plus GetVectorBucket and GetIndex on this bucket and index; `bedrock:InvokeModel` on the embedding model; S3 read on the indexed prefixes only |
+| `KbRole` | IAM role assumed by `bedrock.amazonaws.com` | `s3vectors:` Get, List, Put, Query and DeleteVectors plus GetVectorBucket and GetIndex on this bucket and index; `bedrock:InvokeModel` on the embedding model; `s3:GetObject*` on the indexed prefixes only, plus bucket-level `s3:GetBucket*` and `s3:List*` |
 | `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | Name `ask-hiba-docs-gitlab-sem`, inclusion prefix `gitlab/` |
 | `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | Name `ask-hiba-docs-confluence-sem`, inclusion prefix `confluence/` |
 | Both data sources | | `dataDeletionPolicy: DELETE`; `SEMANTIC` chunking with the settings of [the semantic chunking ADR](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
@@ -63,7 +65,7 @@ We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retri
 
 ## Amazon S3
 
-| Logical ID | Stack | Purpose |
+| Construct ID | Stack | Purpose |
 |---|---|---|
 | `CorpusBucket` | `AskHibaIngestionStack` | The Corpus bucket. `gitlab/` and `confluence/` hold the indexed documents, and `ingestion-state/` holds the state files (`<source>/<project or space>.json`). S3-managed encryption, all public access blocked, SSL enforced. Versioned; old versions expire after 30 days. Auto-delete in dev only |
 | `SeedCorpus` | `AskHibaIngestionStack`, conditional | A bucket deployment of `sample-corpus/` to `gitlab/meridian/handbook`, in dev only and only while no GitLab project is configured |
@@ -77,9 +79,9 @@ The Index resources are in the Knowledge Base section. Before a production deplo
 
 The 3 tables are all `PAY_PER_REQUEST`. Each has the partition key `pk` (string), except `ConversationTable`, which uses `sessionId`.
 
-| Logical ID | Stack | Purpose |
+| Construct ID | Stack | Purpose |
 |---|---|---|
-| `FreshnessTable`, the system state table | `AskHibaIngestionStack`, imported by `AskHibaRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
+| `FreshnessTable` | `AskHibaIngestionStack`, imported by `AskHibaRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 | `FeedbackTable` | `AskHibaRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. Production has point-in-time recovery, as for `FreshnessTable`. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
 | `ConversationTable` | `AskHibaRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (`conversationWindowTurns`), with a `ttl`. No point-in-time recovery |
 
@@ -108,10 +110,10 @@ The first column holds the CDK construct paths; the CloudFormation logical IDs d
 | `IndexSource/FinaliseFn` | Node.js 24, 30 s | `FinaliseResult`: records the final outcome of every index run |
 | `EvaluationSchedule/Runner` | Node.js 24, 15 min | Opt-in (context `evalSchedule`): runs the Evaluation set through `/query` and reads the audit records |
 | `SourceMock/Fn` | Node.js 24, 25 s | Dev only (context `sourceMock=true`): fake GitLab and Confluence APIs behind 1 HTTP API (`SourceMock/Api`), for a sync test |
-| `SeedCorpus` and `Site/Deploy` handlers | CDK-provided | Asset uploads |
-| Custom resource provider | CDK-provided (log group `ConfigLogs`) | Opt-in (context `invocationLogging=on`): calls `PutModelInvocationLoggingConfiguration` |
-| Custom resource provider (`TextSearchConfig`) | CDK-provided | Always: turns on full-text search on the index |
-| Custom resource provider (`GroundingGuardrail`) | CDK-provided | Always: writes the grounding guardrail with its Standard tier |
+| `SeedCorpus` and `DocsSite/Deploy` handlers | CDK-provided | Asset uploads |
+| S3 auto-delete handler | CDK-provided, both stacks | Dev only: empties a bucket when the stack is deleted |
+| Custom resource provider (`TextSearchConfig`), ingestion stack | CDK-provided | Always: turns on full-text search on the index |
+| Custom resource provider (`GroundingGuardrail`), retrieval stack | CDK-provided, 1 Lambda shared by every custom resource in the stack, logging to `GroundingGuardrailLogs` | Always: writes the grounding guardrail with its Standard tier. With context `invocationLogging=on`, the same Lambda also calls `PutModelInvocationLoggingConfiguration` |
 
 ## Amazon API Gateway
 
@@ -127,7 +129,7 @@ CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API G
 
 ## Amazon CloudWatch Logs
 
-Every Lambda and both sync machines get an explicit log group with a fixed retention. Opt-in Bedrock model invocation logging writes to its own log group, which has its own KMS key and a data-protection policy that masks personal data on read, and a Bedrock delivery role writes to it.
+Every Lambda that we declare and both sync machines get an explicit log group with a fixed retention. The CDK-provided handlers for asset uploads and dev auto-delete have no explicit log group. Opt-in Bedrock model invocation logging writes to its own log group, which has its own KMS key and a data-protection policy that masks personal data on read, and a Bedrock delivery role writes to it.
 
 | Item | Names |
 |---|---|
@@ -139,7 +141,9 @@ Every Lambda and both sync machines get an explicit log group with a fixed reten
 
 ## Amazon CloudWatch alarms and dashboard
 
-Each alarm goes to the ops topic, the SNS topic that emails the alert address, on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. The [runbook](../RUNBOOK.md) lists every alarm by its full id.
+The `Observability` construct declares a dashboard, metric filters on the audit log and a saved Logs Insights query for unanswered questions (`UnansweredQuestionsQuery`). The query Lambda and the API stage have AWS X-Ray tracing on.
+
+Each alarm goes to the ops topic, the SNS topic that emails the alert address, on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. The [runbook](../RUNBOOK.md) lists every alarm by its full id. The [repo explorer](repo-explorer.html#ops) shows the ops and alarm paths step by step.
 
 ## Amazon SNS
 
@@ -166,7 +170,7 @@ The sync uses no EventBridge rule, because AWS calls scheduled rules a legacy fe
 
 Each schedule starts 1 ImportSource execution twice a day in UTC. The flexible window is off, and a failed start retries 2 times within 1 hour and then goes to the DLQ. The schedule role is trusted only for this account, and it can start ImportSource and send to the DLQ, nothing else. The schedules exist when at least 1 GitLab project or Confluence space is configured.
 
-The Pipe forwards thumbs-down records to the ops topic ([Feedback on an answer](question-path-reference.md#feedback-on-an-answer)). Its role is trusted only for this account and can read that stream, publish to the ops topic and send to the DLQ. It has no grant on `FreshnessTable`. The Pipe logs errors at level `ERROR`, without the record.
+The Pipe forwards thumbs-down records to the ops topic ([Feedback on an answer](question-path-reference.md#feedback-on-an-answer)). Its role is trusted only for this account and can read that stream, publish to the ops topic, send to the DLQ and write to its log group. It has no grant on `FreshnessTable`. The Pipe logs errors at level `ERROR`, without the record.
 
 | Item | Names |
 |---|---|
@@ -181,7 +185,7 @@ The Pipe forwards thumbs-down records to the ops topic ([Feedback on an answer](
 The sync runs 2 Step Functions state machines, a state machine being a workflow of steps: ImportSource imports a source, and IndexSource indexes it. They exist only when at least 1 GitLab project or Confluence space is configured. Both are Standard machines with a timeout as a safety limit, and both write execution logs at the error level.
 
 - Each has a fixed name, the stack name followed by the machine name, so that its execution role trusts Step Functions for that 1 machine only.
-- The `SyncNoRedrive` managed policy denies redrive for every role on both machines and on the child executions that ImportSource starts ([Limits and trade-offs](sync-reference.md#limits-and-trade-offs)).
+- The `SyncNoRedrive` managed policy denies redrive on both machines and on the child executions that ImportSource starts. The stack attaches it to no role, so it applies to the roles that the Owner attaches it to ([Limits and trade-offs](sync-reference.md#limits-and-trade-offs)).
 
 [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state) lists every state.
 
@@ -203,7 +207,7 @@ CDK creates the 2 source token secrets in the ingestion stack with random placeh
 
 ## AWS Budgets and Cost Anomaly Detection
 
-We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scoped to this project with the `project=ask-hiba` cost-allocation tag (checked by architecture tests). [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budgets interact with the Spend stop and daily question cap, and [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) explains how to activate the tag in Billing before relying on the Budget watcher.
+We declare a monthly budget, a daily budget and Cost Anomaly Detection. The 2 budgets are scoped to this project with the `project=ask-hiba` cost-allocation tag (checked by architecture tests); the anomaly monitor is scoped as the table shows. [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budgets interact with the Spend stop and daily question cap, and [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) explains how to activate the tag in Billing before relying on the Budget watcher.
 
 | Item | Value | Names |
 |---|---|---|
@@ -214,7 +218,7 @@ We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scop
 
 ## Documentation hosting and endpoint parameters
 
-With documentation enabled, API Gateway reads the private documentation bucket through a role restricted to `s3:GetObject` on that bucket. `GET /docs` redirects to `GET /docs/index.html`, and `GET /docs/{proxy+}` reads the corresponding object key. S3 supplies the Content-Type. S3 403 and 404 responses return 404, and server failures return 500.
+With documentation enabled, API Gateway reads the private documentation bucket through a role restricted to `s3:GetObject` on that bucket. `GET /docs` redirects to `GET /docs/index.html`, and `GET /docs/{proxy+}` reads the corresponding object key. S3 supplies the Content-Type. S3 403 and 404 responses return 404, other 4xx responses return 400, and server failures return 500.
 
 Each docs method has a throttle target of 50 requests per second and a burst of 100. Query and feedback keep 3 and 10. All methods share account-level API Gateway capacity, and throttles are best effort. Binary responses use `*/*` media matching to cover browser Accept headers. There is no edge cache or Lambda for object reads.
 
@@ -229,7 +233,7 @@ SSM Parameter Store holds the query API URL and the optional docs URL as standar
 | Docs throttle | 50 requests per second, burst 100 |
 | Query API URL parameter | `QueryApi/QueryApiUrl`, name `/ask-hiba/query-api-url`, value `https://<id>.execute-api.eu-west-1.amazonaws.com/prod/`, on every deploy |
 | Docs URL parameter | `DocsSite/DocsUrl`, name `/ask-hiba/docs-url`, value `<query API URL>docs/index.html` |
-| Stack outputs | `QueryApiEndpoint`, `DocsUrl` |
+| Stack outputs | The output whose key starts with `QueryApiEndpoint`, and `DocsUrl` |
 | Decision | [the documentation hosting ADR](../adr/0029-documentation-is-served-from-s3-through-the-query-api.md) |
 
 ## AWS IAM

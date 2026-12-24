@@ -38,6 +38,7 @@ Agents use the canonical term below for hard domain terms (especially `Refusal`,
 - **Held-back document**. _Avoid_: quarantine, quarantined document
 - **Import completeness**. _Avoid_: partial sync, export completeness
 - **Last complete sync**. _Avoid_: source watermark, watermark, last sync time, last run timestamp
+- **`FreshnessTable`**. _Avoid_: system state table, state table, operational table
 - **Index age**. _Avoid_: freshness (for the Index age; the topic name is fine), last updated
 - **Page edit date**. _Avoid_: index age (for the page edit date), freshness
 - **Stale**. _Avoid_: expired (for the Index age)

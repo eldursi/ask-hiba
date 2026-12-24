@@ -6,7 +6,7 @@ In order to check a deploy, or to read the raw response to a question or to feed
 
 - A deployed `AskHibaRetrievalStack` (dev or production). For a dev branch copy, read `$RETRIEVAL_STACK` of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) wherever this page says `AskHibaRetrievalStack`; set it to `AskHibaRetrievalStack` for production.
 - The Bruno desktop app or `@usebruno/cli`.
-- The query API URL (with its trailing slash). The command in [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) reads it from the SSM parameter `/ask-hiba/query-api-url`.
+- The query API URL (with its trailing slash). The command in [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) reads it from the SSM parameter `/ask-hiba/query-api-url`; in a dev branch copy the name ends with `-<suffix>`.
 
 ## Run the collection in the Bruno app
 
@@ -27,7 +27,7 @@ In order to check a deploy, or to read the raw response to a question or to feed
 1. Copy `environments/template.bru` to `environments/prod.bru`. Set `baseUrl` to the query API URL of `AskHibaRetrievalStack`, with the trailing slash. Do not commit the copy.
 2. From the `bruno/ask-hiba` folder, run `bru run --env prod`.
 3. Confirm `Query - out of corpus`, `Query - empty text`, `Feedback - thumbs up` and `Query - prompt attack blocked` pass. The run counts 4 questions against the [Daily question cap](deploy/configuration-reference.md), and `Feedback - thumbs down` sends an email to `opsAlertEmail`.
-4. `Query - grounded question` and `Query - identifier` ask about the dev sample documents, so they can fail on company documents.
+4. `Query - grounded question` asks about the dev sample documents, so it can fail on company documents. `Query - identifier` asserts only a 200 status, so an answer or a refusal passes.
 
 ## What each request checks
 

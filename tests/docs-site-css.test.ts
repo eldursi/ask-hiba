@@ -33,7 +33,7 @@ describe('home page role cards CSS matches docs/index.md', () => {
     expect(css).toContain('.md-typeset .hiba-role-cards table:not([class]) tbody tr:hover');
     expect(css).not.toContain('#who-are-you');
     expect(index).toContain('<figure class="hiba-home-shot">');
-    expect(index).toContain('assets/chat-messages/answer.png');
+    expect(index).toContain('assets/chat-messages/answer-crop.png');
     expect(css).toMatch(
       /@media \(max-width: 44\.9375em\)\s*\{[^}]*\.md-typeset \.hiba-home-shot\s*\{\s*display:\s*none/,
     );
@@ -47,7 +47,7 @@ describe('home page role cards CSS matches docs/index.md', () => {
 });
 
 describe('inline code wrapping prevents table and viewport overflow', () => {
-  it('allows prose inline code to break words when needed and table cell code to break anywhere', () => {
+  it('lets inline code break words when needed and wide tables scroll inside their wrapper', () => {
     const css = extraCss();
 
     const codeRule = css.match(/\.md-typeset code,\s*\.md-typeset kbd\s*\{([^}]+)\}/);
@@ -57,7 +57,25 @@ describe('inline code wrapping prevents table and viewport overflow', () => {
 
     const tableCodeRule = css.match(/\.md-typeset table:not\(\[class\]\) :is\(td, th\) code\s*\{([^}]+)\}/);
     expect(tableCodeRule, 'missing table cell inline code rule').not.toBeNull();
-    expect(tableCodeRule![1]).toContain('overflow-wrap: anywhere');
+    // A name in a cell breaks only between words; a table too wide for the column scrolls in its wrapper.
+    expect(tableCodeRule![1]).toContain('overflow-wrap: break-word');
+    // Every rule for the wrapper counts: a later rule with another overflow-x would win.
+    const wrapRules = [...css.matchAll(/(?:^|\})\s*\.md-typeset \.md-typeset__table\s*\{([^}]+)\}/g)].map((m) => m[1]);
+    expect(wrapRules.length, 'missing table scroll wrapper rule').toBeGreaterThan(0);
+    const overflows = wrapRules.flatMap((body) =>
+      [...body.matchAll(/overflow-x:\s*([^;]+);/g)].map((m) => m[1].trim()),
+    );
+    expect(overflows).toContain('auto');
+    expect(overflows.every((value) => value === 'auto')).toBe(true);
+    // The scroll wrapper around the table box must not clip it either.
+    const outerRules = [...css.matchAll(/(?:^|\}|\*\/)\s*\.md-typeset \.md-typeset__scrollwrap\s*\{([^}]+)\}/g)].map(
+      (m) => m[1],
+    );
+    expect(outerRules.length, 'missing scroll wrapper rule').toBeGreaterThan(0);
+    const outerOverflows = outerRules.flatMap((body) =>
+      [...body.matchAll(/overflow(?:-x)?:\s*([^;]+);/g)].map((m) => m[1].trim()),
+    );
+    expect(outerOverflows.filter((value) => value === 'hidden' || value === 'clip')).toEqual([]);
 
     const preCodeRule = css.match(/\.md-typeset pre > code\s*\{([^}]+)\}/);
     expect(preCodeRule, 'missing pre > code rule').not.toBeNull();

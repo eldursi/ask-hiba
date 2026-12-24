@@ -130,7 +130,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="source-lock"></a>
 ??? note "Source lock: a record that lets only one Run work on a Source at a time"
 
-    The record is in the system state table, a DynamoDB table that holds the system's state, and names the one Run that can work on the Source. The lock has a fixed expiry. The next scheduled Run takes over once the Run that holds the lock has ended and its work can be resumed without losing data.
+    The record is in `FreshnessTable`, a DynamoDB table that holds the system's state, and names the one Run that can work on the Source. The lock has a fixed expiry. The next scheduled Run takes over once the Run that holds the lock has ended and its work can be resumed without losing data.
 
 <a id="skip"></a>
 ??? note "Skip: when a Run leaves one Source alone"
@@ -206,6 +206,11 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 ??? note "Last complete sync: when a Source was last captured completely and indexed without failures"
 
     It is the time when the system last captured the Source completely and its Ingestion job ended with no failed documents, not the time of the last attempt. A Run that held back documents still records it, marked Partial. We work out the Index age from it.
+
+<a id="freshnesstable"></a>
+??? note "`FreshnessTable`: the DynamoDB table with the Source locks, the sync records, the daily counter and the Spend stop"
+
+    It holds the Source locks (`lock#<source>`), the sync records with the Last complete sync of each Source (`source#<source>`), the question counter of each day (`count#<date>`) and the Spend stop (`spend-stop`). `ConversationTable` and `FeedbackTable` are the other 2 tables.
 
 ## Index age and warnings
 
@@ -402,7 +407,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' Questions from th
 <a id="cost-guard"></a>
 ??? note "Cost guard: counts each Question against the cap and checks the Spend stop"
 
-    It reads and updates items in the system state table.
+    It reads and updates items in `FreshnessTable`.
 
     It runs before any model call.
 

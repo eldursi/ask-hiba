@@ -1,5 +1,5 @@
 {% extends "base.html" %}
 {% block extrahead %}
-  <link rel="icon" type="image/svg+xml" href="{{ base_url }}/assets/logo.svg">
-  <link rel="apple-touch-icon" href="{{ base_url }}/assets/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="{{ base_url | trim('/') }}/assets/logo.svg">
+  <link rel="apple-touch-icon" href="{{ base_url | trim('/') }}/assets/apple-touch-icon.png">
 {% endblock %}

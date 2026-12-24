@@ -24,7 +24,7 @@ The tests or the lint check each of these 4 rules of structure.
 
 ### Interfaces and implementations
 
-The application code that holds the rules knows nothing about AWS. It calls AWS through interfaces, which are TypeScript types that name an operation and hide which service does it, and all AWS SDK use stays in the implementations, the code behind each interface. The interface files use only the domain types and the `Result` type. A lint rule and an architecture test enforce this.
+The application code that holds the rules knows nothing about AWS. It calls AWS through interfaces, which are TypeScript types that name an operation and hide which service does it, and all AWS SDK use stays in the implementations, the code behind each interface. The interface files use only the domain types, the error types and the `Result` type, plus `Turn` from the conversation store interface. A lint rule and an architecture test enforce this.
 
 An interface to an outside service has 1 production implementation and a fake for the tests in `src/implementations/fake/`. We call an interface swappable only when it has 2 production implementations, and no interface meets that rule. A replacement of an interface is one new file plus one line in the wiring file (a second generation path also needs a switch there), and `modules/` and `core/` do not change. The retriever inside `AnswerGeneration` is a function type, `Retriever`, in `retriever.ts`: it has 1 production function, `hybridRetriever`, and no fake, so the rule above does not apply to it.
 
@@ -77,19 +77,20 @@ Every interface that can fail returns a `Promise` of a `Result`, and the errors 
 
 ### The ingestion and retrieval stacks
 
-The system deploys as 2 application stacks: the ingestion stack owns the corpus, and the retrieval stack owns the answers. The retrieval stack imports 5 values from the ingestion stack and nothing else:
+The system deploys as 2 application stacks: the ingestion stack owns the corpus, and the retrieval stack owns the answers. The retrieval stack imports 4 values from the ingestion stack and nothing else:
 
-1. The system state table (`FreshnessTable`), which holds the source records, the source locks, the Spend stop and the counters;
-2. the configured-source list;
-3. the shared ops topic, the SNS topic that emails the address in `opsAlertEmail`;
-4. the vector index ARN, for hybrid search;
-5. the embedding model ARN, for hybrid search.
+1. The name of `FreshnessTable`, which holds the source records, the source locks, the Spend stop and the counters;
+2. the ARN of the same table;
+3. the vector index ARN, for hybrid search;
+4. the shared ops topic, the SNS topic that emails the address in `opsAlertEmail`.
+
+The configured-source list and the embedding model ARN are not imports: both stacks build them from the same CDK context.
 
 Ingestion never depends on retrieval.
 
 | What | Exact name |
 |---|---|
-| The 2 stacks | `infra/ingestion-stack.ts` (`AskHibaIngestionStack`), `infra/retrieval-stack.ts` (`AskHibaRetrievalStack`); the 5 values: `RetrievalStackProps` |
+| The 2 stacks | `infra/ingestion-stack.ts` (`AskHibaIngestionStack`), `infra/retrieval-stack.ts` (`AskHibaRetrievalStack`); the 4 imported values: `RetrievalStackProps` |
 | Documentation hosting | `infra/constructs/docs-site-construct.ts`, in retrieval with `--context docsSite=true` |
 | Region assertion | `infra/app.ts`, `infra/region.ts` `assertEuWest1`, `infra/config.ts` |
 
@@ -103,17 +104,17 @@ The source, ingestion, infrastructure, frontend, evaluation and test folders eac
 | `src/modules/` | The application: the answer path, the Answer policy, the conversation, the request handlers and the interfaces |
 | `src/implementations/` | The AWS code, 1 folder per service (`bedrock`, `s3vectors`, `dynamo`, `cloudwatch`, `serving`), plus `fake` and `test-support` |
 | `src/compose.ts` | The wiring file |
-| `ingestion/` | The importers: `core/` (sync rules, no AWS), `sources/` (HTTP clients), `aws/` (S3, DynamoDB, Step Functions), `handlers/` (Lambda entry points) |
+| `ingestion/` | The importers: `core/` (sync rules, no AWS), `sources/` (HTTP clients), `aws/` (S3, DynamoDB, Step Functions, Secrets Manager, Bedrock inspection and the freshness metric), `handlers/` (Lambda entry points) |
 | `infra/` | The CDK app, the stacks, `constructs/`, and `lambdas/`, which holds the Budget watcher, the opt-in eval runner and the dev source mock |
 | `frontend/` | The 2 Backstage plugins, in their own pnpm workspace ([Chat widget](chat-widget.md)) |
 | `eval/` | The Evaluation: the evaluation set, the pass marks, the live runner, the offline scorer and the opt-in Eval judge |
 | `contracts/` | Values and file formats that 2 or more folders share: JSON files and pure TypeScript modules |
 | `tests/` | Tests that span folders: CDK synth tests, architecture tests, script and doc tests. Unit tests sit next to the code they test |
-| `scripts/` | The toolchain check, the dev deploy and pre-deploy checks, the identity and cost-tag checks that the dev and production deploys share (`deploy-checks.ts`), the production deploy, the quick check, the CloudFormation linter (`lint-cfn.mjs`), the dev wizard and the repo explorer builder (`scripts/repo-explorer/`); `infra/AGENTS.md` lists the deploy and check scripts |
+| `scripts/` | The toolchain check, the dev deploy and pre-deploy checks, the identity and cost-tag checks that the dev and production deploys share (`deploy-checks.ts`), the production deploy, the quick check, the CloudFormation linter (`lint-cfn.mjs`), the dev wizard and the repo explorer builder (`scripts/repo-explorer/`); `infra/AGENTS.md` describes the production review hash |
 | `deployment/` | The reviewed production configuration, `production.json`, with no secrets |
 | `skills/` | The agent skill `ask-hiba`: it sends 1 question to `POST /query` and returns the cited answer |
 | `bruno/` | The Bruno collection that calls the deployed API by hand ([Query the API directly](../call-the-api-by-hand.md)) |
-| `sample-corpus/`, `sample-confluence/` | Invented sample pages for dev and the evaluation cases: a dev deploy copies `sample-corpus/` into the Corpus bucket, and `sample-confluence/` is loaded by hand |
+| `sample-corpus/`, `sample-confluence/` | Invented sample pages for dev and the evaluation cases: a dev deploy with no GitLab project configured copies `sample-corpus/` into the Corpus bucket, and `sample-confluence/` is loaded by hand |
 | `docs/` | This documentation site; its home is the [docs home](../index.md) |
 
 In dev, a source mock (one HTTP API and one Lambda with fixed data, plus 2 fake secrets) can stand in for GitLab and Confluence. It exists only with its context flag, and synth refuses it together with enabled sync schedules.
@@ -188,6 +189,7 @@ graph LR
         PAU["AuditLog"]
         PF["Feedback"]
         PCS2["ConversationStore"]
+        PRT["Retriever - a function type, called by ConverseGeneration"]
     end
 
     CORE["core/ - Result, entities, errors"]
@@ -221,6 +223,7 @@ graph LR
         PAU["AuditLog"]
         PF["Feedback"]
         PCS["ConversationStore"]
+        PRT["Retriever - a function type"]
     end
 
     subgraph implementations["Implementations - src/implementations, AWS confined here"]
@@ -240,6 +243,7 @@ graph LR
 
     A0 -.implements.-> PR
     A0 -->|"retriever, hybrid"| AH
+    AH -.implements.-> PRT
     ACS -.implements.-> PCS
     AFG -.implements.-> PFG
     A4 -.implements.-> PC
@@ -254,13 +258,14 @@ graph LR
 
 ### The query Lambda's wiring file names the implementations
 
-In tests, a separate file, `tests/support/fake-answer-path.ts`, builds the answer path from 5 of the fakes, including the Conversation store, so no AWS call is made.
+In tests, a separate file, `tests/support/fake-answer-path.ts`, builds the answer path from 5 of the fakes, including the Conversation store, so no AWS call is made. The other 3 fakes (audit log, feedback and Non-answer check) are used directly by unit tests.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 30, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 graph LR
     CMP["compose.ts - createProductionApp"]
     CFK["tests/support/fake-answer-path.ts - tests only"]
+    UT["Unit tests - src/**/*.test.ts"]
 
     subgraph fakes["Fakes - src/implementations/fake, no AWS"]
         F1["fake-answer-generation.ts"]
@@ -268,6 +273,9 @@ graph LR
         F3["fake-grounding.ts"]
         F4["fake-freshness-check.ts"]
         F5["fake-conversation-store.ts"]
+        F6["fake-audit-log.ts"]
+        F7["fake-feedback.ts"]
+        F8["fake-non-answer-check.ts"]
     end
 
     subgraph implementations["Implementations - src/implementations, AWS confined here"]
@@ -296,6 +304,9 @@ graph LR
     CFK --> F3
     CFK --> F4
     CFK --> F5
+    UT --> F6
+    UT --> F7
+    UT --> F8
 ```
 
 ## The rules that tests check
@@ -306,7 +317,7 @@ These 6 rules must always hold, and a test checks each one.
 |---|---|---|
 | C1, citation integrity | Every ResponseCitation points to a passage that is really in the Evidence, and an answer whose citations resolve to nothing is refused. | Requirement ANS-5 in [Requirements](requirements.md#answering) |
 | G1, grounding | An Answer passes the Grounding check or is refused. The check only blocks and never edits the Answer. It runs once, after generation, with all 3 inputs: source, query and answer. The in-call guardrail checks the input and personal data only, and it is not a grounding check. The threshold is provisional. | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; [ADR-0008](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
-| R1, refusal | When the Evidence is not enough, the system says "I couldn't find an answer to this in the docs." instead of guessing, and writes the reason to the audit log as a Step. A non-answer shows the model's reply and counts as refused. | `AnswerPolicy.finalise` |
+| R1, refusal | When the Evidence is not enough, the system says "I couldn't find an answer to this in the docs." instead of guessing, and writes the reason to the audit log as a Step. A non-answer shows the model's reply and counts as refused. A question that the input guardrail blocks gets "I can't help with this request." and also counts as refused. | `AnswerPolicy.finalise` |
 | F1, freshness | A deleted document stops being cited only after a successful Ingestion job; until then, old vectors can still appear in answers. For urgent removal, use the [withdrawal procedure](../operations.md#withdrawn-content), and use the Spend stop when every answer must stop at once. A stale or unreadable index still answers, the response reports the index age and completeness, and the audit record keeps a failed status read. | [ADR-0027](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |
 | I1, incremental ingestion | The importers write an S3 object only when a SHA check shows that its content changed, so we never start a re-embed of an unchanged document. How fast the Knowledge Base stops returning a deleted document is AWS behaviour, and we do not guarantee it. | `ingestion/core/scope-run.ts`; deletion speed is left out by decision in [Requirements](requirements.md#left-out-by-decision) |
 | B1, budget | The org-wide daily question cap cannot be exceeded. It is an atomic counter, not a cost estimate per call. | Context `dailyCap`; [ADR-0007](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
@@ -323,10 +334,10 @@ In order to find the code behind a glossary term, look it up in the table below.
 | Step | Code type `Step`, field `steps`; the Steps go to the audit log, never into the response |
 | Citation | `parseCitationMarkers` in `ConverseGeneration` |
 | ResponseCitation, Answer | The Answer policy (`AnswerPolicy.finalise`) |
-| Identifier | The GitLab importer, which can read identifiers from front matter (`ingestion/core/metadata.ts`) |
+| Identifier | The GitLab importer, which can read identifiers from front matter (`ingestion/core/gitlab-content.ts`) |
 | Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` ([configuration reference](../deploy/configuration-reference.md#optional-context-keys)) |
 | Metadata file | `<file>.metadata.json`; `ingestion/core/metadata.ts` |
-| Page edit date | `modified_at` in the metadata file (`ingestion/core/metadata.ts`); shown to the model as "last updated" by `passageHeader` (`src/core/passage-header.ts`) |
+| Page edit date | `modified_at` in the metadata file (`buildMetadata` in `ingestion/core/gitlab-content.ts`, from the commit date); shown to the model as "last updated" by `passageHeader` (`src/core/passage-header.ts`) |
 | Allowlist | Context `gitlabProjects` and `confluenceSpaces`, packaged as `allowed-projects.json` and `allowed-spaces.json`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) |
 | Sync State | 1 state file per project or space: `ingestion/core/state.ts`, `ingestion/core/scope-file.ts`, `ingestion/aws/state-store.ts`; field `ownerMark` |
 | Removal marker | The deletion in `ingestion/core/scope-run.ts` of a document's object and metadata file; no marker object exists |
@@ -340,7 +351,7 @@ In order to find the code behind a glossary term, look it up in the table below.
 | Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
 | Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` |
 | Session id | `sessionId` in the response, header `x-ask-hiba-session-id`; audit hashing in `src/modules/serving/session-hash.ts`; audit field `sessionHash` |
-| Guardrail | `InputOutputGuardrail`, sent in the `Converse` call by `ConverseGeneration` |
+| Guardrail | the guardrail with the config key `inputOutputGuardrail` (environment variables `IO_GUARDRAIL_ID` and `IO_GUARDRAIL_VERSION`), sent in the `Converse` call by `ConverseGeneration` |
 | Audit record | Log group `/ask-hiba/audit-retrieval`; `toAuditRecord`; types `Step` and `RetrievedSource`; fields `steps`, `retrievedSources`, `indexReadError` |
 | Trace id | `traceId` in the `/query` response and in `POST /feedback` |
 | Feedback | `POST /feedback` (`src/modules/serving/feedback-handler.ts`); the Pipe `FeedbackNotify` |
@@ -370,6 +381,6 @@ The `groundingThreshold` and `guardrailTier` context keys have no variable of th
 
 ### Sync and sources
 
-Each sync machine takes one entry per source. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation, the Knowledge Base role grants and the seed path.
+Each sync machine takes one entry per source. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation and the Knowledge Base role grants.
 
-In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the 2 operations `list` and `read`, plus a Lambda entry file that calls the import runner and sends the same index request as the other sources. The "Adding a source" checklist in `ingestion/README.md` lists every step.
+In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the 3 operations `list`, `read` and `retryRef`, plus a Lambda entry file that calls the import runner and sends the same index request as the other sources. The "Adding a source" checklist in `ingestion/README.md` lists every step.

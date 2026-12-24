@@ -21,7 +21,7 @@ Hybrid retrieval, the search that combines keyword and vector matching, already 
 
 The application uses 3 tables, 1 for each kind of data.
 
-The operational table holds the operational records. It has a single key, on-demand billing and a time-to-live (TTL) attribute. Point-in-time recovery (PITR) is on in production, and the feedback table has it too. The conversation table has none. Only the daily question counters receive a TTL value. A sync lock counts as expired when its stored expiry time passes. Expiry does not delete the item, and a new run takes over an expired lock only when the run that held it has ended.
+`FreshnessTable` holds the operational records. It has a single key, on-demand billing and a time-to-live (TTL) attribute. Point-in-time recovery (PITR) is on in production, and the feedback table has it too. The conversation table has none. Only the daily question counters receive a TTL value. A sync lock counts as expired when its stored expiry time passes. Expiry does not delete the item, and a new run takes over an expired lock only when the run that held it has ended.
 
 The conversation table keeps the latest turns of a session. The session expires logically 24 hours after the last write. When the expiry time has passed, or the expiry attribute is missing or invalid, a read returns no history. The Conversation module, the part of the query Lambda that keeps the chat history, then starts a new session, and the next save uses the new session ID. Physical TTL deletion can occur later, and requests admitted before expiry can finish normally.
 
@@ -47,6 +47,6 @@ We considered a fourth table that finds a document by its identifier and shows d
 
 | What | Where |
 | --- | --- |
-| The 3 tables | `FreshnessTable` (operational, the system state table), `ConversationTable`, `FeedbackTable` |
+| The 3 tables | `FreshnessTable`, `ConversationTable`, `FeedbackTable` |
 | Conversation window setting | `conversationWindowTurns`, default set in `contracts/query-settings.ts` |
 

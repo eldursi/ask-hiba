@@ -36,7 +36,7 @@ aws iam list-role-policies --role-name "${ROLE##*/}"
 aws iam get-role-policy --role-name "${ROLE##*/}" --policy-name <NAME>   # for each name
 ```
 
-Expect the `bedrock:InvokeModel` statements to name `foundation-model` ARNs in exactly 6 Regions: eu-north-1, eu-west-3, eu-south-1, eu-south-2, eu-west-1, eu-central-1, with no `*` Region. Expect no `dynamodb:Scan` and no `dynamodb:Query`. On the system state table (`FreshnessTable` in a template) the role has `BatchGetItem` on `source#<source>`, `GetItem` on `spend-stop` and `UpdateItem` on `count#*`, each with a `dynamodb:LeadingKeys` condition. The role also has `PutItem` on the feedback table and `GetItem` and `PutItem` on the conversation table.
+Expect the `bedrock:InvokeModel` statements to name `foundation-model` ARNs in exactly 6 Regions: eu-north-1, eu-west-3, eu-south-1, eu-south-2, eu-west-1, eu-central-1, with no `*` Region. Expect no `dynamodb:Scan` and no `dynamodb:Query`. On `FreshnessTable` the role has `BatchGetItem` on `source#<source>`, `GetItem` on `spend-stop` and `UpdateItem` on `count#*`, each with a `dynamodb:LeadingKeys` condition. The role also has `PutItem` on the feedback table and `GetItem` and `PutItem` on the conversation table.
 
 If a `*` Region, a `Scan` action or any `Query` action appears, an old template is live: stop and report.
 
@@ -61,7 +61,7 @@ In order to confirm that the API keeps its address, its TLS settings and the Bac
 
 ### API-1: the diff does not replace the REST API
 
-Run this check before the deploy. In dev, run `pnpm exec cdk diff $RETRIEVAL_STACK --context deploymentName=$SUFFIX`, with the context values of your deploy. In production, read the diff in the `deployment:review` job log.
+Run this check before the deploy. In dev, run the preview `./scripts/deploy-dev.sh $CTX`, with the `$CTX` of your deploy ([Deploy a change](deploy-dev-from-a-laptop.md#deploy-a-change)); it adds the context values that a plain `cdk diff` leaves out. In production, read the diff in the `deployment:review` job log.
 
 Expect that `RestApi` is not shown as `[-/+]` or "replace". A change to `EndpointConfiguration`, `SecurityPolicy` or `EndpointAccessMode` shows as `[~]`, an update.
 
@@ -122,7 +122,7 @@ In order to confirm that the feedback table survives the deploy and that a thumb
 
 ### FB-1: the diff keeps the feedback table and its stream
 
-Run this check before the deploy, with the diff as in API-1 (in dev, `pnpm exec cdk diff $INGESTION_STACK $RETRIEVAL_STACK --context deploymentName=$SUFFIX`). Find `FeedbackTable`, which is in `AskHibaRetrievalStack`.
+Run this check before the deploy, with the diff as in API-1 (in dev, the preview `./scripts/deploy-dev.sh $CTX`). Find `FeedbackTable`, which is in `AskHibaRetrievalStack`.
 
 Expect that `FeedbackTable` is not `[-/+]` and has a `StreamSpecification`.
 
@@ -133,7 +133,7 @@ A replacement would delete feedback items. Stop and report, and do not deploy.
 The ops topic is the `OpsAlerts` SNS topic that emails the alert address.
 
 ```bash
-TOPIC=$(aws sns list-topics --region eu-west-1 --query "Topics[?contains(TopicArn,'OpsAlerts')].TopicArn | [0]" --output text)
+TOPIC=$(aws sns list-topics --region eu-west-1 --query "Topics[?contains(TopicArn,':$INGESTION_STACK-OpsAlerts')].TopicArn | [0]" --output text)
 aws sns list-subscriptions-by-topic --region eu-west-1 --topic-arn "$TOPIC" \
   --query 'Subscriptions[].[Protocol,Endpoint,SubscriptionArn]' --output text
 ```
@@ -217,7 +217,7 @@ Expect `"indexMode":"ENHANCED"`. If the index has any other mode, or a changed d
 
 ??? note "Why `--debug` is needed and how index mode changes"
 
-    Some AWS CLI versions omit `indexMode` from normal output, so the command reads the raw reply with `--debug`. We checked the CI pin, AWS CLI 2.44.5, which has the `indexMode` field in the Index shape, and the `--debug` read; we did not run either against a live index. If the mode is `CLASSIC`, change it in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`, which needs the right `s3vectors:UpdateIndexMode`. The call can set `ENHANCED` on any index and needs no re-ingestion. It can set `CLASSIC` only in a vector bucket created before 30 September 2026 ([UpdateIndexMode](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateIndexMode.html), [Changing a vector index's mode](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-mode.html)). The pinned AWS CLI 2.44.5 has this command.
+    Some AWS CLI versions omit `indexMode` from normal output, so the command reads the raw reply with `--debug`. We checked the CI pin, AWS CLI 2.44.5, which has the `indexMode` field in the Index shape, and the `--debug` read; we did not run either against a live index. If the mode is `CLASSIC`, change it in place with `aws s3vectors update-index-mode --region eu-west-1 --index-arn "$INDEX_ARN" --index-mode ENHANCED`, which needs the right `s3vectors:UpdateIndexMode`. The call can set `ENHANCED` on any index and needs no re-ingestion. It can set `CLASSIC` only in older vector buckets, and the linked pages give the rule ([UpdateIndexMode](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_UpdateIndexMode.html), [Changing a vector index's mode](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-index-mode.html)). On a laptop or in CloudShell, run `aws s3vectors update-index-mode help` first: a CLI too old to have the command answers `invalid choice`, and the CI pipeline pins 2.44.5. Check with `aws --version`.
 
 ### META-3: the metadata file holds the identifiers
 
@@ -250,10 +250,12 @@ Expect each check to show its expected result. If one fails, follow [When a depl
 Before and after the deploy:
 
 ```bash
-aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix AskHiba --query 'length(MetricAlarms)'
+for STACK in $INGESTION_STACK $RETRIEVAL_STACK; do
+  aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix "$STACK-" --query 'length(MetricAlarms)'
+done
 ```
 
-Expect the count after to be the count before, plus each alarm the reviewed diff adds. Every live alarm name starts with `AskHibaIngestionStack-` or `AskHibaRetrievalStack-`. The full alarm list on the [alarms page](RUNBOOK.md) assumes both sources and every optional alarm, and a deploy with fewer sources has fewer.
+Add the 2 counts. Expect the total after to be the total before, plus each alarm the reviewed diff adds. Every live alarm name starts with `AskHibaIngestionStack-` or `AskHibaRetrievalStack-`. The full alarm list on the [alarms page](RUNBOOK.md) assumes both sources and every optional alarm, and a deploy with fewer sources has fewer.
 
 If the count is lower than the template defines, stop and report the missing names.
 
@@ -311,6 +313,8 @@ The Backstage owner, or a person with a Backstage sign-in, does this point, beca
 Read the `index` object in the IAM-1 reply and confirm it holds `updatedAt`, `stale: false`, and `partial`. Forcing a stale or unreadable index in production has no procedure in this repository; record that check as outstanding.
 
 ### Point 7: a test alarm arrives
+
+This check requires `cloudwatch:DescribeAlarms` and `cloudwatch:SetAlarmState`.
 
 Every alarm publishes to `OpsAlerts` when it enters `ALARM` and again when it returns to `OK`. After FB-2 shows a confirmed subscription, set the refusal alarm to `ALARM` by hand. It reports a Refusal count, and setting its state stops nothing.
 
@@ -396,8 +400,10 @@ Triggering the Budget watcher live at 100 % monthly spend has no procedure in pr
 
     ```mermaid
     flowchart LR
-      A[1. cdk diff in dev] --> B[2. Deploy to dev]
-      B --> C[3. Run the checks]
+      A[1. Preview in dev with deploy-dev.sh] --> B[2. Deploy to dev]
+      A -.->|"a replacement"| S[Stop and report]
+      B --> W[Wait about 15 minutes]
+      W --> C[3. Run the checks]
       C --> D[4. Record the output]
       D --> E[5. Production through CI]
     ```

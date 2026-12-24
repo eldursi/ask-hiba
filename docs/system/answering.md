@@ -1,3 +1,7 @@
+---
+hide: [toc]
+---
+
 # Answering
 
 In order to answer an employee's question, the query Lambda runs 1 fixed path for every question. Each reply is an answer with cited sources or a Refusal. For exact settings, follow-up rules, model grants and per-hop limits, read the [Question path reference](question-path-reference.md).
@@ -9,6 +13,8 @@ In order to answer an employee's question, the query Lambda runs 1 fixed path fo
 ## The question path, end to end
 
 ### The request reaches the query Lambda
+
+The [Ask a question](repo-explorer.html#question) view of the repo explorer steps through the layers that a question passes.
 
 In order to ask a question, the employee types it in the chat inside Backstage, and the browser posts the question text to the Backstage backend plugin, which passes it on to API Gateway, the AWS service that receives the HTTP call. A follow-up question also sends the session id of the last answer. API Gateway passes the request to the query Lambda, whose entry sends feedback to the feedback handler and every question to the query handler.
 
@@ -22,7 +28,7 @@ The query handler rejects a bad request before it costs anything and assigns a t
 
 In order to treat every question the same way, the answer path runs 6 fixed steps and turns every failure into a typed outcome instead of raising an error:
 
-1. Read the index age from the system state table (`FreshnessTable`).
+1. Read the index age from `FreshnessTable`.
 2. Check the Spend stop (the item that closes `/query` until someone clears it) and the Daily question cap; either block returns HTTP 429 with no model call ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
 3. Open the conversation (starting a new conversation on a first question).
 4. Retrieve passages and generate the answer.
@@ -41,11 +47,17 @@ With answered conversation history, generation first runs a [follow-up rewrite](
 
 We answer each question with one retrieval pass and a fixed set of calls, not an agentic loop. On a successful answer with the Non-answer check enabled, a first question makes 2 logical `Converse` calls (answer generation and the Non-answer check) and a follow-up makes 3 (adding the standalone rewrite). Embedding, S3 Vectors search, grounding (`ApplyGuardrail`) and optional Rerank run alongside them under the same 1 unit of the daily cap ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
 
-??? example "A single search and answer compared with an agentic loop"
+??? example "The single pass: 1 search, 1 answer, then the checks"
 
-    [![A single search and answer compared with an agentic loop](../assets/slides/no-agent-loop.png)](../assets/slides/no-agent-loop.png)
+    ```mermaid
+    flowchart LR
+        Q["Question"] --> S["Search<br/>once"]
+        S --> A["Answer<br/>1 Converse call"]
+        A --> C["Answer policy<br/>checks"]
+        C --> R["Answer or<br/>refusal"]
+    ```
 
-    [View the steps](../assets/slides/no-agent-loop.gif)
+    No arrow goes back to the search: a question that fails a check ends as a refusal.
 
 In order to release only answers that the passages support, the Answer policy first resolves citations (refusing if nothing resolves), then runs the [Grounding](../glossary.md#grounding) check and, when enabled, the [Non-answer check](../glossary.md#non-answer-check). Any failed check returns a [Refusal](../glossary.md#refusal) (HTTP 200, not an error). To see each check and the 3 refusal texts, read [Stage 8: Answer policy](question-path-reference.md#stage-8-answer-policy).
 

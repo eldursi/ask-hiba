@@ -19,7 +19,7 @@ Do not start deletion until the new code passes the green checkpoint, the docume
 
 ## Delete and rebuild
 
-1. Start the maintenance window, stop new Backstage requests, set the Spend stop and disable the import schedules. Wait for every sync and Knowledge Base ingestion job to finish. Use the source and sync procedures in [Operations](../operations.md#stop-the-sync). Rebuilding the system state table resets the Daily question cap counters and the Spend stop, so the new deployment needs an explicit readiness check before user access opens.
+1. Start the maintenance window, stop new Backstage requests, set the Spend stop and disable the import schedules. Wait for every sync and Knowledge Base ingestion job to finish. Use the source and sync procedures in [Operations](../operations.md#stop-the-sync). Rebuilding `FreshnessTable` resets the Daily question cap counters and the Spend stop, so the new deployment needs an explicit readiness check before user access opens.
 2. Disable termination protection, then delete each existing legacy stack in the array's order. Wait for each deletion before starting the next. The order is not checked against the legacy stack dependencies, so read the stack events if a deletion fails on a dependency:
 
    ```bash

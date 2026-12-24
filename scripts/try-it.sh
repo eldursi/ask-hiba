@@ -89,7 +89,7 @@ post_query() {
   [[ -n "$HTTP" ]] || HTTP="000"
 }
 
-# cost_count: today's question counter in the system state table (0 when no question was asked today).
+# cost_count: today's question counter in the FreshnessTable (0 when no question was asked today).
 cost_count() {
   aws dynamodb get-item --region "$REGION" --table-name "$STATE_TABLE" --consistent-read \
     --key "{\"pk\":{\"S\":\"count#$(date -u +%F)\"}}" --output json 2>/dev/null \
@@ -188,7 +188,7 @@ pause
 # ── 3 ───────────────────────────────────────────────────────────────────────
 stage "Same question twice"
 say "This step sends 1 question twice and reads the daily counter after each call."
-note "The response does not show the counter, so the step reads it from the system state table ($STATE_TABLE)."
+note "The response does not show the counter, so the step reads it from the FreshnessTable ($STATE_TABLE)."
 C0="$(cost_count)"
 post_query "$OUT_OF_CORPUS_QUESTION" q4a; H1="$HTTP"
 C1="$(cost_count)"

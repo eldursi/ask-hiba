@@ -132,14 +132,14 @@ Write down every value, because the deployment file uses them.
    | Member or standalone | An ARN | `"anomalyMonitorArn": "<that ARN>"`. Leave out `organizationManagementAccount`. |
    | Member or standalone | Nothing | Leave out both keys. |
 
-6. Check the Lambda concurrency of the account. The stacks reserve Lambda instances: 20 for the query function and, for each importer, its `concurrency` setting, which is configurable. AWS also keeps 100 instances unreserved, and the account limit must leave them free. Therefore the account limit must be at least 20, plus the GitLab importer concurrency, plus the Confluence importer concurrency, plus 100. The [configuration reference](configuration-reference.md#import-rate-and-concurrency) gives each default concurrency. A new AWS account can have a lower quota than the default 1,000, so read it:
+6. Check the Lambda concurrency of the account. The stacks reserve Lambda instances: 20 for the query function and, for each importer, its `concurrency` setting, which is configurable. AWS also keeps 100 instances unreserved. Therefore the unreserved concurrency of the account must be at least 20, plus the GitLab importer concurrency, plus the Confluence importer concurrency, plus 100. The [configuration reference](configuration-reference.md#import-rate-and-concurrency) gives each default concurrency. A new AWS account can have a lower quota than the default 1,000, so read it:
 
    ```bash
    aws lambda get-account-settings --region eu-west-1 \
      --query "AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]" --output text
    ```
 
-   The second number must be at least the sum above. If it is lower, the person with AWS admin rights requests a quota increase in Service Quotas, AWS Lambda, "Concurrent executions". Wait for it before the deploy, or the deploy fails.
+   The first number is the account limit. The second number, the unreserved concurrency, must be at least the sum above. If it is lower, the person with AWS admin rights requests a quota increase in Service Quotas, AWS Lambda, "Concurrent executions". Wait for it before the deploy, or the deploy fails.
 
 ## Prepare the sources and their tokens
 
@@ -230,7 +230,7 @@ pnpm install --frozen-lockfile
 pnpm run deploy:validate --config deployment/production.json
 ```
 
-The `node` and `pnpm` lines of the toolchain check must pass, and the `cdk` line after the install. The last command prints `Deployment configuration is structurally valid (sha256 …)`. If the check refuses the file, the message names the key to fix. The structure check accepts placeholders and an unset source; the full review is in [2. Deploy through GitLab CI](deploy.md).
+The `node` and `pnpm` lines of the toolchain check must pass, and the `cdk` line after the install. The Python lines matter only to build the documentation, so a `FAIL` there does not block this step. The last command prints `Deployment configuration is structurally valid (sha256 …)`. If the check refuses the file, the message names the key to fix. The structure check accepts placeholders and an unset source; the full review is in [2. Deploy through GitLab CI](deploy.md).
 
 ## What we deploy
 

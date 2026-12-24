@@ -87,14 +87,18 @@ p.panel(1590, 158, 280, 744, "3 endings", "of each ImportSource execution", tint
 p.chip(1602, 240, 256, 112, ["RequestSent (Succeed)", "safe import, complete or incomplete:",
                              "1 index request with importComplete", "and partial; the source lock stays",
                              "held for IndexSource; no email"], fill="#EEF7EC", stroke=GREEN)
-p.chip(1602, 366, 256, 80, ["Skipped (Succeed)", "a running import or an active", "indexing job holds the lock;",
+p.arrow([(1730, 352), (1730, 386)], "control", "SendIndexRequest", at=(1796, 374), anchor="middle")
+p.box(1602, 388, 256, 78, r=7, width=1.3)
+p.icon("AmazonSimpleQueueService", 1610, 402, 44)
+p.text(1664, 416, ["Amazon SQS", "index requests: 1 queue for", "both sources; IndexSource", "reads it"], size=11, weight="first-bold", gap=13)
+p.chip(1602, 482, 256, 80, ["Skipped (Succeed)", "a running import or an active", "indexing job holds the lock;",
                             "no email"])
-p.chip(1602, 460, 256, 236, ["ImportFailed (Fail), 1 email", "drain 960 s, then release:", "- ImportSafe?: a child returned unsafe",
+p.chip(1602, 576, 256, 236, ["ImportFailed (Fail), 1 email", "drain 960 s, then release:", "- ImportSafe?: a child returned unsafe",
                              "- cleanup deferred (CleanupDeferred)", "- Map Run failed or cleanup error", "release at once:",
                              "- AcquireSourceLock error", "- invalid result", "- every project or space unreadable",
                              "- send failed after 3 retries", "MarkLockDraining failed: no release;",
                              "the lock stays to expiry + 960 s"], fill="#FDECEA", stroke=RED)
-p.text(1602, 730, ["1 unreadable project or space keeps", "its documents: partial = true"], size=12, color=MUTED, gap=15)
+p.text(1602, 846, ["1 unreadable project or space keeps", "its documents: partial = true"], size=12, color=MUTED, gap=15)
 
 # Data flow.
 p.arrow([(156, 360), (165, 360), (165, 244), (752, 244), (752, 371)], "data", "changes only, rate limited", at=(600, 244))
@@ -110,7 +114,7 @@ p.arrow([(1292, 466), (1308, 466)], "data")
 p.box(440, 915, 810, 80, stroke="#C925D1", width=2)
 p.icon("AmazonDynamoDB", 452, 927)
 p.text(520, 935, ["Amazon DynamoDB FreshnessTable, per source: Source lock lock#<source>",
-                  "AcquireSourceLock takes it: owner import#<run>, expiry start + 45,000 s; the importer checks it before each state write",
+                  "AcquireSourceLock takes it: owner import#<run>, expiry start + 45,000 s; the importer checks it before each state-file write",
                   "MarkLockDraining sets draining and drainUntil; ReleaseSourceLock deletes it; after RequestSent it stays for IndexSource"],
        size=13, weight="first-bold", gap=19)
 p.arrow([(420, 902), (420, 955), (438, 955)], "control", ["acquire, drain,", "release"], at=(340, 940))

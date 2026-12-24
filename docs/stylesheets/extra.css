@@ -4,6 +4,7 @@ body {
   --docs-surface: #f8fafc;
   --docs-ink: #182230;
   --docs-muted: #667085;
+  --docs-body: #344054;
   --docs-line: #e4e7ec;
   --docs-accent: #2563eb;
   --docs-accent-soft: #eff6ff;
@@ -29,6 +30,7 @@ body[data-md-color-scheme="slate"] {
   --docs-surface: #182230;
   --docs-ink: #f8fafc;
   --docs-muted: #cbd5e1;
+  --docs-body: #cbd5e1;
   --docs-line: #344054;
   --docs-accent: #93c5fd;
   --docs-accent-soft: #1e3a5f;
@@ -105,8 +107,18 @@ body,
 
 @media screen and (max-width: 37.5em) {
   .md-header__title {
-    visibility: hidden;
-    margin-inline: 0;
+    margin-inline: 0.25rem 0;
+    font-size: 0.8rem;
+  }
+
+  /* The full site name does not fit next to the logo; show the short name. */
+  .md-header__topic:first-child .md-ellipsis {
+    display: none;
+  }
+
+  .md-header__topic:first-child::after {
+    content: "HIBA";
+    font-size: 0.8rem;
   }
 }
 
@@ -213,6 +225,15 @@ body,
   white-space: normal;
 }
 
+.md-sidebar--secondary .md-nav__link {
+  padding-block: 0.15rem;
+  font-size: 0.7rem;
+}
+
+.md-nav--secondary .md-nav__list .md-nav__list {
+  margin-left: 0;
+}
+
 .md-nav__link {
   margin: 0;
   border-radius: 0.25rem;
@@ -262,15 +283,15 @@ body,
 }
 
 .md-typeset h1 {
-  margin: 0 0 1.1rem;
-  font-size: clamp(2.35rem, 5vw, 3.5rem);
+  margin: 1rem 0 1.1rem;
+  font-size: clamp(1.9rem, 4vw, 2.75rem);
   font-weight: 800;
   line-height: 1.08;
 }
 
 .md-typeset h2 {
-  margin-top: 3.75rem;
-  padding-top: 0.75rem;
+  margin-top: 2.5rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--docs-line);
   font-size: 1.5rem;
   font-weight: 750;
@@ -278,14 +299,16 @@ body,
 }
 
 .md-typeset h3 {
+  margin-top: 1.75rem;
   font-size: 1rem;
   font-weight: 800;
 }
 
+/* Body text uses --docs-body; --docs-muted stays for captions, navigation and the contents list. */
 .md-typeset p,
 .md-typeset li,
 .md-typeset td {
-  color: var(--docs-muted);
+  color: var(--docs-body);
 }
 
 .md-typeset strong {
@@ -312,9 +335,11 @@ body,
   word-break: normal;
 }
 
-/* Long alarm ids and file paths inside table cells must allow columns to shrink at narrow widths. */
+/* Identifiers in table cells wrap only at word boundaries (slashes, hyphens). A column that cannot shrink
+   further makes the table scroll sideways inside its wrapper instead of breaking a name in the middle. */
 .md-typeset table:not([class]) :is(td, th) code {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  font-size: 0.85em;
 }
 
 .md-typeset pre,
@@ -340,8 +365,24 @@ body,
   color: var(--docs-muted);
 }
 
-.md-typeset table:not([class]) {
+/* The theme sets both wrappers and the table to inline-block and pads the wrapper by 16 px on each side,
+   which makes the table narrower than the text above it. */
+.md-typeset .md-typeset__scrollwrap {
+  margin: 0;
+}
+
+.md-typeset .md-typeset__table {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  padding: 0;
+  overflow-x: auto;
+}
+
+.md-typeset table:not([class]) {
+  display: table;
+  width: 100%;
+  font-size: 0.8rem;
   border-color: var(--docs-line);
   border-radius: 0.5rem;
   background: var(--docs-paper);
@@ -355,6 +396,17 @@ body,
 
 .md-typeset table:not([class]) td {
   border-color: var(--docs-line);
+}
+
+.md-typeset table:not([class]) :is(td, th) {
+  padding: 0.55rem 0.8rem;
+}
+
+/* On a phone a wide table keeps a readable width and scrolls inside its wrapper. */
+@media (max-width: 44.9375em) {
+  .md-typeset table:not([class]) {
+    min-width: 36rem;
+  }
 }
 
 .md-typeset__scrollwrap {
@@ -376,6 +428,18 @@ body,
   background: var(--docs-surface);
   color: var(--docs-ink);
   font-weight: 800;
+}
+
+/* 1 summary style for every collapsible bar (players, "All pages", other details); the accent shows only when open. */
+.md-typeset details > summary {
+  padding: 0.7rem 2.2rem 0.7rem 2.4rem;
+  font-size: 0.85rem;
+  border-radius: 0.5rem;
+}
+
+.md-typeset details[open] > summary {
+  border-radius: 0.5rem 0.5rem 0 0;
+  color: var(--docs-accent);
 }
 
 .md-typeset .admonition.warning,
@@ -512,11 +576,10 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-home-hero h1 {
 .md-typeset .hiba-home-shot {
   margin: 0 2.5rem 0 0;
   justify-self: end;
-  width: min(calc(100% - 2.5rem), 24rem);
+  width: min(calc(100% - 2.5rem), 26.25rem);
 }
 
 .md-typeset .hiba-home-shot-crop {
-  height: 14.6rem;
   overflow: hidden;
   border: 1px solid var(--docs-line);
   border-radius: 0.75rem;
@@ -581,9 +644,15 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-home-hero h1 {
 }
 
 .md-typeset .hiba-tile--start {
+  display: flex;
+  flex-direction: column;
   grid-column: span 7;
   border-color: var(--docs-diagram-group-line);
   background: linear-gradient(135deg, var(--docs-accent-soft) 0%, var(--docs-paper) 65%);
+}
+
+.md-typeset .hiba-tile--start .hiba-actions {
+  margin-top: auto;
 }
 
 .md-typeset .hiba-tile--specs {
@@ -748,6 +817,7 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-actions a:first-child {
 
 .md-typeset .hiba-role-cards table:not([class]) {
   display: block;
+  min-width: 0;
   border: 0;
   background: transparent;
 }
@@ -824,6 +894,15 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-actions a:first-child {
     grid-template-columns: 14rem minmax(0, 58rem) 14rem;
     column-gap: 2rem;
     justify-content: center;
+  }
+
+  /* Diagram pages hide the contents list (front matter `hide: [toc]`): the freed column goes to the diagrams. */
+  .md-main__inner:has(> .md-sidebar--secondary[hidden]) {
+    grid-template-columns: 14rem minmax(0, 60rem) 0;
+  }
+
+  .md-main__inner:has(> .md-sidebar--secondary[hidden]):not(:has(.hiba-home)) .md-content__inner {
+    padding-inline: 1.5rem;
   }
 
   .md-sidebar--primary[hidden] {
@@ -927,6 +1006,13 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-actions a:first-child {
   }
 }
 
-/* Card grids (system map): 2 columns in the content column; the theme default of 16rem fits only 1 at this font size. */
-.md-typeset .grid.cards { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+/* Card grids (system map): 2 columns in the content column; the theme default of 16rem fits only 1 at this font size; 11.5rem gives 4 across on a diagram page and 2 in the narrow column. */
+.md-typeset .grid.cards { grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
 .md-typeset .grid.cards > ul > li { font-size: .9em; }
+
+/* A step-by-step player inside a numbered list would lose the list indent from the 940 px diagram; the box starts at the list's left edge. */
+@media screen and (min-width: 76.25em) {
+  .md-typeset li > details:has(.hiba-player) {
+    margin-left: -2em;
+  }
+}

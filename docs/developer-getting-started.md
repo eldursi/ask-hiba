@@ -38,7 +38,7 @@ In order to work on the code, we need Node.js 24 or newer, pnpm at the version t
 
 ## Toolchain
 
-We write the query Lambda, ingestion Lambdas, CDK stacks, scripts and Backstage plugins in TypeScript. Python runs Zensical and `cfn-lint`; `.python-version` and the CI image select Python 3.14, while the toolchain check accepts 3.11 or newer. The optional docs stack also uses CDK's Python 3.13 bucket deployment helper. The repository root and `frontend/` are independent pnpm install roots, each with its own manifest and frozen lock file. `requirements.txt` pins the Python tools with `==` and has no lock file.
+We write the query Lambda, ingestion Lambdas, CDK stacks, scripts and Backstage plugins in TypeScript. Python runs Zensical and `cfn-lint`; `.python-version` and the CI image select Python 3.14, while the toolchain check accepts 3.11 or newer. CDK's Python 3.13 bucket deployment helper also runs for the optional docs site in the retrieval stack and in the dev ingestion stack, which seeds the sample corpus. The repository root and `frontend/` are independent pnpm install roots, each with its own manifest and frozen lock file. `requirements.txt` pins the Python tools with `==` and has no lock file.
 
 ??? example "The pnpm install roots"
 
@@ -100,6 +100,6 @@ Work starts from a ticket, and its "Done when" list is the check that the work i
 
 Once your machine and checks are green, follow these pages to navigate the codebase and keep docs and architecture rules in step with your change:
 
-- Walk through a real document and question end to end in the [Code tour](system/code-tour.md), or browse every file visually in the [Repo explorer](system/repo-explorer.html).
+- Walk through a real document and question end to end in the [Code tour](system/code-tour.md), or browse every file in the [Repo explorer Files view](system/repo-explorer.html#repo) and follow the code on the [Code path map](system/repo-explorer.html#code-path-map).
 - Look up modules and symbols by folder on [Code](system/code.md).
 - Before editing or opening a commit, check [When you change something](when-you-change-something.md) for the docs and checks tied to your area.

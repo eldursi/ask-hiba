@@ -20,11 +20,15 @@ Once the Owner approves and adds an employee-readable project or space, you edit
 
     [View the steps](../assets/slides/sync-path-2.gif)
 
+    The [repo explorer](repo-explorer.html#sync) shows a sync step by step.
+
     ```mermaid
     flowchart LR
       A["Content owner saves a page"] --> B["Scheduled sync copies changed content"]
       B --> C["Knowledge Base indexes the content"]
       C --> D["Employees can ask about the page"]
+      B -.->|"run skipped or failed"| N["The next scheduled sync"]
+      N --> B
     ```
 
 Because there is no webhook, a change waits for the next scheduled sync. Syncs start twice a day, at 03:00 and 12:00 UTC. A page saved just after a sync waits up to 15 hours for the next one, plus up to 4 hours for a healthy run (about 19 hours as an estimate, not a deadline). A skipped run, a failure, a first import or a longer Ingestion job makes the wait longer.
@@ -33,7 +37,7 @@ Because there is no webhook, a change waits for the next scheduled sync. Syncs s
 
 Each edit takes effect after the next completed Ingestion job:
 
-- When a page changes, HIBA replaces its stored copy and answers use the new text after indexing. In GitLab, a Markdown page can set `title`, `identifiers` and deprecation markers in front matter to feed its metadata; the page edit date comes from the file's last commit date, not front matter. In Confluence, page attachments are not imported, and images contribute only their alt text.
+- When a page changes, HIBA replaces its stored copy and answers use the new text after indexing. In GitLab, a Markdown page can set `title`, `identifiers` and deprecation markers in front matter to feed its metadata; the page edit date comes from the file's last commit date, not front matter. In Confluence, page attachments are not imported, and images are not read.
 - When you delete or rename a page, HIBA removes the old copy. Passages from the deleted page stay searchable until the next Ingestion job completes.
 - When you mark a page deprecated (in its YAML front matter in GitLab or with the deprecation label in Confluence, using the markers in [Configure sources and tokens](../sources-and-tokens.md)), answers exclude it by default once indexed.
 

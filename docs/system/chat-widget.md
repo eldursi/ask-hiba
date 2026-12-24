@@ -72,7 +72,7 @@ In order to follow light and dark mode with no extra setup, the chat takes its c
 
 ## How the chat behaves
 
-The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording. [Chat messages](chat-messages.md) records reply text, warnings, errors and feedback confirmations.
+The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording. [Chat messages](chat-messages.md) records reply text, warnings, errors and feedback confirmations. The [Ask a question flow in the repo explorer](repo-explorer.html#question) shows a chat mock-up and the layers a question passes.
 
 ### Before a question
 
@@ -120,7 +120,7 @@ The tab order in the open panel is:
 3. The question box.
 4. "Ask", skipped while disabled, or "Stop" while a request runs.
 
-Enter, Cmd+Enter and Ctrl+Enter send the question, and Shift+Enter adds a line. Enter during IME composition does not send. Esc closes the panel and returns focus to the floating button, and a request in flight continues.
+Enter, Cmd+Enter and Ctrl+Enter send the question, as do Cmd+Shift+Enter and Ctrl+Shift+Enter; Shift+Enter alone adds a line. Enter during IME composition does not send. Esc closes the panel and returns focus to the floating button, and a request in flight continues.
 
 The conversation list itself does not announce changes; instead the pending bubble announces "Thinking…" and a hidden status line announces "Answer ready" or "No answer found". An error box announces itself, and each marker link maps `"Source n"` to citation chip `n`.
 

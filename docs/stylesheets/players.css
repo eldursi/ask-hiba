@@ -79,6 +79,9 @@
   gap: 16px;
   align-items: start;
 }
+.hiba-player .hp-stack {
+  grid-template-columns: minmax(0, 1fr);
+}
 .hiba-player .hp-side {
   grid-template-columns: minmax(0, 1fr) 380px;
 }
@@ -91,7 +94,7 @@
   min-width: 0;
 }
 .hiba-player .diagram {
-  background: var(--panel);
+  background: var(--docs-diagram-bg);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   padding: 8px;
@@ -135,7 +138,7 @@
   font: 12px var(--font);
   fill: var(--ink2);
   paint-order: stroke;
-  stroke: var(--panel);
+  stroke: var(--docs-diagram-bg);
   stroke-width: 4px;
   stroke-linejoin: round;
 }
@@ -157,7 +160,7 @@
   stroke-width: 2;
 }
 .hiba-player svg .node.dim {
-  opacity: 0.5;
+  opacity: 0.65;
 }
 .hiba-player svg .node.stop rect {
   stroke: var(--red);
@@ -175,7 +178,7 @@
   stroke-width: 2.5;
 }
 .hiba-player svg .edge.dim {
-  opacity: 0.3;
+  opacity: 0.5;
 }
 @keyframes hp-dash {
   to {
@@ -264,6 +267,19 @@
   align-items: center;
   flex-wrap: wrap;
   margin: 10px 0;
+}
+/* On a phone the controls stay in 1 row and scroll sideways instead of wrapping "Reset" onto a second row. */
+@media (max-width: 480px) {
+  .hiba-player .controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .hiba-player .controls > * {
+    flex: none;
+  }
+  .hiba-player .btn {
+    padding: 7px 10px;
+  }
 }
 .hiba-player .btn {
   border: 1px solid var(--blue);

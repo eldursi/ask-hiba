@@ -4,7 +4,7 @@ You ask in the chat inside Backstage, and each reply is an answer with cited sou
 
 ## Ask and read the answer
 
-[![A chat answer with citations](../assets/slides/ui-answer.png)](../assets/slides/ui-answer.png)
+<a href="../assets/chat-messages/answer-crop.png"><img src="../assets/chat-messages/answer-crop.png" alt="A chat answer with a numbered marker, a source chip, the copy and feedback buttons and the index age (top and bottom of the panel, with the empty middle cut out)" style="width: 420px; max-width: 100%;"></a>
 
 1. Enter a question in the box at the bottom of the panel. Select the send button or press Enter.
 2. The question moves into the conversation and the chat shows a spinner and the text "Thinking…" while it waits. The send button becomes "Stop": select it to cancel the request. After a Stop or an error, the question comes back into the box, so you can send it again.
@@ -13,7 +13,7 @@ You ask in the chat inside Backstage, and each reply is an answer with cited sou
 5. Ask a follow-up in the same conversation, or select the "New conversation" icon in the panel header to start again.
 6. Select the copy button under an answer to copy its text.
 
-[Answering](answering.md) explains how HIBA searches the indexed pages, writes an answer and checks that the pages support it.
+To watch what happens after you send a question, open the [Ask a question flow in the repo explorer](repo-explorer.html#question). [Answering](answering.md) explains how HIBA searches the indexed pages, writes an answer and checks that the pages support it.
 
 A follow-up question uses the latest questions and answers of your conversation. Conversations expire automatically a fixed time after their last turn; the deletion runs in the background, so a conversation can remain for some time after that. [Personal data and retention](data-flow-inventory.md) says how long HIBA keeps conversation and feedback data.
 
@@ -34,11 +34,20 @@ Thumbs-down opens a short report. Select 1 category and add a comment, both opti
 
     [View the steps](../assets/slides/refusal.gif)
 
-    <div role="region" aria-label="The 4 guardrail policies on the question and the answer, and 2 refusals in the plugin. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
-      <a href="../assets/slides/guardrails.png"><img src="../assets/slides/guardrails.png" alt="The 4 guardrail policies on the question and the answer, and 2 refusals in the plugin" style="width: 1200px; max-width: none;"></a>
-    </div>
+    The 4 guardrail policies check the question and the answer:
 
-    [View the steps](../assets/slides/guardrails.gif)
+    | Policy | Applies to | Action |
+    |---|---|---|
+    | Prompt attack, strength HIGH | The question | Blocks it |
+    | Harmful content: sexual and hate at HIGH, violence, insults and misconduct at MEDIUM | The question | Blocks it |
+    | Sensitive information: passwords, AWS keys, card numbers, addresses and UK National Insurance numbers | The answer | Masks it |
+    | Contextual grounding, threshold 0.6 in the production file | The answer | Blocks it |
+
+    When a policy blocks a question, the chat shows this:
+
+    ![A blocked question: "Outside what I can answer"](../assets/chat-messages/blocked-crop.png)
+
+    [Chat messages and when they show](chat-messages.md#guardrail-block-outside-what-i-can-answer) lists the guardrail messages.
 
 ## What HIBA cannot answer
 
@@ -48,6 +57,6 @@ HIBA answers only from the GitLab projects and Confluence spaces configured for 
 - From Confluence it reads the page text.
 - It has no Jira source, so it cannot answer from Jira issues.
 - It does not import attachments, such as PDF, Word or Excel files attached to a page.
-- It does not read images. For an image in a page, only its alt text, the short description written for the image, reaches the index.
+- It does not read images.
 
 If a page you expect is missing, ask the [Owner](../glossary.md#owner) whether its project or space is configured for import.

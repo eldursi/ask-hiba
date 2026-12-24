@@ -1,6 +1,6 @@
 # Probe recipes
 
-In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14.
+In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14 (there is no R8 or R10).
 
 We run these probes against the dev account only. Every question that passes the Spend stop check counts 1 against the Daily question cap (including Refusals), and a question that reaches the model also costs model tokens. A probe that changes state ends with its restore step.
 
@@ -16,7 +16,7 @@ res() { aws cloudformation describe-stack-resources --stack-name "$1" \
   --query "StackResources[?ResourceType=='$2' && starts_with(LogicalResourceId,'$3')].PhysicalResourceId | [0]" --output text; }
 API="$(aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" \
   --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text)"
-STATE="$(res "$INGESTION_STACK" AWS::DynamoDB::Table FreshnessTable)"   # the system state table
+STATE="$(res "$INGESTION_STACK" AWS::DynamoDB::Table FreshnessTable)"   # `FreshnessTable`
 GITLAB_SECRET="$(res "$INGESTION_STACK" AWS::SecretsManager::Secret GitlabToken)"
 SYNC_SM="$(res "$INGESTION_STACK" AWS::StepFunctions::StateMachine ImportSourceMachine)"   # input {"source":"gitlab"}; its index request starts IndexSource
 OPS_TOPIC="$(res "$INGESTION_STACK" AWS::SNS::Topic OpsAlerts)"

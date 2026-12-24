@@ -1,6 +1,6 @@
 # 3. Verify and go live
 
-In order to turn the 2 created stacks into a verified service, complete the 4 account setup steps (alert email, tokens, cost tag, read-only Owner AWS role) once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md), then run the checks. We do not know which live checks ran in the legacy production stacks, so run all of them on the new stacks.
+In order to turn the 2 created stacks into a verified service, complete the 4 account setup steps (alert email, tokens, cost tag, read-only Owner AWS role) once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md), then run all the checks.
 
 Each question that the API accepts counts against the Daily question cap, including when it ends in a Refusal. Keep the questions you ask few, and note how many you used.
 
@@ -13,6 +13,8 @@ Your AWS identity (or an AWS admin running the commands with you) needs these ri
 | Right | Used by |
 |---|---|
 | `cloudformation:DescribeStacks`, `cloudformation:DescribeStackResources`, `cloudformation:ListStackResources` | Finding the secrets, the query function, the log groups, the step functions and the API URL |
+| `ssm:GetParameter` | Reading the API URL and the documentation URL |
+| `dynamodb:GetItem` | Reading `indexedAt` of a source in the first sync |
 | `secretsmanager:PutSecretValue` | The token holder, who puts the tokens into their secrets |
 | `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution` | The first sync |
 | `logs:FilterLogEvents` | The importer log, on the importer log groups |
@@ -101,7 +103,7 @@ The command prints `Active`. If the CI identity cannot read the tag status, the 
 The Owner needs a least-privilege AWS role that reads the audit logs, the feedback table and the corpus bucket. Only this role holds `logs:Unmask` ([personal data and retention](../system/data-flow-inventory.md)). The repository does not define the role, so create it in IAM in the account (with an AWS admin if needed) and note its ARN.
 
 1. Take the sign-in from item 11 in Prepare, for example an IAM Identity Center group. The role trusts only that sign-in.
-2. Give the role the rights in the table below. They cover the read-only commands of the [alarm runbook](../RUNBOOK.md) and the [operations procedures](../operations.md) and nothing else. We have not checked each action against the IAM reference, so check each action there and report what you find.
+2. Give the role the rights in the table below. They cover the read-only commands of the [alarm runbook](../RUNBOOK.md) and the [operations procedures](../operations.md) and nothing else. Check each action against the IAM reference and report what you find ([Status and risks](../system/status-and-risks.md#claims-we-have-not-verified) records the open check).
 
    | Right | Resource | Why |
    |---|---|---|
@@ -109,7 +111,7 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
    | `logs:GetQueryResults` | `*` (this action takes no log group) | Reading the result of a query |
    | `logs:DescribeLogGroups`, `logs:DescribeQueryDefinitions` | `*` (these actions take no log group) | The Logs Insights console and the saved query of the weekly report |
    | `dynamodb:GetItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` | `FeedbackTable` (the feedback table) | Reading the thumbs-down reports, including the missed ones that the alarm runbook finds by `verdict` and `timestamp` |
-   | `dynamodb:GetItem` | `FreshnessTable` (the system state table) | Reading the Spend stop and the source locks |
+   | `dynamodb:GetItem` | `FreshnessTable` | Reading the Spend stop and the source locks |
    | `s3:ListBucket`, `s3:GetObject` | The corpus bucket | Reading what the sync stored and the state files |
    | `cloudformation:DescribeStackResources`, `cloudformation:DescribeStacks` | `AskHibaIngestionStack`, `AskHibaRetrievalStack` | Finding the names of the buckets, tables and step functions |
    | `states:ListStateMachines`, `states:ListExecutions`, `states:ListMapRuns` | The 2 sync step functions, their executions and their Map runs | Checking whether a sync is running |
@@ -174,7 +176,7 @@ If `modelArn` in `deployment/production.json` is the company's own application i
 
 ### Run the first sync
 
-The first sync is the only check that confirms the paths, keys, URLs and tokens work end to end; [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes each step. Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing.
+The first sync is the only check that confirms the paths, keys, URLs and tokens work end to end; [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) describes each step. Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing. The [repo explorer](../system/repo-explorer.html#sync) shows a sync step by step.
 
 ??? example "The first sync, step by step"
 
@@ -191,12 +193,16 @@ The first sync is the only check that confirms the paths, keys, URLs and tokens 
       EX->>Q: SendIndexRequest, 1 message
       Q->>CO: 1 message
       CO->>IS: start, name gitlab-RUN
-      IS->>KB: StartIngestionJob, poll every 60 s
+      IS->>IS: AcceptIndexRequest takes over the source lock
+      IS->>KB: StartIngestionJob
+      IS->>IS: SaveJobIdOnLock saves the job id on the lock
+      IS->>KB: poll every 60 s
       KB-->>IS: COMPLETE
       IS->>IS: FinaliseResult writes the last complete sync
+      Note over IS: Other outcomes - released: no last complete sync, retained: the lock stays for the next scheduled inspection
     ```
 
-1. Start the GitLab sync and read its result with the commands of [Full sync via ImportSource](../operations.md#full-sync-via-importsource); in production `$INGESTION_STACK` is `AskHibaIngestionStack`, so the step functions are named `AskHibaIngestionStack-import-source` and `AskHibaIngestionStack-index-source`.
+1. Run the profile and Region exports and the 3 stack-name lines of [Before you run a command](../operations.md#before-you-run-a-command) first, so that `$INGESTION_STACK` is `AskHibaIngestionStack`. Then start the GitLab sync and read its result with the commands of [Full sync via ImportSource](../operations.md#full-sync-via-importsource). The step functions are named `AskHibaIngestionStack-import-source` and `AskHibaIngestionStack-index-source`.
 
    - The IndexSource command prints `SUCCEEDED` and its output holds `"outcome":{"status":"indexed"`. That status means the run wrote the last complete sync of the source.
    - `RUNNING` means wait and ask again. `ExecutionDoesNotExist` for IndexSource while ImportSource runs also means wait.

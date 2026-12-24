@@ -1,4 +1,4 @@
-// Opt-in live suite for the source lock against the dev system state table (CDK id FreshnessTable). It runs only
+// Opt-in live suite for the source lock against the dev FreshnessTable. It runs only
 // with ASK_HIBA_LIVE_TABLE=<dev table name> (and AWS credentials for eu-west-1); it is skipped otherwise.
 // The unit tests use fakes that throw the real SDK error classes; this suite checks that the REAL service
 // answers with the shapes `commit` reads: `CancellationReasons[0]` of a cancelled transaction, and the
