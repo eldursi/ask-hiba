@@ -38,7 +38,7 @@
     "path": "contracts/query-response.contract.json",
     "type": "file",
     "summary": "Fixes the shape of the /query response that the backend and the frontend both rely on.",
-    "details": "The backend (src) and the frontend are separate workspaces that cannot import each other, so this file is the shared agreement. It lists every error kind in the response body, the refusal texts, the index status fields and the feedback categories. A test on each side checks its own constants against the file.",
+    "details": "The backend (src) and the frontend are separate workspaces that cannot import each other, so this file is the shared agreement. It lists every error kind in the response body, the guardrail block text, the index status fields and the feedback categories. A test on each side checks its own constants against the file.",
     "key": []
   },
   {
@@ -493,7 +493,7 @@
     "path": "src/implementations/request-deadline.ts",
     "type": "file",
     "summary": "Wraps an AWS client so every call is cancelled when the request deadline passes.",
-    "details": "It reads the abort signal of the current request from the serving module and passes it to each SDK call. The interfaces need no signal parameter. compose.ts wraps every client with it.",
+    "details": "It reads the abort signal of the current request from the serving module and passes it to each SDK call. The interfaces need no signal parameter. compose.ts wraps each client with it except the CloudWatch audit client, which writes after the deadline.",
     "key": ["deadlineAwareClient"]
   },
   {
@@ -1039,7 +1039,7 @@
     "path": "infra/",
     "type": "folder",
     "summary": "The CDK code (code that describes AWS resources and deploys them) for all stacks.",
-    "details": "Holds the app entry point, the 2 main stacks (ingestion and retrieval), the optional docs stack, config checks and deploy-time checks. Subfolders hold the reusable constructs and 3 small Lambda functions.",
+    "details": "Holds the app entry point, the 2 main stacks (ingestion and retrieval), the docs site construct that the retrieval stack adds when docsSite is true, config checks and deploy-time checks. Subfolders hold the reusable constructs and 3 small Lambda functions.",
     "key": []
   },
   {
@@ -1098,7 +1098,7 @@
     "path": "infra/ingestion-stack.ts",
     "type": "file",
     "summary": "The ingestion CDK stack (AskHibaIngestionStack): the corpus, the knowledge base and the sync machines.",
-    "details": "Creates the Corpus S3 bucket, the S3 Vectors knowledge base, one importer Lambda per source, the system state DynamoDB table, the ops alert SNS topic and the import workflow and the index workflow Step Functions machines. It passes the table, sources, topic and index ARNs to the retrieval stack.",
+    "details": "Creates the Corpus S3 bucket, the S3 Vectors knowledge base, one importer Lambda per source, the FreshnessTable DynamoDB table, the ops alert SNS topic and the import workflow and the index workflow Step Functions machines. It passes the table, sources, topic and index ARNs to the retrieval stack.",
     "key": ["IngestionStack", "buildIngestionStack"]
   },
   {
@@ -1149,7 +1149,7 @@
     "path": "infra/deployment-name.ts",
     "type": "file",
     "summary": "The name of a dev branch copy and the suffix it puts on every fixed resource name.",
-    "details": "Context deploymentName holds the branch name. parseDeploymentName turns it into a suffix of at most 20 characters and adds a hash when it changed the name, and scopedName adds the suffix to a fixed name. Without the context every name stays as production has it. Run as a script, it prints the suffix for the dev scripts.",
+    "details": "Context deploymentName holds the branch name. parseDeploymentName turns it into a suffix of at most 16 characters and adds a hash when it changed the name, and scopedName adds the suffix to a fixed name. Without the context every name stays as production has it. Run as a script, it prints the suffix for the dev scripts.",
     "key": ["parseDeploymentName", "scopedName"]
   },
   {
@@ -1163,7 +1163,7 @@
     "path": "infra/retrieval-stack.ts",
     "type": "file",
     "summary": "The retrieval CDK stack (AskHibaRetrievalStack): the query API and everything around answering.",
-    "details": "Creates the /query and /feedback REST API and the query Lambda, the 2 guardrails, the cost guard, the audit log, the conversation and feedback tables, the dashboard and the alarms. It depends on the ingestion stack only through its props.",
+    "details": "Creates the /query and /feedback REST API and the query Lambda, the 2 guardrails, the cost controls (budgets and the Spend stop watcher), the audit log, the conversation and feedback tables, the feedback email Pipe, the dashboard and the alarms. With context flags it also adds the docs site, Bedrock invocation logging and a scheduled evaluation run. It depends on the ingestion stack only through its props.",
     "key": ["RetrievalStack", "buildRetrievalStack", "RetrievalStackProps"]
   },
   {
@@ -1217,7 +1217,7 @@
     "path": "infra/constructs/feedback-notify-construct.test.ts",
     "type": "file",
     "summary": "Checks the feedback email: a Pipe from the feedback table stream to the ops topic, 1 email per thumbs-down.",
-    "details": "The test checks 1 Pipe, 1 filter on verdict down, retries and a dead-letter queue, a message template with 4 fields and a role that can only read the stream and publish.",
+    "details": "The test checks 1 Pipe, 1 filter on verdict down, retries and a dead-letter queue, a message template with 5 keys and a role that can only read the stream and publish.",
     "key": [
       "exactly 1 Pipe reads the table stream and publishes to the ops topic",
       "exactly 1 filter: NewImage.verdict = down",
@@ -1236,7 +1236,7 @@
     "path": "infra/constructs/import-batch-steps.test.ts",
     "type": "file",
     "summary": "Tests the CallImporter child state machine in the simulator.",
-    "details": "It checks the 5 states, that the import continues past 8 batches, that a Retry-After delay is waited in full and that a document read failure does not abort the Map. A write failure is never repeated, and only a refused call is retried.",
+    "details": "It checks the 5 states, that the import continues through 9 \"more\" replies, that a Retry-After delay is waited in full and that a document read failure does not abort the Map. A write failure is never repeated, and only a refused call is retried.",
     "key": [
       "has the 5 approved states",
       "keeps starting batches while the importer reports more, then returns the completed import",
@@ -1355,7 +1355,7 @@
     "path": "infra/constructs/query-api-construct.ts",
     "type": "file",
     "summary": "The /query edge: API Gateway REST API, the query Lambda and its permissions.",
-    "details": "Builds the query Lambda with its settings as environment variables, the 2 guardrails, the API with throttling and an optional CORS route, the /feedback route and the IAM role. It adds alarms and applies the API protection mode.",
+    "details": "Builds the query Lambda with its settings as environment variables, the 2 guardrails, the API with throttling and an optional CORS route, the /feedback route and the IAM role. It adds alarms.",
     "key": ["QueryApiConstruct", "GATEWAY_ERROR_KINDS"]
   },
   {
@@ -1477,7 +1477,7 @@
     "path": "infra/lambdas/budget-watcher/index.ts",
     "type": "file",
     "summary": "Budget watcher Lambda: turns on the Spend stop when the monthly budget hits 100% actual.",
-    "details": "Checks that the SNS message is a real AWS Budgets notification for the right budget, then writes the Spend stop item to the system state DynamoDB table. The query path then refuses every answer until a person resets it. An unrecognised message only logs and alarms.",
+    "details": "Checks that the SNS message is a real AWS Budgets notification for the right budget, then writes the Spend stop item to the FreshnessTable DynamoDB table. The query path then refuses every answer until a person resets it. An unrecognised message only logs and alarms.",
     "key": ["handler", "setSpendStop", "identifyBudgetNotification"]
   },
   {
@@ -2122,7 +2122,7 @@
     "path": "ingestion/aws/clients.ts",
     "type": "file",
     "summary": "Builds the AWS SDK clients for DynamoDB, S3, Secrets Manager, Step Functions, Bedrock and CloudWatch.",
-    "details": "Each function creates one client that the handlers reuse for the life of the Lambda container. Every client is pinned to eu-west-1 and has a connection and a request timeout that aborts the request (throwOnRequestTimeout); the file header gives the timeout arithmetic. The CloudWatch client keeps 2 attempts because the freshness metric is best effort.",
+    "details": "Each function creates one client. The control handlers cache it for the life of the Lambda container; the importer and cleanup handlers build a client on each call. Every client is pinned to eu-west-1 and has a connection and a request timeout that aborts the request (throwOnRequestTimeout); the file header gives the timeout arithmetic. The CloudWatch client keeps 2 attempts because the freshness metric is best effort.",
     "key": [
       "dynamoDocumentClient",
       "s3Client",
@@ -3455,11 +3455,11 @@
     "path": "tests/architecture/query-api-iam.architecture.test.ts",
     "type": "file",
     "summary": "Pins the query role's security-critical permissions and the grounding guardrail's BLOCK action.",
-    "details": "It checks that the role can read and update DynamoDB items but not run transactions, that model access stays inside EU Regions and that state tables allow no Query or Scan.",
+    "details": "It checks that the role can read and update DynamoDB items but not run transactions, that model access stays inside EU Regions and that `FreshnessTable` allows no Query or Scan.",
     "key": [
       "no dynamodb:TransactWriteItems",
       "grants foundation-model ARNs only in the EU_INFERENCE_REGIONS, with no wildcard Region",
-      "limits every system state table action to its key family, with no Query and no Scan"
+      "limits every FreshnessTable action to its key family, with no Query and no Scan"
     ]
   },
   {
@@ -4120,10 +4120,10 @@
     "path": "tests/three-table-architecture.test.ts",
     "type": "file",
     "summary": "Checks that shared storage keeps 3 tables with action-specific permissions.",
-    "details": "It checks the system-state table identity and that every action is limited by key, with the feedback table granted only PutItem.",
+    "details": "It checks the `FreshnessTable` identity and that every action is limited by key, with the feedback table granted only PutItem.",
     "key": [
-      "has 1 system-state table in ingestion and 2 tables in retrieval",
-      "restricts every system-state action by key and grants feedback only PutItem"
+      "has 1 FreshnessTable in ingestion and 2 tables in retrieval",
+      "restricts every FreshnessTable action by key and grants feedback only PutItem"
     ]
   },
   {
@@ -4545,34 +4545,6 @@
     "key": []
   },
   {
-    "path": "docs/assets/slides/guardrails.gif",
-    "type": "file",
-    "summary": "Animated slide picture of the Bedrock guardrails enabled, with the Backstage chat showing 2 refusal texts.",
-    "details": "Animated version of the matching PNG, recorded from the deck, for use in slides or docs.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/slides/guardrails.png",
-    "type": "file",
-    "summary": "Slide picture of the Bedrock guardrails enabled, with the Backstage chat showing 2 refusal texts.",
-    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/slides/no-agent-loop.gif",
-    "type": "file",
-    "summary": "Animated slide picture showing that no answer path runs an agent loop.",
-    "details": "Animated version of the matching PNG, recorded from the deck, for use in slides or docs.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/slides/no-agent-loop.png",
-    "type": "file",
-    "summary": "Slide picture showing that no answer path runs an agent loop.",
-    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
-    "key": []
-  },
-  {
     "path": "docs/assets/slides/phases.gif",
     "type": "file",
     "summary": "Animated slide picture of RAG in 4 stages: indexing ahead of time, then retrieval, augmented prompt and generation.",
@@ -4625,13 +4597,6 @@
     "path": "docs/assets/slides/sync-path-2.png",
     "type": "file",
     "summary": "Slide picture of the sync path for a changed document.",
-    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/slides/ui-answer.png",
-    "type": "file",
-    "summary": "Screenshot of the chat UI showing an answer with citations.",
     "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
@@ -5584,69 +5549,6 @@
     "key": []
   },
   {
-    "path": "docs/assets/chat-messages/answer.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: an answer with a citation and the age line, after every source synced.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/chat-messages/error-access-refused.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: the \"Access refused\" error box.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/chat-messages/error-busy.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: the \"HIBA is busy\" error box.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/chat-messages/error-couldnt-answer-that.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: the \"Couldn't answer that\" error box.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/chat-messages/error-daily-limit.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: the \"Daily limit reached\" error box.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/chat-messages/error-request-stopped.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: the \"Request stopped\" error box.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/chat-messages/error-something-went-wrong.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: the \"Something went wrong\" error box.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/chat-messages/error-spend-stop.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: the \"Paused: spending limit\" error box.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/chat-messages/out-of-date-warning.png",
-    "type": "file",
-    "summary": "Screenshot of the chat: an answer with the out-of-date warning.",
-    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
-    "key": []
-  },
-  {
     "path": "docs/assets/chat-messages/refusal.png",
     "type": "file",
     "summary": "Screenshot of the chat: a refusal, with the out-of-date warning while 1 source had no complete sync.",
@@ -5658,6 +5560,76 @@
     "type": "file",
     "summary": "Screenshot of the chat: the feedback row after a report was sent.",
     "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/answer-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: an answer with a citation and the age line, after every source synced, cropped to the conversation and the message box.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/blocked-crop.png",
+    "type": "file",
+    "summary": "Chat screenshot of a question the Guardrail blocked: \"Outside what I can answer\", cropped to the conversation.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-access-refused-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Access refused\" error box, cropped to the conversation and the message box.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-busy-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"HIBA is busy\" error box, cropped to the conversation and the message box.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-couldnt-answer-that-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Couldn't answer that\" error box, cropped to the conversation and the message box.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-daily-limit-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Daily limit reached\" error box, cropped to the conversation and the message box.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-request-stopped-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Request stopped\" error box, cropped to the conversation and the message box.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-something-went-wrong-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Something went wrong\" error box, cropped to the conversation and the message box.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-spend-stop-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Paused: spending limit\" error box, cropped to the conversation and the message box.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/out-of-date-warning-crop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: an answer with the out-of-date warning, cropped to the conversation and the message box.",
+    "details": "",
     "key": []
   },
   {
@@ -5782,7 +5754,14 @@
   {
     "path": "tests/players-match-synth.test.ts",
     "type": "file",
-    "summary": "The sync and question players (docs/javascripts/players.js) show state names, key names and conditions as code.",
+    "summary": "The sync, question and ops players (docs/javascripts/players.js) show state names, key names and conditions as code.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "tests/diagram-labels-match-synth.test.ts",
+    "type": "file",
+    "summary": "The 4 built poster diagrams (docs/assets/diagrams/*.svg, built by build_*.py) show state names, Lambda names and table names as labels.",
     "details": "",
     "key": []
   }

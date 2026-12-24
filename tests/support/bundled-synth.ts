@@ -80,7 +80,7 @@ export const IMPORT_ENV = {
   SOURCE_NAME: 'x',
   REQUESTS_PER_MINUTE: '60',
   S3_BUCKET: 'b',
-  SYSTEM_STATE_TABLE_NAME: 't',
+  FRESHNESS_TABLE_NAME: 't',
   GITLAB_TOKEN_SECRET_ARN: 'arn:x',
   CONFLUENCE_BASE_URL: 'https://example.atlassian.net',
   CONFLUENCE_SECRET_ARN: 'arn:x',

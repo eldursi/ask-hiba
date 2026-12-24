@@ -31,7 +31,7 @@ const stack = new Stack(testApp(), 'IndexSourceTest', { env: { account: '1111111
 new IndexSource(stack, 'IndexSource', {
   knowledgeBaseId: 'KB12345678',
   opsTopic: new Topic(stack, 'Ops'),
-  systemStateTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
+  freshnessTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
   sources: [
     { name: 'gitlab', dataSourceId: 'DS-gitlab' },
     { name: 'confluence', dataSourceId: 'DS-confluence' },
@@ -457,7 +457,7 @@ describe('IndexSource: resources (synth)', () => {
       Environment: {
         Variables: {
           DATA_SOURCES: sourcesJson,
-          SYSTEM_STATE_TABLE_NAME: Match.anyValue(),
+          FRESHNESS_TABLE_NAME: Match.anyValue(),
           KNOWLEDGE_BASE_ID: 'KB12345678',
           IMPORT_OWNERSHIP_SECONDS: '45000',
           INDEX_OWNERSHIP_SECONDS: '86400',
@@ -471,7 +471,7 @@ describe('IndexSource: resources (synth)', () => {
       Environment: {
         Variables: {
           DATA_SOURCES: sourcesJson,
-          SYSTEM_STATE_TABLE_NAME: Match.anyValue(),
+          FRESHNESS_TABLE_NAME: Match.anyValue(),
           KNOWLEDGE_BASE_ID: 'KB12345678',
           METRIC_NAMESPACE: 'AskHiba/Ingestion/Sync',
           METRIC_NAME: 'LastCompleteSyncUpdated',

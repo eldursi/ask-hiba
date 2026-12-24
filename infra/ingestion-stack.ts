@@ -1,10 +1,10 @@
 // IngestionStack, synthesized as `AskHibaIngestionStack`: owns the Corpus - the Corpus bucket, the 2 source
-// importers, the system state table, the S3 Vectors Knowledge Base and its data sources, and the 2 Step
+// importers, the FreshnessTable, the S3 Vectors Knowledge Base and its data sources, and the 2 Step
 // Functions sync machines: ImportSource runs 1 execution per source (1 schedule each) and sends
 // 1 index request per usable import to SQS; IndexSource runs 1 ingestion job at a time per KB.
 //
 // Cross-stack surface, exactly what buildRetrievalStack() passes:
-// systemStateTable, freshnessSources, the shared opsTopic, vectorIndexArn and embeddingModelArn. The data
+// freshnessTable, freshnessSources, the shared opsTopic, vectorIndexArn and embeddingModelArn. The data
 // source ids stay inside this stack (IndexSource uses them).
 import { App, ArnFormat, Duration, Stack, RemovalPolicy, type StackProps } from 'aws-cdk-lib';
 import { Effect, ManagedPolicy, PolicyStatement, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
@@ -42,7 +42,7 @@ export class IngestionStack extends Stack {
   // Hybrid search: the index the query Lambda queries and the KB's embedding model.
   readonly vectorIndexArn: string;
   readonly embeddingModelArn: string;
-  readonly systemStateTable: Table;
+  readonly freshnessTable: Table;
   readonly freshnessSources: readonly string[];
   // The 1 ops-alerts topic. RetrievalStack imports it, so every alarm lands in the same place.
   readonly opsTopic: ITopic;
@@ -132,7 +132,7 @@ export class IngestionStack extends Stack {
     // verified completion records and QueryApi reads them before every answer path.
     // Point-in-time recovery in production only (RETAIN): the Spend stop and the last complete syncs cannot be
     // rebuilt from the sources. Dev tables are disposable.
-    this.systemStateTable = new Table(this, 'FreshnessTable', {
+    this.freshnessTable = new Table(this, 'FreshnessTable', {
       partitionKey: { name: 'pk', type: AttributeType.STRING },
       billingMode: BillingMode.PAY_PER_REQUEST,
       timeToLiveAttribute: 'ttl', // Only daily counters receive TTL values.
@@ -207,7 +207,7 @@ export class IngestionStack extends Stack {
     const importerBase = {
       corpusBucket,
       opsTopic: this.opsTopic,
-      systemStateTable: this.systemStateTable,
+      freshnessTable: this.freshnessTable,
     };
     const sourceImportContext = this.node.tryGetContext('sourceImport');
     const settings = {
@@ -256,7 +256,7 @@ export class IngestionStack extends Stack {
       const indexSource = new IndexSource(this, 'IndexSource', {
         knowledgeBaseId: kb.knowledgeBaseId,
         sources: branches,
-        systemStateTable: this.systemStateTable,
+        freshnessTable: this.freshnessTable,
         opsTopic: this.opsTopic,
       });
       // The schedules stay off until the deployer turns them on with real credentials, and always with
@@ -295,7 +295,7 @@ export class IngestionStack extends Stack {
         ],
         topic: this.opsTopic,
         requestQueue: indexSource.queue,
-        systemStateTable: this.systemStateTable,
+        freshnessTable: this.freshnessTable,
         acceptFn: indexSource.acceptFn,
         schedulesEnabled,
       });

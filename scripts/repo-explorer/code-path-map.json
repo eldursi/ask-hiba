@@ -151,7 +151,7 @@
     },
     {
       "id": "B9",
-      "name": "System state table (Amazon DynamoDB)",
+      "name": "FreshnessTable (Amazon DynamoDB)",
       "kind": "store",
       "layer": "Storage",
       "lane": 0,
@@ -160,7 +160,7 @@
       "citations": [
         {
           "path": "infra/ingestion-stack.ts",
-          "anchor": "this.systemStateTable = new Table(this, 'FreshnessTable', {",
+          "anchor": "this.freshnessTable = new Table(this, 'FreshnessTable', {",
           "role": "definition"
         }
       ]
@@ -510,7 +510,7 @@
       "wiring": false,
       "views": ["query"],
       "payload": "question request",
-      "detail": "The backend forwards the headers and the JSON body. It returns the upstream status and JSON body.",
+      "detail": "The backend builds a fresh set of headers (content type and, on /query, the session header) and sends the JSON body. It returns the upstream status and JSON body.",
       "citations": [
         {
           "path": "frontend/packages/backstage-plugin-ask-hiba-backend/src/router.ts",
@@ -886,6 +886,55 @@
           "path": "infra/constructs/index-machine.ts",
           "anchor": "const finalise = LambdaInvoke.jsonata(this, 'FinaliseResult', {",
           "role": "dispatch"
+        }
+      ]
+    },
+    {
+      "id": "E37",
+      "source": "B11",
+      "target": "B9",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "source lock",
+      "detail": "The import workflow takes the source lock through the acceptance Lambda. `MarkLockDraining` sets `draining` and `drainUntil` with an Amazon DynamoDB `updateItem`, and `ReleaseSourceLock` deletes the lock with `deleteItem`. Both writes need the import owner.",
+      "citations": [
+        {
+          "path": "infra/constructs/import-machine.ts",
+          "anchor": "const acquire = LambdaInvoke.jsonata(this, 'AcquireSourceLock', {",
+          "role": "call / write"
+        },
+        {
+          "path": "infra/constructs/import-machine.ts",
+          "anchor": "const markDraining = jsonataState(this, 'MarkLockDraining', {",
+          "role": "call / write"
+        },
+        {
+          "path": "infra/constructs/import-machine.ts",
+          "anchor": "const release = jsonataState(this, 'ReleaseSourceLock', {",
+          "role": "call / write"
+        }
+      ]
+    },
+    {
+      "id": "E38",
+      "source": "B12",
+      "target": "B9",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "read source lock",
+      "detail": "An importer call reads the source lock with a strongly consistent Amazon DynamoDB `GetCommand` before each write. The cleanup Lambda reads it the same way.",
+      "citations": [
+        {
+          "path": "ingestion/aws/source-lock.ts",
+          "anchor": "new GetCommand({ TableName: this.tableName, Key: { pk }, ConsistentRead: true }),",
+          "role": "call"
+        },
+        {
+          "path": "ingestion/core/source-lock-port.ts",
+          "anchor": "export const assertOwner = async (",
+          "role": "check"
         }
       ]
     },

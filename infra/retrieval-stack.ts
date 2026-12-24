@@ -36,7 +36,7 @@ import type { IngestionStack } from './ingestion-stack.js';
 
 interface RetrievalStackProps extends StackProps {
   // Cross-stack inputs from IngestionStack.
-  readonly systemStateTable: ITable;
+  readonly freshnessTable: ITable;
   readonly freshnessSources: readonly string[];
   // Hybrid search: the S3 Vectors index and the embedding model the KB uses.
   readonly vectorIndexArn: string;
@@ -115,7 +115,7 @@ export class RetrievalStack extends Stack {
       modelSourceArns: [...new Set([generationProfile, nonAnswerCheckProfile].flatMap((p) => (p ? [p.source] : [])))],
       feedbackTable,
       conversationTable,
-      systemStateTable: props.systemStateTable,
+      freshnessTable: props.freshnessTable,
       freshnessSources: props.freshnessSources,
       auditLogGroup,
       opsTopic: props.opsTopic,
@@ -149,7 +149,7 @@ export class RetrievalStack extends Stack {
     // Money backstop: monthly Budgets alarm → Budget watcher → Spend stop item; the daily
     // budget and the anomaly monitor only alert the ops topic.
     new CostControlConstruct(this, 'CostControl', {
-      systemStateTable: props.systemStateTable,
+      freshnessTable: props.freshnessTable,
       opsTopic: props.opsTopic,
       dailyBudgetUsd: parseOptionalPositiveInteger(this.node.tryGetContext('dailyBudgetUsd'), 'dailyBudgetUsd'),
       monthlyBudgetUsd: parseOptionalPositiveInteger(this.node.tryGetContext('monthlyBudgetUsd'), 'monthlyBudgetUsd'),
@@ -239,7 +239,7 @@ export const buildRetrievalStack = (app: App, ingestion: IngestionStack, isProd:
     env: ENV,
     terminationProtection: isProd,
     removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
-    systemStateTable: ingestion.systemStateTable,
+    freshnessTable: ingestion.freshnessTable,
     freshnessSources: ingestion.freshnessSources,
     vectorIndexArn: ingestion.vectorIndexArn,
     embeddingModelArn: ingestion.embeddingModelArn,

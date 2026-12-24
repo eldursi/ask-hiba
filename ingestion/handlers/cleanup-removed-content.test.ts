@@ -53,7 +53,7 @@ const holds = (source: SyncSource, owner = OWNER, patch: Record<string, unknown>
   };
 };
 const env = (source: SyncSource) => {
-  const vars = { SOURCE_NAME: source, S3_BUCKET: 'corpus', SYSTEM_STATE_TABLE_NAME: 'control', LAMBDA_TASK_ROOT: dir };
+  const vars = { SOURCE_NAME: source, S3_BUCKET: 'corpus', FRESHNESS_TABLE_NAME: 'control', LAMBDA_TASK_ROOT: dir };
   for (const [name, value] of Object.entries(vars)) vi.stubEnv(name, value);
 };
 const keysOf = (source: SyncSource, scope: string) =>

@@ -21,7 +21,7 @@ interface CleanupLambdaProps {
   readonly source: SyncSource;
   readonly allowlist: readonly string[];
   readonly corpusBucket: IBucket;
-  readonly systemStateTable: ITable;
+  readonly freshnessTable: ITable;
 }
 
 export class CleanupLambda extends Construct {
@@ -40,7 +40,7 @@ export class CleanupLambda extends Construct {
       environment: {
         [INGESTION_ENV.SOURCE_NAME]: props.source,
         [INGESTION_ENV.S3_BUCKET]: props.corpusBucket.bucketName,
-        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: props.systemStateTable.tableName,
+        [INGESTION_ENV.FRESHNESS_TABLE_NAME]: props.freshnessTable.tableName,
       },
     });
     // Cleanup lists both prefixes; it reads, takes the owner mark on (PutObject, If-None-Match / If-Match) and deletes state files
@@ -69,7 +69,7 @@ export class CleanupLambda extends Construct {
     this.fn.addToRolePolicy(
       new PolicyStatement({
         actions: ['dynamodb:GetItem'],
-        resources: [props.systemStateTable.tableArn],
+        resources: [props.freshnessTable.tableArn],
         conditions: leadingKeysCondition([`${LOCK_PK_PREFIX}${props.source}`]),
       }),
     );

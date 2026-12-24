@@ -330,7 +330,7 @@ describe('commit', () => {
 // The handler body over fakes. The environment names are the ones the construct sets.
 const ENV = {
   DATA_SOURCES: JSON.stringify({ gitlab: 'DSGITLAB01' }),
-  SYSTEM_STATE_TABLE_NAME: 'control',
+  FRESHNESS_TABLE_NAME: 'control',
   KNOWLEDGE_BASE_ID: 'KB1',
   METRIC_NAMESPACE: METRIC.namespace,
   METRIC_NAME: METRIC.name,

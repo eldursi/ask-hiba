@@ -135,7 +135,7 @@ export const handleFinalise = async (
 ): Promise<FinaliseResult> => {
   const dataSources = JSON.parse(required(INGESTION_ENV.DATA_SOURCES, env)) as Record<string, string>;
   const knowledgeBaseId = required(INGESTION_ENV.KNOWLEDGE_BASE_ID, env);
-  const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env));
+  const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.FRESHNESS_TABLE_NAME, env));
   const metric = {
     namespace: required(INGESTION_ENV.METRIC_NAMESPACE, env),
     name: required(INGESTION_ENV.METRIC_NAME, env),

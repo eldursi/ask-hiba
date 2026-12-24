@@ -2,7 +2,7 @@
 
 In order to keep the deployed system running in dev and in production, we follow the procedures below. When an alarm fires, we start at the [alarms page](RUNBOOK.md), which links here when a procedure is needed. Each deployment has 2 stacks, `AskHibaIngestionStack` (the sync) and `AskHibaRetrievalStack` (answering); the [AWS architecture](system/architecture.md#the-ingestion-and-retrieval-stacks) lists what each owns.
 
-The production account is deployed through the [deployment guide](deployer-guide.md). Production currently runs the legacy stacks `RagDocsStack`, `RagRetrievalStack` and `RagIngestionStack`, and [Rebuild the production stacks under the service name](deploy/rename-cutover.md) deletes them and deploys the `AskHiba` stacks. The production commands on this page name the `AskHiba` stacks and apply after that rebuild. To delete the `AskHiba` stacks, follow [Delete the production stacks](#delete-the-production-stacks).
+The production account is deployed through the [deployment guide](deployer-guide.md). The production commands on this page name the `AskHiba` stacks. To delete the `AskHiba` stacks, follow [Delete the production stacks](#delete-the-production-stacks).
 
 ## Before you run a command
 
@@ -119,11 +119,11 @@ Two audit fields explain an answer that used a fallback. The record shows the ra
 
 ## Spend stop
 
-The [Spend stop](glossary.md#spend-stop) is an item in the system state table ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Engaging or resetting it needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:DeleteItem` and `dynamodb:GetItem` on the system state table (CDK id `FreshnessTable`). Three controls stop spending, and none of them stops everything:
+The [Spend stop](glossary.md#spend-stop) is an item in `FreshnessTable` ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Engaging or resetting it needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:DeleteItem` and `dynamodb:GetItem` on `FreshnessTable`. Three controls stop spending, and none of them stops everything:
 
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|
-| Spend stop (system state table, `pk=spend-stop`) | Every `/query` before paid work | Ingestion (the sync, its embeddings and ingestion jobs) | `put-item` below, or the Budget watcher at 100 % of the monthly budget | `delete-item` below, by hand only | 429 `cost/spend-stop` |
+| Spend stop (`FreshnessTable`, `pk=spend-stop`) | Every `/query` before paid work | Ingestion (the sync, its embeddings and ingestion jobs) | `put-item` below, or the Budget watcher at 100 % of the monthly budget | `delete-item` below, by hand only | 429 `cost/spend-stop` |
 | Disable the sync schedules | New scheduled ImportSource runs (1 per source) | A run already in progress; answering | `update-schedule --state DISABLED` in [Stop the sync](#stop-the-sync) | The same command with `--state ENABLED` | Nothing at once; `index.stale: true` once the index passes `indexWarnAfterHours` |
 | Stop a run | One running ImportSource or IndexSource run | Its Knowledge Base ingestion job | `stop-execution` in [Stop the sync](#stop-the-sync) | Start a new run | As for the schedule |
 
@@ -133,17 +133,17 @@ On every question the cost guard reads the DynamoDB item with `pk=spend-stop`. T
 - Engaged: any other value, such as `true` or a string.
 
 ```bash
-# The system state table has the CDK id FreshnessTable, so the lookup matches that id.
-SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
+# The lookup matches the CDK id FreshnessTable.
+FRESHNESS_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
   --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
 # ENGAGE (stops /query spend - NOT ingestion, see below):
-aws dynamodb put-item --table-name "$SYSTEM_STATE_TABLE" \
+aws dynamodb put-item --table-name "$FRESHNESS_TABLE" \
   --item '{"pk":{"S":"spend-stop"},"engaged":{"BOOL":true},"engagedBy":{"S":"<you> - <reason>"}}'
 # RESET (resume):
-aws dynamodb delete-item --table-name "$SYSTEM_STATE_TABLE" --key '{"pk":{"S":"spend-stop"}}'
+aws dynamodb delete-item --table-name "$FRESHNESS_TABLE" --key '{"pk":{"S":"spend-stop"}}'
 # CHECK (is it engaged right now?) - `null` (`None` with text output) means NOT engaged, which is
 # also what a replaced table looks like. --consistent-read because the guard reads it that way.
-aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
+aws dynamodb get-item --table-name "$FRESHNESS_TABLE" \
   --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged.BOOL'
 ```
 
@@ -216,7 +216,7 @@ In order to limit the number of questions for the whole organisation each day, w
 |---|---|---|---|---|
 | `dailyCap` | Code default in the [configuration reference](deploy/configuration-reference.md#required-context-keys) | The code default | The value in `deployment/production.json` | Context `dailyCap` |
 
-- The counter is the item `pk=count#<YYYY-MM-DD>` in the system state table, with a 2-day `ttl`. The date is part of the key, so the counter starts again each day.
+- The counter is the item `pk=count#<YYYY-MM-DD>` in `FreshnessTable`, with a 2-day `ttl`. The date is part of the key, so the counter starts again each day.
 - All users share one hard ceiling, so one User can use all of it. We raise it only after we review the measured cost and the fairness.
 - The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains what counts against the cap. Over the cap, the API returns HTTP 429 `cost/over-cap`, and `ObservabilityCapReachedAlarm` fires on the first request over the cap ([the alarm](RUNBOOK.md#the-daily-question-cap-is-spent)).
 
@@ -292,14 +292,14 @@ To reset a whole source, we pause the sync, wait until no ImportSource or IndexS
 
 ## Start a sync by hand
 
-In order to bring the corpus up to date outside the schedule, start `ImportSource` for each source, which imports changed pages, queues an index request, runs `IndexSource` and updates `indexedAt`. To re-index content already in S3 without calling GitLab or Confluence, start a Knowledge Base ingestion job directly.
+In order to bring the corpus up to date outside the schedule, start `ImportSource` for each source, which imports changed pages, queues an index request, runs `IndexSource` and updates `indexedAt`. To re-index content already in S3 without calling GitLab or Confluence, start a Knowledge Base ingestion job directly. The [repo explorer](system/repo-explorer.html#sync) shows a sync step by step.
 
 | Command | Imports from the source? | Takes the source lock? | Moves the last complete sync? | Use it to |
 |---|---|---|---|---|
 | Start `ImportSource` | Yes | Yes | Yes: `IndexSource` records it | Bring the corpus up to date from the source |
 | `start-ingestion-job` | No: re-indexes what is already in S3 | No | No | Re-index existing S3 content |
 
-Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on the system state table. Running `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`.
+Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `FreshnessTable`. Running `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`.
 
 ### Full sync via ImportSource
 
@@ -331,9 +331,9 @@ Before starting a sync, set Region `eu-west-1` ([Before you run a command](#befo
    ```bash
    aws stepfunctions describe-execution --execution-arn "${INDEX_SM/:stateMachine:/:execution:}:gitlab-$RUN" \
      --query '[status,output]' --output text
-   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
+   FRESHNESS_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
      --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
-   aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
+   aws dynamodb get-item --table-name "$FRESHNESS_TABLE" \
      --key '{"pk":{"S":"source#gitlab"}}' --consistent-read --query 'Item.indexedAt.S' --output text
    ```
 
@@ -424,7 +424,7 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
 
 ## Source lock and manual syncs
 
-Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock, a record in the system state table that names its owner, an import run or an index run. The [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery) explains the lock, its expiries and its recovery.
+Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock, a record in `FreshnessTable` that names its owner, an import run or an index run. The [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery) explains the lock, its expiries and its recovery.
 
 - A run that finds the record held skips. It ends in the state `Skipped`, writes nothing and sends no email. To see which run owns the record, read the `lock#<source>` item.
 - A skipped source is normal while another run owns it, for example during a long first import. It is not a failure to retry, because that run finishes the work.
@@ -450,11 +450,11 @@ A run that ended without its release leaves its record, for example after a time
 - Never release a record by hand while its job runs. If a record must be released by hand, use a conditional delete that matches the observed `lockOwner`, after the owning execution ended and its job ended or was definitively refused.
 
 ```bash
-# Sets SYSTEM_STATE_TABLE if it is empty, so this block runs on its own.
-SYSTEM_STATE_TABLE="${SYSTEM_STATE_TABLE:-$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
+# Sets FRESHNESS_TABLE if it is empty, so this block runs on its own.
+FRESHNESS_TABLE="${FRESHNESS_TABLE:-$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
   --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)}"
 
-aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
+aws dynamodb get-item --table-name "$FRESHNESS_TABLE" \
   --key '{"pk":{"S":"lock#gitlab"}}' --consistent-read
 ```
 
@@ -497,21 +497,21 @@ When a resource is lost or must be replaced, a rollback does not fix it, and we 
 
 ### Recover a table
 
-In order to restore lost items from the system state table or `FeedbackTable`, use DynamoDB point-in-time recovery (PITR, enabled in production only). `ConversationTable` has no PITR.
+In order to restore lost items from `FreshnessTable` or `FeedbackTable`, use DynamoDB point-in-time recovery (PITR, enabled in production only). `ConversationTable` has no PITR.
 
 | Table | If you lost it |
 | --- | --- |
-| System state table (CDK id `FreshnessTable`) | PITR restores the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. |
+| `FreshnessTable` | PITR restores the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. |
 | `FeedbackTable` | PITR restores verdicts within its 35-day window (raw verdicts carry a 30-day TTL). |
 | `ConversationTable` | Open conversations restart; each item expires after 24 hours anyway. |
 
-!!! warning "Replacing the system state table silently disengages the Spend stop"
+!!! warning "Replacing `FreshnessTable` silently disengages the Spend stop"
 
-    A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces the system state table, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `true` ([Spend stop](#spend-stop)).
+    A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces `FreshnessTable`, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `true` ([Spend stop](#spend-stop)).
 
-Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime` on the source table, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on the system state table. The restore writes the data into the new table with the permissions of the AWS identity that starts it, so that identity also needs `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan` and `dynamodb:BatchWriteItem` on the restored table, and must keep them until the restore ends ([AWS docs: Using IAM with DynamoDB backup and restore](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/backuprestore_IAM.html)).
+Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime` on the source table, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on `FreshnessTable`. The restore writes the data into the new table with the permissions of the AWS identity that starts it, so that identity also needs `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan` and `dynamodb:BatchWriteItem` on the restored table, and must keep them until the restore ends ([AWS docs: Using IAM with DynamoDB backup and restore](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/backuprestore_IAM.html)).
 
-A restored table does not carry over the Time to Live (TTL), DynamoDB Streams or PITR settings of the source table ([AWS docs: Restoring a DynamoDB table to a point in time](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html)). On a restored system state table the daily counters no longer expire, and on a restored `FeedbackTable` the 30-day TTL of the verdicts and the stream that `FeedbackNotify` reads are both off until someone sets them again.
+A restored table does not carry over the Time to Live (TTL), DynamoDB Streams or PITR settings of the source table ([AWS docs: Restoring a DynamoDB table to a point in time](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html)). On a restored `FreshnessTable` the daily counters no longer expire, and on a restored `FeedbackTable` the 30-day TTL of the verdicts and the stream that `FeedbackNotify` reads are both off until someone sets them again.
 
 If a step gives a result that is not described here, stop and report the exact output.
 
@@ -546,7 +546,7 @@ If a step gives a result that is not described here, stop and report the exact o
 
    Expect `ACTIVE`.
 
-4. Stop and report in production before cutover. CloudFormation still points the stacks' Lambdas, Step Functions and `FeedbackNotify` stream at the original table name and ARN. Cutting the stacks over to a restored table (or copying items back and re-attaching `FeedbackTable`'s stream) has no tested procedure in this repository (unverified; tracked in [Release checks](release-checks.md#point-11-a-restore-and-re-index-drill)). Do not delete state files or stacks without an approved recovery plan.
+4. Stop and report in production before cutover. CloudFormation still points the stacks' Lambdas, Step Functions and `FeedbackNotify` stream at the original table name and ARN. Cutting the stacks over to a restored table (or copying items back and re-attaching `FeedbackTable`'s stream) has no tested procedure in this repository ([Release checks](release-checks.md#point-11-a-restore-and-re-index-drill)). Do not delete state files or stacks without an approved recovery plan.
 
 ### Replace the Knowledge Base in dev
 
@@ -586,7 +586,7 @@ The deletion removes some resources with each stack and retains others:
 | Stack | Deleted with the stack | Retained (`RETAIN`) |
 |---|---|---|
 | `AskHibaRetrievalStack` | The API, the query Lambda, the guardrails, the Pipe, the alarms and endpoint SSM parameters | `ConversationTable`, `FeedbackTable`, the log group `/ask-hiba/audit-retrieval`, and with `invocationLogging=on` the log group `/ask-hiba/bedrock-invocations` and its KMS key; the docs bucket with `docsSite=true` |
-| `AskHibaIngestionStack` | The sync machines, the schedules, the Lambdas, the queues, the `OpsAlerts` topic, the alarms and the log groups of the Lambdas | The corpus bucket, the system state table (CDK id `FreshnessTable`), the secrets `GitlabToken` and `ConfluenceToken`, the vector bucket, the vector index, the Knowledge Base with its data sources and its role |
+| `AskHibaIngestionStack` | The sync machines, the schedules, the Lambdas, the queues, the `OpsAlerts` topic, the alarms and the log groups of the Lambdas | The corpus bucket, `FreshnessTable`, the secrets `GitlabToken` and `ConfluenceToken`, the vector bucket, the vector index, the Knowledge Base with its data sources and its role |
 
 Retained resources keep costing money and keep their data, which includes personal data in the audit log and the feedback table ([Personal data and retention](system/data-flow-inventory.md)). Delete them by hand only when the Owner approves, because `RETAIN` is not a backup.
 
@@ -626,12 +626,12 @@ Retained resources keep costing money and keep their data, which includes person
    1. `aws bedrock-agent delete-data-source` for each data source, then `aws bedrock-agent delete-knowledge-base --knowledge-base-id <id>`.
    2. `aws s3vectors delete-index --vector-bucket-name <B> --index-name <I>`, then `aws s3vectors delete-vector-bucket --vector-bucket-name <B>`.
    3. The corpus bucket keeps old versions, so remove every object version and delete marker (the console action "Empty" does it), then `aws s3api delete-bucket`.
-   4. `aws dynamodb delete-table --table-name <name>` for the system state table (`FreshnessTable`), `FeedbackTable` and `ConversationTable`.
+   4. `aws dynamodb delete-table --table-name <name>` for `FreshnessTable`, `FeedbackTable` and `ConversationTable`.
    5. `aws secretsmanager delete-secret --secret-id <name> --recovery-window-in-days 7` for `GitlabToken` and `ConfluenceToken`.
    6. `aws logs delete-log-group --log-group-name /ask-hiba/audit-retrieval`, and the same for `/ask-hiba/bedrock-invocations` if it exists. Then `aws kms schedule-key-deletion --key-id <id> --pending-window-in-days 7` for the invocation log key.
    7. Delete the Knowledge Base role in IAM and the docs bucket if they exist.
 
-Leave the `CDKToolkit` stack, because every later deploy to the account needs it. Never delete a stack whose name does not start with `AskHiba`; the legacy `Rag` stacks go only through [Rebuild the production stacks under the service name](deploy/rename-cutover.md).
+Leave the `CDKToolkit` stack, because every later deploy to the account needs it. Never delete a stack whose name does not start with `AskHiba`; a production deployment under another name goes only through [Rebuild the production stacks under the service name](deploy/rename-cutover.md).
 
 ## Review the Non-answer check
 

@@ -1,6 +1,6 @@
 // CostControlConstruct: the money backstop (cost layer 3). The MONTHLY AWS Budget at 100%
 // ACTUAL publishes to an SNS topic; a Budget watcher Lambda engages the Spend stop (a DynamoDB item
-// in the system state table). The daily budget, the monthly 50/80% ACTUAL and 100% FORECASTED notifications
+// in the FreshnessTable). The daily budget, the monthly 50/80% ACTUAL and 100% FORECASTED notifications
 // and a Cost Anomaly Detection subscription only alert the ops topic. The real-time question
 // cap and the Spend stop check live in the DynamoCostGuard implementation: Budgets data updates up to 3
 // times a day, so this construct is a backstop, not a real-time limit.
@@ -36,7 +36,7 @@ import { scopedName } from '../deployment-name.js';
 const ENTRY = join(dirname(fileURLToPath(import.meta.url)), '..', 'lambdas', 'budget-watcher', 'index.ts');
 
 interface CostControlConstructProps {
-  readonly systemStateTable: ITable;
+  readonly freshnessTable: ITable;
   // Daily cost alert (USD, context `dailyBudgetUsd`). Alert only: it never trips the Spend stop.
   readonly dailyBudgetUsd?: number;
   // Monthly cost ceiling (USD, context `monthlyBudgetUsd`). 100% ACTUAL trips the Spend stop.
@@ -78,7 +78,7 @@ export class CostControlConstruct extends Construct {
       bundling: { externalModules: [] }, // bundle the pinned DynamoDB SDK
       logGroup: watcherLogs,
       environment: {
-        SYSTEM_STATE_TABLE_NAME: props.systemStateTable.tableName,
+        FRESHNESS_TABLE_NAME: props.freshnessTable.tableName,
         // The Budget watcher VALIDATES before engaging: the delivery must arrive from this topic and carry
         // an AWS Budgets notification naming this account. Conditioning the topic policy narrows
         // who can deliver; this is the check that decides whether to trip, and it is the half that
@@ -90,7 +90,7 @@ export class CostControlConstruct extends Construct {
     watcher.addToRolePolicy(
       new PolicyStatement({
         actions: ['dynamodb:PutItem'],
-        resources: [props.systemStateTable.tableArn],
+        resources: [props.freshnessTable.tableArn],
         conditions: leadingKeysCondition([SPEND_STOP_KEY]),
       }),
     );

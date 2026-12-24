@@ -37,7 +37,7 @@ const run = async (event: CleanupEvent, context: LambdaCall, env: Env) => {
   const clock = (): Date => new Date();
   const bucket = required(INGESTION_ENV.S3_BUCKET, env);
   const s3 = s3Client();
-  const lock = new DynamoSourceLock(dynamoDocumentClient(), required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env));
+  const lock = new DynamoSourceLock(dynamoDocumentClient(), required(INGESTION_ENV.FRESHNESS_TABLE_NAME, env));
 
   const ownerCheck = (): Promise<void> => assertOwner(lock, source, owner, clock);
 

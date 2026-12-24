@@ -73,7 +73,7 @@ interface QueryApiConstructProps {
   // The source profiles that modelArn and nonAnswerCheckModelArn were copied from. Invoking an
   // application profile also needs bedrock:InvokeModel on its source.
   readonly modelSourceArns: readonly string[];
-  readonly systemStateTable: ITable;
+  readonly freshnessTable: ITable;
   readonly freshnessSources: readonly string[];
   // /feedback verdict store (harvested into the evaluation set).
   readonly feedbackTable: ITable;
@@ -97,7 +97,7 @@ export class QueryApiConstruct extends Construct {
 
   constructor(scope: Construct, id: string, props: QueryApiConstructProps) {
     super(scope, id);
-    const { systemStateTable, freshnessSources, vectorIndexArn, embeddingModelArn, settings } = props;
+    const { freshnessTable, freshnessSources, vectorIndexArn, embeddingModelArn, settings } = props;
 
     // Both guardrails, in this construct's scope so their logical IDs stay (infra/constructs/query-guardrails.ts).
     const guardrails = createQueryGuardrails(this, settings);
@@ -129,7 +129,7 @@ export class QueryApiConstruct extends Construct {
       },
       logGroup: opsLogGroup(this, 'QueryFnLogs'), // bounded retention
       environment: toQueryLambdaEnv(settings, {
-        systemStateTableName: systemStateTable.tableName,
+        freshnessTableName: freshnessTable.tableName,
         freshnessRequiredSources: freshnessSources,
         feedbackTableName: props.feedbackTable.tableName,
         conversationTableName: props.conversationTable.tableName,
@@ -151,7 +151,7 @@ export class QueryApiConstruct extends Construct {
       queryFn.addToRolePolicy(
         new PolicyStatement({
           actions,
-          resources: [systemStateTable.tableArn],
+          resources: [freshnessTable.tableArn],
           conditions: leadingKeysCondition(keys, 'StringLike'),
         }),
       );

@@ -79,7 +79,7 @@ export const handleAcceptance = async (
   clients: AcceptClients,
 ): Promise<unknown> => {
   const dataSources = JSON.parse(required(INGESTION_ENV.DATA_SOURCES, env)) as Record<string, string>;
-  const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env), {
+  const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.FRESHNESS_TABLE_NAME, env), {
     importSeconds: requiredInt(INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS, env),
     indexSeconds: requiredInt(INGESTION_ENV.INDEX_OWNERSHIP_SECONDS, env),
     drainSeconds: requiredInt(INGESTION_ENV.DRAIN_SECONDS, env),

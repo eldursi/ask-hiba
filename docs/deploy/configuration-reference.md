@@ -101,12 +101,12 @@ The concurrency is also the importer's reserved Lambda concurrency. Therefore th
 
 `ImportSource` starts one child execution per project or space (`concurrency` at a time), looping 15-minute importer calls with no call cap until the 12-hour machine timeout or the 25,000-event history limit. The limits are in [Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs). Only changed documents are read, and saved progress in each scope's state file survives a timeout ([How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends)). When `ImportSource` times out, the source stays locked for about 12 h 46 min and the schedules run at 03:00 and 12:00 UTC, so a first import loses about 1 day per timeout. To resume sooner than the next scheduled run, start `ImportSource` by hand once per source, as [Run the first sync](hand-over.md#run-the-first-sync) shows.
 
-??? example "What happens when an importer call times out"
+??? example "What happens when an importer call fails or times out"
 
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 30}}}%%
     flowchart TD
-      T1["An importer call times out"] --> T2["The run for the project or space<br/>returns unsafe writes (ReturnUnsafeWrites)"]
+      T1["An importer call times out, ends in a task error<br/>or returns an unknown answer"] --> T2["The run for the project or space<br/>returns unsafe writes (ReturnUnsafeWrites)"]
       T2 --> CL["ImportSafe? sees unsafe,<br/>cleanup does not run"]
       CL --> T3["ImportSource marks the lock as draining,<br/>waits 960 s and releases"]
       T3 --> T4["One email, ImportFailed,<br/>no index request"]
@@ -161,7 +161,7 @@ The production deploy job sets `env` itself; the other keys below apply to code 
 | `nonAnswerCheck` | `on` (default) or `off`: whether the Non-answer check runs. |
 | `rerankCandidates`, `passagesToModel` | The Rerank sizes, which apply only with a reranker (see the code defaults above). |
 | `evalSchedule` | An EventBridge schedule expression, for example `rate(1 day)`, for a scheduled Evaluation run through `/query`. Each run asks every evaluation case, so it can spend the whole Daily question cap. Unset means no schedule. |
-| `invocationLogging` | `on` or `off`: Bedrock model invocation logging. Only a dev deploy sets it. |
+| `invocationLogging` | `on` or `off`: Bedrock model invocation logging. Off by default. A dev deploy can turn it on by adding `--context invocationLogging=on` to `$CTX`; the production file has no such key, so production never turns it on. |
 | `deploymentName` | A dev branch copy. A suffix of at most 16 characters (lower case letters, digits, single hyphens; a hash is added when the name changes) that every fixed physical name gets, as [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists. `./scripts/deploy-dev.sh` sets it from the git branch. Unset, every name stays as it is. The production deploy never sets it, and the production templates do not change. |
 | `sourceMock`, `sourceMockLatencyMs`, `sourceMockRetryAfterSeconds`, `sourceMockSlowGitlab` | The dev source mock. |
 
@@ -188,11 +188,11 @@ The query function reads 26 environment variables that the retrieval stack write
 
 | Reader | Variables |
 |---|---|
-| Budget watcher | `SYSTEM_STATE_TABLE_NAME`, `BUDGET_TOPIC_ARN`, `EXPECTED_ACCOUNT_ID` |
-| GitLab importer | `S3_BUCKET`, `GITLAB_BASE_URL`, `GITLAB_TOKEN_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY` |
-| Confluence importer | `S3_BUCKET`, `CONFLUENCE_BASE_URL`, `CONFLUENCE_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY` |
-| Cleanup function | `SOURCE_NAME`, `S3_BUCKET`, `SYSTEM_STATE_TABLE_NAME` |
-| Index acceptance and finalisation functions | `DATA_SOURCES`, `SYSTEM_STATE_TABLE_NAME`, `KNOWLEDGE_BASE_ID`, `IMPORT_OWNERSHIP_SECONDS`, `INDEX_OWNERSHIP_SECONDS`, `DRAIN_SECONDS`, `METRIC_NAMESPACE`, `METRIC_NAME` |
+| Budget watcher | `FRESHNESS_TABLE_NAME`, `BUDGET_TOPIC_ARN`, `EXPECTED_ACCOUNT_ID` |
+| GitLab importer | `S3_BUCKET`, `GITLAB_BASE_URL`, `GITLAB_TOKEN_SECRET_ARN`, `SOURCE_NAME`, `FRESHNESS_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY` |
+| Confluence importer | `S3_BUCKET`, `CONFLUENCE_BASE_URL`, `CONFLUENCE_SECRET_ARN`, `SOURCE_NAME`, `FRESHNESS_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY` |
+| Cleanup function | `SOURCE_NAME`, `S3_BUCKET`, `FRESHNESS_TABLE_NAME` |
+| Index acceptance and finalisation functions | `DATA_SOURCES`, `FRESHNESS_TABLE_NAME`, `KNOWLEDGE_BASE_ID`, `IMPORT_OWNERSHIP_SECONDS`, `INDEX_OWNERSHIP_SECONDS`, `DRAIN_SECONDS`, `METRIC_NAMESPACE`, `METRIC_NAME` |
 | Queue consumer | `STATE_MACHINE_ARN` |
 | Scheduled evaluation runner | `ASK_HIBA_BASE_URL`, `AUDIT_LOG_GROUP` |
 | `scripts/deploy-dev.sh` | `AWS_PROFILE`, `REGION`, `MODEL_ARN`, `MODEL_PROFILE_ID`, `EMBEDDING_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `EXPECTED_ACCOUNT_ID`, `OPS_ALERT_EMAIL`, `ANOMALY_MONITOR_ARN`, `ORGANIZATION_MANAGEMENT_ACCOUNT`, `CHECKS_SKIP_MODEL_PROBE`, `DEPLOY_STACKS`, `DEPLOYMENT_NAME` |

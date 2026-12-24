@@ -37,7 +37,7 @@ const recordingClient = {
 
 // The env of compose.test.ts, reduced to what building the generation needs.
 const ENV = {
-  SYSTEM_STATE_TABLE_NAME: 'system-state',
+  FRESHNESS_TABLE_NAME: 'freshness',
   FEEDBACK_TABLE_NAME: 'feedback',
   CONVERSATION_TABLE_NAME: 'conversations',
   INDEX_WARN_AFTER_HOURS: '48',

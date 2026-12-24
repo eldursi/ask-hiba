@@ -165,7 +165,7 @@ In order to stop paying for a copy whose branch is merged or abandoned, tear dow
 
 ## When a deploy fails on an export in use
 
-In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read; an example is the system state table (CDK id `FreshnessTable`) after a key change. The full message is:
+In order to recover a dev account from a failed deploy, we delete the answering stack and deploy both stacks again. A deploy that replaces a resource of the ingestion stack fails with `Cannot update export ... in use by AskHibaRetrievalStack` when the answering stack still reads that resource. An export is a value that one CloudFormation stack publishes for another stack to read; an example is `FreshnessTable` after a key change. The full message is:
 
 ```text
 Cannot update export AskHibaIngestionStack:ExportsOutputRef<name> as it is in use by AskHibaRetrievalStack
@@ -175,12 +175,12 @@ CloudFormation refuses the change and rolls `AskHibaIngestionStack` back, so not
 
 The recovery below is for dev only. In the production account, stop and report, as the [deployment guide](deployer-guide.md) describes.
 
-1. Check the Spend stop, the stop that makes HIBA block every question when spend is too high. A replaced system state table starts without it.
+1. Check the Spend stop, the stop that makes HIBA block every question when spend is too high. A replaced `FreshnessTable` starts without it.
 
    ```bash
-   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
+   FRESHNESS_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
      --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
-   aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" --key '{"pk":{"S":"spend-stop"}}'
+   aws dynamodb get-item --table-name "$FRESHNESS_TABLE" --key '{"pk":{"S":"spend-stop"}}'
    ```
 
    The get-item command prints nothing when no Spend stop is set. If it prints an engaged item, set the Spend stop again after step 3, as "Spend stop" in the [operations procedures](operations.md#spend-stop) describes.
@@ -293,7 +293,7 @@ Any other result means a real fault, and these are the common ones:
 
 To run the Bruno collection, set `baseUrl` in `bruno/ask-hiba/environments/dev.bru` to the printed `$ASK_HIBA_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
 
-Against the sample corpus, every request passes. Against the dev source mock, all requests pass except `Query - grounded question` and `Query - identifier`, which ask about sample-corpus pages and are expected to fail.
+Against the sample corpus, every request passes. Against the dev source mock, all requests pass except `Query - grounded question`, which asks about a sample-corpus page and is expected to fail. `Query - identifier` asserts only status 200, so it passes with an answer or a refusal.
 
 ### Run a sync
 
@@ -345,7 +345,7 @@ Each question the wizard sends uses one unit of the daily question cap that the 
 | --- | --- | --- |
 | 1 | Checks who you are signed in as and finds the API address (the output of the retrieval stack of your copy whose key starts with `QueryApiEndpoint`). | You are in account `EXPECTED_ACCOUNT_ID`, and the API address exists. |
 | 2 | Runs `pnpm run quick-check` against the API address, as in the [quick check](#quick-check): a grounded question, a question the docs cannot answer, an empty request and 1 thumbs-up feedback. | The quick check exits 0. The wizard shows its lines, and `refused: true` with 0 citations is the expected result for the question the docs cannot answer. |
-| 3 | Sends one question twice. It reads the daily counter in the system state table after each call. | Both calls got HTTP 200, and the counter moved as the code defines. The API does not remove duplicates: each call spends 1 question, even for the same question. |
+| 3 | Sends one question twice. It reads the daily counter in `FreshnessTable` after each call. | Both calls got HTTP 200, and the counter moved as the code defines. The API does not remove duplicates: each call spends 1 question, even for the same question. |
 | 4 | Reads the audit log (`/ask-hiba/audit-retrieval`, with your suffix, the record kept of every question) for the 2 questions of stage 3. | Both records exist. It shows each record's `traceId`, `citedUris` and a short summary of `retrievedSources` (the passages the search found). |
 | 5 | Lists every alarm whose name starts with `AskHiba`, with its state; this includes the alarms of other copies. | The alarms exist. The table shows which alarms fire (`ALARM`). The [alarm runbook](RUNBOOK.md) says what each alarm means. |
 | 6 | Optional, asks y/N first. Starts 1 ImportSource run for GitLab and checks it every 10 seconds for up to 3 minutes. | ImportSource ended `SUCCEEDED`. The wizard prints the list of states the run went through. On a failure it also prints the error. |

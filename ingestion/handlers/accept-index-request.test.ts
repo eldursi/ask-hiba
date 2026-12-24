@@ -382,7 +382,7 @@ describe('inspections', () => {
 // CONTROL_RETRY retries; Step Functions matches the error NAME.
 const ENV = {
   DATA_SOURCES: JSON.stringify(DATA_SOURCES),
-  SYSTEM_STATE_TABLE_NAME: 'control',
+  FRESHNESS_TABLE_NAME: 'control',
   KNOWLEDGE_BASE_ID: 'KB1',
   IMPORT_OWNERSHIP_SECONDS: '45000',
   INDEX_OWNERSHIP_SECONDS: '86400',

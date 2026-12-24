@@ -1,6 +1,6 @@
 // Budget watcher Lambda (cost layer 3). Subscribed to the AWS Budgets SNS topic; when the
 // MONTHLY cost budget reaches 100% ACTUAL it engages the Spend stop by writing the Spend stop item
-// in the system state table (pk=SPEND_STOP_KEY, engaged=true). DynamoCostGuard's strongly consistent GetItem
+// in the FreshnessTable (pk=SPEND_STOP_KEY, engaged=true). DynamoCostGuard's strongly consistent GetItem
 // on that item then blocks every later answer.
 //
 // It validates the message before it engages. The topic policy narrows who can deliver; this check
@@ -158,7 +158,7 @@ export const handler = async (event: unknown): Promise<void> => {
     doc,
     {
       spendStop: {
-        tableName: requiredEnv('SYSTEM_STATE_TABLE_NAME'),
+        tableName: requiredEnv('FRESHNESS_TABLE_NAME'),
         nowIso: new Date().toISOString(),
       },
       expected: { topicArn: requiredEnv('BUDGET_TOPIC_ARN'), accountId: requiredEnv('EXPECTED_ACCOUNT_ID') },

@@ -85,13 +85,13 @@ export const createProductionApp = (env: NodeJS.ProcessEnv = process.env): Produ
     ),
     costGuard: new DynamoCostGuard(
       docClient,
-      { tableName: settings.systemStateTableName, dailyCap: settings.dailyCap },
+      { tableName: settings.freshnessTableName, dailyCap: settings.dailyCap },
       dynamoReadClient,
     ),
     // The sources whose index age each response reports. None (the dev default) leaves the age
     // unknown: every response says `updatedAt: null` and `stale: true`.
     freshnessCheck: new DynamoFreshnessCheck(dynamoReadClient, {
-      tableName: settings.systemStateTableName,
+      tableName: settings.freshnessTableName,
       requiredSources: settings.freshnessRequiredSources,
       indexWarnAfterHours: settings.indexWarnAfterHours,
     }),

@@ -40,7 +40,7 @@ const stack = new Stack(testApp(), 'SyncMachinesTest', { env: { account: '111111
 new ImportSource(stack, 'ImportSource', {
   topic: new Topic(stack, 'Ops'),
   requestQueue: new Queue(stack, 'Requests'),
-  systemStateTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
+  freshnessTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
   acceptFn: LambdaFunction.fromFunctionArn(stack, 'Accept', ACCEPT),
   sources: SOURCES.map((source) => ({
     source,

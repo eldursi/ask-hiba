@@ -72,7 +72,7 @@ afterEach(() => {
 const GITLAB_ENV = {
   S3_BUCKET: 'corpus',
   SOURCE_NAME: 'gitlab',
-  SYSTEM_STATE_TABLE_NAME: 'control',
+  FRESHNESS_TABLE_NAME: 'control',
   REQUESTS_PER_MINUTE: '200',
   CONCURRENCY: '4',
   GITLAB_TOKEN_SECRET_ARN: 'arn:secret:gitlab',
@@ -81,7 +81,7 @@ const GITLAB_ENV = {
 const CONFLUENCE_ENV = {
   S3_BUCKET: 'corpus',
   SOURCE_NAME: 'confluence',
-  SYSTEM_STATE_TABLE_NAME: 'control',
+  FRESHNESS_TABLE_NAME: 'control',
   REQUESTS_PER_MINUTE: '300',
   CONCURRENCY: '4',
   CONFLUENCE_SECRET_ARN: 'arn:secret:confluence',
@@ -154,7 +154,7 @@ const corpusKeys = (s3: FakeS3): string[] =>
 const ENV_NAMES = [
   'S3_BUCKET',
   'SOURCE_NAME',
-  'SYSTEM_STATE_TABLE_NAME',
+  'FRESHNESS_TABLE_NAME',
   'REQUESTS_PER_MINUTE',
   'CONCURRENCY',
   'GITLAB_TOKEN_SECRET_ARN',
@@ -263,7 +263,7 @@ describe('the allowlist is read at the start and decides the scope', () => {
 });
 
 describe('the environment reaches the handler as an argument', () => {
-  it.each(['S3_BUCKET', 'SOURCE_NAME', 'SYSTEM_STATE_TABLE_NAME', 'REQUESTS_PER_MINUTE', 'GITLAB_TOKEN_SECRET_ARN'])(
+  it.each(['S3_BUCKET', 'SOURCE_NAME', 'FRESHNESS_TABLE_NAME', 'REQUESTS_PER_MINUTE', 'GITLAB_TOKEN_SECRET_ARN'])(
     'a missing %s fails the call with its name, before the secret is read',
     async (name) => {
       const w = gitlabWorld();
@@ -480,7 +480,7 @@ describe('3 projects, 2 runs through the handler entry point', () => {
     ).toEqual(states);
   });
 
-  it('every S3 request, state and corpus, goes to S3_BUCKET; every control read goes to SYSTEM_STATE_TABLE_NAME', async () => {
+  it('every S3 request, state and corpus, goes to S3_BUCKET; every control read goes to FRESHNESS_TABLE_NAME', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const w = gitlabWorld();
     const buckets = new Set<unknown>();

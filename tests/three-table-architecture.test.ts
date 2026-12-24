@@ -8,7 +8,7 @@ describe('the three-table architecture', () => {
     confluenceSpaces: 'ENG',
   });
 
-  it('has 1 system-state table in ingestion and 2 tables in retrieval', () => {
+  it('has 1 FreshnessTable in ingestion and 2 tables in retrieval', () => {
     const state = ingestionTemplate.findResources('AWS::DynamoDB::Table');
     expect(Object.keys(state)).toHaveLength(1);
     expect(Object.values(state)[0]!.Properties).toMatchObject({
@@ -18,10 +18,10 @@ describe('the three-table architecture', () => {
     });
     retrievalTemplate.resourceCountIs('AWS::DynamoDB::Table', 2);
     const env = queryLambdaEnv(retrievalTemplate);
-    expect(env.SYSTEM_STATE_TABLE_NAME).toBeDefined();
+    expect(env.FRESHNESS_TABLE_NAME).toBeDefined();
   });
 
-  it('restricts every system-state action by key and grants feedback only PutItem', () => {
+  it('restricts every FreshnessTable action by key and grants feedback only PutItem', () => {
     const statements = [...policyStatements(ingestionTemplate), ...policyStatements(retrievalTemplate)];
     const state = statements.filter((s) => JSON.stringify(s.Resource).includes('FreshnessTable'));
     expect(state.length).toBeGreaterThan(5);

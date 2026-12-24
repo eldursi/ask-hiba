@@ -98,7 +98,7 @@ describe('the cleanup function allowlist', () => {
     const run = coldStart(bundleDir(cleanup), 'allowed-projects.json', null, {
       SOURCE_NAME: 'gitlab',
       S3_BUCKET: 'b',
-      SYSTEM_STATE_TABLE_NAME: 't',
+      FRESHNESS_TABLE_NAME: 't',
     });
     expect(run.out).toContain('ConfigError');
     expect(run.out).toContain('allowed-projects.json');

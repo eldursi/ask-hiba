@@ -12,7 +12,7 @@ import {
 } from './query-settings.js';
 
 const RESOURCES: QueryResources = {
-  systemStateTableName: 'system-state',
+  freshnessTableName: 'freshness',
   freshnessRequiredSources: ['gitlab', 'confluence'],
   feedbackTableName: 'feedback',
   conversationTableName: 'conversations',
@@ -170,7 +170,7 @@ describe('query settings: 1 row per setting', () => {
   it('names a missing required variable at cold start', () => {
     const env = envOf(parseQueryContext(contextOf({})));
     for (const name of [
-      'SYSTEM_STATE_TABLE_NAME',
+      'FRESHNESS_TABLE_NAME',
       'DAILY_CAP',
       'INDEX_WARN_AFTER_HOURS',
       'CONVERSATION_WINDOW_TURNS',

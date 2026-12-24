@@ -190,8 +190,8 @@ const row = <T, const R extends Omit<Row<T>, 'codec'>>(codec: Codec<T>, rest: R)
 
 // In env order: toQueryLambdaEnv writes the variables in this order.
 export const QUERY_SETTINGS = {
-  systemStateTableName: row(text, {
-    env: 'SYSTEM_STATE_TABLE_NAME',
+  freshnessTableName: row(text, {
+    env: 'FRESHNESS_TABLE_NAME',
     presence: 'required',
     readBy: 'DynamoCostGuard, DynamoFreshnessCheck',
   }),
