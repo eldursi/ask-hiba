@@ -1,5 +1,5 @@
 // InvocationLoggingConstruct (Generative AI Lens GENOPS02-BP02): turns on Amazon Bedrock model
-// invocation logging to 1 CloudWatch log group. Owner decision: the invocation log stays.
+// invocation logging to 1 CloudWatch log group.
 //
 // The setting is 1 per account and Region: it also logs other workloads' Bedrock calls there, and it
 // replaces any configuration that exists. So the stack sets it only with context `invocationLogging=on`.

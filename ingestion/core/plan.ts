@@ -1,8 +1,9 @@
 // The planner rules of the scope run (numbered 1 to 11) and the write order of 1 document.
 // Pure: plain data in, plain data out, no I/O. Imports no source file. There is no
 // size cap on a body. The scope run calls these functions in this order:
-// `plan` on the listing, then per ref `read`, then `classify` + `operationsFor` + `recordChange`, or
-// `countFailure` for an unread result, and at the end `finish`.
+// `plan` on the listing, then per ref `read`, then `planReadResult` (it calls `classify` and `operationsFor`,
+// or `countFailure` for an unread result), then `settleReadResult` once the corpus operations succeed
+// (it calls `recordChange` or `countFailure`), and at the end `finish`.
 //
 // The planner rules:
 // 1. A key is removed only when a finished listing proves it is gone; a paused or failed listing removes nothing.

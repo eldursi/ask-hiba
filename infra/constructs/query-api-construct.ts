@@ -20,7 +20,7 @@ import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import { StringParameter, ParameterTier } from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
-import { LAST_COMPLETE_SYNC_PK_PREFIX, SPEND_STOP_KEY } from '../../contracts/runtime-constants.js';
+import { COUNT_PK_PREFIX, LAST_COMPLETE_SYNC_PK_PREFIX, SPEND_STOP_KEY } from '../../contracts/runtime-constants.js';
 import { SESSION_HEADER } from '../../contracts/http-headers.js';
 import { dirname, join } from 'node:path';
 import { opsLogGroup } from './log-retention.js';
@@ -145,7 +145,7 @@ export class QueryApiConstruct extends Construct {
     for (const [actions, keys] of [
       [['dynamodb:BatchGetItem'], freshnessSources.map((source) => `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`)],
       [['dynamodb:GetItem'], [SPEND_STOP_KEY]],
-      [['dynamodb:UpdateItem'], ['count#*']],
+      [['dynamodb:UpdateItem'], [`${COUNT_PK_PREFIX}*`]],
     ]) {
       if (keys.length === 0) continue;
       queryFn.addToRolePolicy(
@@ -282,7 +282,7 @@ export class QueryApiConstruct extends Construct {
     // There is no request validator: the Lambda owns validation and the error contract.
     // allowTestInvoke false: no Lambda permission for the API Gateway console's test button, on both methods.
     queryResource.addMethod('POST', new LambdaIntegration(queryFn, { allowTestInvoke: false }), {
-      authorizationType: AuthorizationType.NONE, // public by owner decision
+      authorizationType: AuthorizationType.NONE, // public: API authentication is deferred (ADR-0020)
     });
     // POST /feedback: same Lambda (entry.ts dispatches by resource path). Records an up or down
     // verdict on an answer (by traceId). A feedback failure cannot affect a query.

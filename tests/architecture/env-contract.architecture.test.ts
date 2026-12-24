@@ -4,7 +4,7 @@
 // optional variable changes behaviour silently, so the guards below name each one.
 import { describe, it, expect } from 'vitest';
 import { IMPORT_LOCK, INDEX_LOCK, SYNC_TIMING } from '../../infra/constructs/sync-timing.js';
-import { QUERY_ENV_NAMES } from '../../contracts/query-settings.js';
+import { QUERY_SETTINGS } from '../../contracts/query-settings.js';
 import { createProductionApp } from '../../src/compose.js';
 import {
   PRODUCTION_CONTEXT,
@@ -122,7 +122,9 @@ describe('architecture: the deployed ownership expiries are IMPORT_LOCK and INDE
 
 // Two directions: every contract key is deployable, and compose reads nothing unlisted.
 describe('architecture: the query Lambda env contract file', () => {
-  const CONTRACT_KEYS = [...QUERY_ENV_NAMES].sort();
+  const CONTRACT_KEYS: string[] = Object.values(QUERY_SETTINGS)
+    .flatMap((row) => ('env' in row ? [row.env] : []))
+    .sort();
   it('the synthesised env keys, across the deploy modes, equal the contract keys', () => {
     const everyOptionOn = {
       rerankerModelArn: 'arn:aws:bedrock:eu-central-1::foundation-model/test-reranker',

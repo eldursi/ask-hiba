@@ -3,14 +3,8 @@
 // region. Synth stays AWS-free: the deploy tooling resolves profiles through a resolver interface, and
 // these tests drive the check with a fake one.
 import { describe, expect, it } from 'vitest';
-import { EU_INFERENCE_REGIONS } from './config.js';
-import {
-  checkModelRegion,
-  EU_GUARDRAIL_PROFILE_ID,
-  guardrailProfileArn,
-  parseGetInferenceProfile,
-  type InferenceProfileResolver,
-} from './model-region-check.js';
+import { EU_GUARDRAIL_PROFILE_ID, EU_INFERENCE_REGIONS, guardrailProfileArn } from './config.js';
+import { checkModelRegion, parseGetInferenceProfile, type InferenceProfileResolver } from './model-region-check.js';
 
 const ACCOUNT = '111122223333';
 const EU_PROFILE = `arn:aws:bedrock:eu-west-1:${ACCOUNT}:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0`;

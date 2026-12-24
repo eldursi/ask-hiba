@@ -1,8 +1,7 @@
 // The state store: 1 JSON state file per scope, written under an ETag chain. A write with a stale
-// ETag is a `StateConflict`, which the scope run turns into `ScopeOwned`.
+// ETag throws the S3 refusal, which the scope run turns into `ScopeOwned`.
 import { S3ServiceException } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { StateConflict } from '../core/errors.js';
 import { StateStore } from './state-store.js';
 import { conditionalConflict, FakeS3, md5Etag, preconditionFailed } from '../tests/support/fake-s3.js';
 
@@ -28,20 +27,19 @@ describe('StateStore read and write', () => {
     expect(await store.read('gitlab', 'g/p')).toEqual({ body: '{"a":1}', etag });
   });
 
-  it('a write with a stale ETag raises StateConflict and the newer body stays', async () => {
+  it('a write with a stale ETag is refused with a 412 and the newer body stays', async () => {
     const { store } = fresh();
     const first = await store.write('gitlab', 'g/p', 'first', null);
     await store.write('gitlab', 'g/p', 'newer', first);
     const conflict = await store.write('gitlab', 'g/p', 'stale', first).catch((e: unknown) => e);
-    expect(conflict).toBeInstanceOf(StateConflict);
-    expect(conflict).toMatchObject({ name: 'StateConflict', source: 'gitlab', scope: 'g/p' });
+    expect(conflict).toMatchObject({ name: 'PreconditionFailed' });
     expect((await store.read('gitlab', 'g/p')).body).toBe('newer');
   });
 
   it('2 creators cannot both write a new state file: the second null-ETag write is refused', async () => {
     const { store } = fresh();
     await store.write('gitlab', 'g/p', 'first', null);
-    await expect(store.write('gitlab', 'g/p', 'second', null)).rejects.toBeInstanceOf(StateConflict);
+    await expect(store.write('gitlab', 'g/p', 'second', null)).rejects.toMatchObject({ name: 'PreconditionFailed' });
     expect((await store.read('gitlab', 'g/p')).body).toBe('first');
   });
 
@@ -55,13 +53,13 @@ describe('StateStore read and write', () => {
     ]);
   });
 
-  it('a 412, a 409 and a missing file under If-Match are all StateConflict', async () => {
+  it('a 412, a 409 and a missing file under If-Match are refused as the S3 error', async () => {
     for (const error of [preconditionFailed(), conditionalConflict()]) {
       const { s3, store } = fresh();
       s3.failNextWrite = error;
-      await expect(store.write('gitlab', 'p', 'x', null)).rejects.toBeInstanceOf(StateConflict);
+      await expect(store.write('gitlab', 'p', 'x', null)).rejects.toBe(error);
     }
-    await expect(fresh().store.write('gitlab', 'p', 'x', '"e"')).rejects.toBeInstanceOf(StateConflict);
+    await expect(fresh().store.write('gitlab', 'p', 'x', '"e"')).rejects.toMatchObject({ name: 'NoSuchKey' });
   });
 
   it('any other S3 error passes through unchanged', async () => {

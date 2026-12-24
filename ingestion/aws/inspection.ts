@@ -7,13 +7,15 @@ import {
   type IngestionJobSummary,
 } from '@aws-sdk/client-bedrock-agent';
 import { DescribeExecutionCommand } from '@aws-sdk/client-sfn';
+import { ENDED_JOB_STATUSES } from '../../contracts/runtime-constants.js';
 import { errorMessage } from '../core/errors.js';
 import { EXECUTION_MISSING, InspectionFailed } from '../core/source-record.js';
 import type { SendClient } from './send-client.js';
 import { isAwsCallError } from './transient.js';
 
 const ACTIVE_JOB_STATUSES: ReadonlySet<string> = new Set(['STARTING', 'IN_PROGRESS', 'STOPPING']);
-export const ENDED_JOB_STATUSES: ReadonlySet<string> = new Set(['COMPLETE', 'FAILED', 'STOPPED']);
+const ENDED_JOB_STATUS_SET: ReadonlySet<string> = new Set(ENDED_JOB_STATUSES);
+export const isEndedJobStatus = (status: string): boolean => ENDED_JOB_STATUS_SET.has(status);
 
 const nameOf = (error: unknown): unknown =>
   typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
@@ -55,7 +57,7 @@ export const bedrockHasActiveJob = async (
         const response = (await bedrock.send(
           new GetIngestionJobCommand({ knowledgeBaseId, dataSourceId, ingestionJobId: jobId }),
         )) as { ingestionJob: { status: string } };
-        return !ENDED_JOB_STATUSES.has(response.ingestionJob.status);
+        return !isEndedJobStatus(response.ingestionJob.status);
       } catch (error) {
         if (nameOf(error) !== 'ResourceNotFoundException') throw error;
       }

@@ -6,6 +6,7 @@
 // - Citation recall: an answerable case passes when the answer cites its expected source (`citesSource`, the 1 copy
 //   of the rule, in `live-runner.mjs`).
 // - Refusal correctness: a `shouldRefuse` case passes when /query refused it.
+// `live-runner.mjs` applies the same rule and pass marks to the live run, without the judges: change both together.
 // - AgentCore judges (optional, `agentcore-judges.ts`): per answered case, a Faithfulness score of 0.75 or lower fails
 //   the case. Correctness and relevance are reported per category as means and count against a pass mark only where `pass_marks.json`
 //   carries a `judge` pass mark (owner input). The Refusal label is information only.

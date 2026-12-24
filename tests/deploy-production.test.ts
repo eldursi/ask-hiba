@@ -39,13 +39,13 @@ const validArtifact: ReviewArtifact = {
 };
 
 describe('deploy gate: a production deploy cannot be started outside CI', () => {
-  it('refuses before touching config or AWS', () => {
+  it('refuses before touching config or AWS', async () => {
     const previous = process.env.GITLAB_CI;
     delete process.env.GITLAB_CI;
     try {
       // No --config at all: if this reached config handling it would report a usage error instead,
       // which is how we know the CI gate is checked first and needs nothing external.
-      expect(() => main(['deploy'])).toThrow(/GitLab CI only/);
+      await expect(main(['deploy'])).rejects.toThrow(/GitLab CI only/);
     } finally {
       if (previous === undefined) delete process.env.GITLAB_CI;
       else process.env.GITLAB_CI = previous;
@@ -131,7 +131,7 @@ describe('deploy gate: option parsing', () => {
 // Drives the real entry point against a template config that still carries `replace-me` values. It cannot reach AWS: validation throws before `assertIdentity`.
 describe('deploy gate: the placeholder check is wired, not merely exported', () => {
   for (const command of ['review', 'deploy'] as const) {
-    it(`refuses the unfilled template through main(['${command}'])`, () => {
+    it(`refuses the unfilled template through main(['${command}'])`, async () => {
       const previous = process.env.GITLAB_CI;
       process.env.GITLAB_CI = 'true'; // clear the CI gate so the placeholder check is what refuses
       try {
@@ -140,7 +140,7 @@ describe('deploy gate: the placeholder check is wired, not merely exported', () 
           command === 'review'
             ? ['review', '--config', CONFIG, '--review-output', out]
             : ['deploy', '--config', CONFIG, '--review-input', out];
-        expect(() => main(args)).toThrow(/destination facts|placeholder/);
+        await expect(main(args)).rejects.toThrow(/destination facts|placeholder/);
       } finally {
         if (previous === undefined) delete process.env.GITLAB_CI;
         else process.env.GITLAB_CI = previous;

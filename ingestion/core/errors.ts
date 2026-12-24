@@ -1,10 +1,10 @@
 // The errors of the scope-state design. Each class sets an explicit `name`: the name reaches
 // Step Functions, alarms and the ops email (`keepNames: true` keeps it in the bundle).
 
-/** A state file that does not parse, has an unknown shape, or names another scope. The call stops. */
 /** The message of a thrown value: an `Error`'s message, or the value as text. */
 export const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+/** A state file that does not parse, has an unknown shape, or names another scope. The call stops. */
 export class StateCorruptError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
@@ -48,18 +48,6 @@ export class ScopeOwned extends Error {
   ) {
     super(`${source} scope ${scope}: ${why}`, options);
     this.name = 'ScopeOwned';
-  }
-}
-
-/** The state file changed under this call, was deleted, or already exists: another writer got there first. */
-export class StateConflict extends Error {
-  constructor(
-    readonly source: string,
-    readonly scope: string,
-    options?: { cause?: unknown },
-  ) {
-    super(`state of ${source} scope ${scope} changed under this call`, options);
-    this.name = 'StateConflict';
   }
 }
 

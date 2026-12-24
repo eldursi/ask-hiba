@@ -13,8 +13,6 @@ import {
   parseRerankerModelArn,
 } from './config.js';
 
-export { EU_GUARDRAIL_PROFILE_ID, guardrailProfileArn, guardrailProfileDestinations } from './config.js';
-
 // Resolver interface. Contract: GetInferenceProfile returns `models[].modelArn`; the
 // destination regions are the region segments of those model ARNs.
 interface ResolvedInferenceProfile {
@@ -60,9 +58,8 @@ const destinationsOf = (
       throw new Error(`a foundation-model ARN must be in ${ENV.region}, in-region with the data (got ${region})`);
     }
   } else if (kind === 'guardrail-profile') {
-    const documented = id === EU_GUARDRAIL_PROFILE_ID ? guardrailProfileDestinations(region) : undefined;
-    if (!documented) throw new Error(`no documented EU destinations for guardrail profile ${id} from ${region}`);
-    destinations = [...documented];
+    if (id !== EU_GUARDRAIL_PROFILE_ID) throw new Error(`no documented EU destinations for guardrail profile ${id}`);
+    destinations = [...guardrailProfileDestinations(region)];
   } else if (kind === 'inference-profile' || kind === 'application-inference-profile') {
     destinations = [...new Set(resolve(model.arn).modelArns.map(regionOf))];
     if (destinations.length === 0) throw new Error('the profile resolved to no destination models');

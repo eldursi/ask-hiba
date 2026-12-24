@@ -18,7 +18,9 @@ import {
 } from './config.js';
 import { parseQuerySetting, type GuardrailTier, type QuerySettingKey } from '../contracts/query-settings.js';
 
-export const PRODUCTION_STACKS = ['AskHibaIngestionStack', 'AskHibaRetrievalStack'] as const;
+export const INGESTION_STACK = 'AskHibaIngestionStack';
+export const RETRIEVAL_STACK = 'AskHibaRetrievalStack';
+export const PRODUCTION_STACKS = [INGESTION_STACK, RETRIEVAL_STACK] as const;
 const PLACEHOLDER_ACCOUNT_ID = '000000000000';
 // A system-defined (`eu.`) profile or a tagged application inference profile. Destination regions
 // are not visible in either ARN; the deploy-time model Region check resolves them.
@@ -31,7 +33,7 @@ export interface DeploymentConfig {
   readonly environment: 'prod';
   readonly expectedAccountId: string;
   readonly region: typeof ENV.region;
-  readonly targetStacks: readonly ['AskHibaIngestionStack', 'AskHibaRetrievalStack'];
+  readonly targetStacks: typeof PRODUCTION_STACKS;
   readonly context: {
     readonly modelArn: string;
     // Optional cheaper model for the yes/no non-answer check; unset = reuse modelArn.
@@ -144,7 +146,8 @@ interface ContextKey {
   readonly emit?: (value: unknown) => string;
 }
 
-const CONTEXT_KEYS: readonly ContextKey[] = [
+// Exported for the drift test that compares the keys with docs/deploy/configuration-reference.md.
+export const CONTEXT_KEYS: readonly ContextKey[] = [
   { key: 'modelArn', required: true, parse: modelProfileArn },
   { key: 'nonAnswerCheckModelArn', parse: modelProfileArn },
   { key: 'docsSite', parse: boolean },
@@ -221,13 +224,6 @@ const CONTEXT_KEYS: readonly ContextKey[] = [
     },
   },
 ];
-
-// Exported key metadata for drift tests comparing production settings with docs/deploy/configuration-reference.md.
-export const PRODUCTION_CONTEXT_KEYS = CONTEXT_KEYS.map(({ key, required, cli }) => ({
-  key,
-  required: Boolean(required),
-  cli,
-})) as ReadonlyArray<{ readonly key: keyof Context; readonly required: boolean; readonly cli?: string }>;
 
 const assertExactKeys = (
   value: Record<string, unknown>,

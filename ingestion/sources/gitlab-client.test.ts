@@ -70,7 +70,7 @@ describe('GitLab HTTP source', () => {
     const source = sourceFor(tree);
     const head = await source.head(PROJECT);
     const down = new GitLabApi({ [PROJECT]: {} }, { failing: { [PROJECT]: 403 } });
-    await expect(sourceFor(down).listTreePage(PROJECT, head, '1')).rejects.toMatchObject({
+    await expect(sourceFor(down).listTreePage(PROJECT, head.sha, '1')).rejects.toMatchObject({
       name: 'ListingUnavailable',
     });
   });
@@ -301,7 +301,14 @@ describe('GitLab client edges', () => {
     }) as typeof fetch);
     return new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com/', token: 't', retry: noWaitRetry() });
   };
-  const file: GitLabFile = { repo: PROJECT, path: 'a.md', blobId: 'listed', ref: 'main', webUrl: '', commit: '' };
+  const file: GitLabFile = {
+    repo: PROJECT,
+    path: 'a.md',
+    blobId: 'listed',
+    ref: 'main',
+    webUrl: 'https://gitlab.example.com/team/repo',
+    commit: 'c',
+  };
 
   it('an empty repository (no default branch) lists no files: it is unavailable, without a branch request', async () => {
     const requested: string[] = [];
@@ -338,34 +345,30 @@ describe('GitLab client edges', () => {
 
   it('a tree page that is not a list is unavailable and an item without a path is dropped', async () => {
     const head = { branch: 'main', sha: 's', webUrl: '' };
-    await expect(route({ '/tree': { not: 'a list' } }).listTreePage(PROJECT, head, '1')).rejects.toBeInstanceOf(
+    await expect(route({ '/tree': { not: 'a list' } }).listTreePage(PROJECT, head.sha, '1')).rejects.toBeInstanceOf(
       ListingUnavailable,
     );
     const [files, next] = await route({
       '/tree': [{ type: 'blob' }, { type: 'tree', path: 'd.md' }, { type: 'blob', path: 'k.md', id: 'k1' }],
-    }).listTreePage(PROJECT, head, '1');
-    expect(files).toEqual([{ repo: PROJECT, path: 'k.md', blobId: 'k1', ref: 'main', webUrl: '', commit: 's' }]);
+    }).listTreePage(PROJECT, head.sha, '1');
+    expect(files).toEqual([{ path: 'k.md', blobId: 'k1' }]);
     expect(next).toBe('');
   });
 
   it('a tree item without a blob id is unavailable, not a file with an empty id', async () => {
     const head = { branch: 'main', sha: 's', webUrl: '' };
     await expect(
-      route({ '/tree': [{ type: 'blob', path: 'k.md' }] }).listTreePage(PROJECT, head, '1'),
+      route({ '/tree': [{ type: 'blob', path: 'k.md' }] }).listTreePage(PROJECT, head.sha, '1'),
     ).rejects.toBeInstanceOf(ListingUnavailable);
   });
 
-  it('a file answer without a blob id uses the listed blob id, and a url without a project url', async () => {
+  it('a file answer without a blob id uses the listed blob id', async () => {
     const doc = await route({
       '/files/': { last_commit_id: 'c9', content: Buffer.from('# T\nbody').toString('base64') },
     }).readFile(file);
-    expect(doc).toMatchObject({ blobId: 'listed', commitSha: 'c9', url: 'main/a.md', title: 'T' });
-    const web = await route({ '/files/': { last_commit_id: 'c9', content: '' } }).readFile({
-      ...file,
-      webUrl: 'https://gitlab.example.com/team/repo',
-      commit: 'c',
-    });
-    expect(web).toMatchObject({
+    expect(doc).toMatchObject({ blobId: 'listed', commitSha: 'c9', title: 'T' });
+    const empty = await route({ '/files/': { last_commit_id: 'c9', content: '' } }).readFile(file);
+    expect(empty).toMatchObject({
       content: '',
       url: 'https://gitlab.example.com/team/repo/-/blob/main/a.md',
       title: 'a.md',
@@ -413,7 +416,7 @@ describe('GitLab client edges', () => {
     const head = { branch: 'main', sha: 's', webUrl: '' };
     await expect(source.head(PROJECT)).rejects.toBeInstanceOf(WaitRequired);
     await expect(source.compare(PROJECT, 'a', 'b')).rejects.toBeInstanceOf(WaitRequired);
-    await expect(source.listTreePage(PROJECT, head, '1')).rejects.toBeInstanceOf(WaitRequired);
+    await expect(source.listTreePage(PROJECT, head.sha, '1')).rejects.toBeInstanceOf(WaitRequired);
   });
 
   it('propagates programming errors uncaught instead of swallowing them as ListingUnavailable or null', async () => {
@@ -429,7 +432,7 @@ describe('GitLab client edges', () => {
       await expect(source.head(PROJECT)).rejects.toBe(bug);
       await expect(source.projectWebUrl(PROJECT)).rejects.toBe(bug);
       await expect(source.compare(PROJECT, 'a', 'b')).rejects.toBe(bug);
-      await expect(source.listTreePage(PROJECT, head, '1')).rejects.toBe(bug);
+      await expect(source.listTreePage(PROJECT, head.sha, '1')).rejects.toBe(bug);
       await expect(source.commitDate(PROJECT, 'c1')).rejects.toBe(bug);
       await expect(source.readFile(file)).rejects.toBe(bug);
     }

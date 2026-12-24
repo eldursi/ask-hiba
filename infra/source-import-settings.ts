@@ -6,7 +6,7 @@ export const IMPORT_DURATION_ALARM_HEADROOM_SECONDS = 60;
 /**
  * The worker checks its deadline only after a whole step, so a busy call ends between the stop point and the
  * stop point + 1 step. The alarm stays quiet, and the call never times out, only while 1 step fits in the room between
- * the stop point and the alarm threshold: 840 - 780 = 60 s (which also keeps it inside `IMPORT_TIME_MARGIN`).
+ * the stop point and the alarm threshold: 840 - 780 = 60 s (which also keeps it inside `TIME_MARGIN_MS`).
  */
 export const IMPORT_STEP_HEADROOM_SECONDS = TIME_MARGIN_MS / 1000 - IMPORT_DURATION_ALARM_HEADROOM_SECONDS;
 

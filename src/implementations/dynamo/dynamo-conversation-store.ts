@@ -112,12 +112,12 @@ const toTurn = (value: unknown): RecordedTurn | undefined => {
     typeof createdAt !== 'string'
   )
     return undefined;
-  const cited = toSources(sources);
+  const cited = readSources(sources);
   return { turnNumber: turnNumber as number, question, answer, createdAt, ...(cited ? { sources: cited } : {}) };
 };
 
 // Malformed sources read as none: a soft fault, never an error.
-const toSources = (value: unknown): Passage[] | undefined => {
+const readSources = (value: unknown): Passage[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const out: Passage[] = [];
   for (const item of value) {

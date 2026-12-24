@@ -80,7 +80,7 @@ const INTERNAL_ERROR_PRESENTATION = {
 } as const;
 
 // Every error kind has one caller-safe status and message. Internal detail stays in the audit record.
-const ERROR_PRESENTATION = {
+export const ERROR_PRESENTATION = {
   'cost/over-cap': { status: 429, message: 'HIBA has reached its daily question limit. It resets tomorrow.' },
   'cost/spend-stop': { status: 429, message: 'HIBA has reached its spending limit and is not answering right now.' },
   'answering/timeout': { status: 504, message: 'The answer took too long and was stopped. Try again.' },
@@ -133,11 +133,6 @@ interface RejectedQuery {
   readonly queryText: string;
   readonly sourceIp?: string;
 }
-
-// The audit failure policy, stated once: a request that reached the answer path
-// refuses the request (no audit record, no answer); an edge rejection is logged best effort, so audit
-// backend trouble cannot turn a flood of 400s into 5xx responses.
-const AUDIT_FAILURE_POLICY = { routed: 'fail-closed', rejected: 'best-effort' } as const;
 
 // Share of retrieved passages the answer cited, 0-100. Read by the response and audit record, so a support
 // conversation and the audit trail cannot describe the same answer differently.
@@ -223,7 +218,9 @@ const toAuditRecord = (served: ServedQuery): QueryAuditEvent => {
   };
 };
 
-// Writes the audit record under the failure policy of the request's kind. A thrown write is a
+// Writes the audit record. The failure policy depends on the request's kind: a request that reached the
+// answer path fails closed (no audit record, no answer); an edge rejection is logged best effort, so audit
+// backend trouble cannot turn a flood of 400s into 5xx responses. A thrown write is a
 // failed write: when the request is refused it still withholds the answer rather than escaping as a bare 502.
 const writeAudit = async (auditLog: AuditLog, served: ServedQuery): Promise<Result<void, AuditLogError>> => {
   let written: Result<void, AuditLogError>;
@@ -232,7 +229,7 @@ const writeAudit = async (auditLog: AuditLog, served: ServedQuery): Promise<Resu
   } catch (reason) {
     written = err({ kind: 'audit/backend-unavailable', message: errorMessage(reason) });
   }
-  return AUDIT_FAILURE_POLICY[served.kind] === 'best-effort' ? ok(undefined) : written;
+  return served.kind === 'rejected' ? ok(undefined) : written;
 };
 
 // Logs a request the edge rejected. Best effort: it never fails.
@@ -272,8 +269,7 @@ export const handleQuery = async (
     return { status: 400, body: { error, kind: 'request/malformed' } };
   }
   const req: QueryRequest = { ...facts, text: text.value };
-  const sessionId = req.sessionId;
-  const question: Question = { text: req.text, sourceIp: req.sourceIp, ...(sessionId ? { sessionId } : {}) };
+  const question: Question = { text: req.text, ...(req.sessionId ? { sessionId: req.sessionId } : {}) };
   const traceId = req.traceId ?? randomUUID();
   const start = Date.now();
   let outcome: QueryOutcome;

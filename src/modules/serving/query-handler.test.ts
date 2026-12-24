@@ -1,7 +1,7 @@
 // Serving handler tests: prove transport-agnostic /query behavior, including the audit logging
 // and its failure policy.
 import { describe, it, expect, vi } from 'vitest';
-import { handleQuery, type ErrorBody, type QueryResponse } from './query-handler.js';
+import { handleQuery, ERROR_PRESENTATION, type ErrorBody, type QueryResponse } from './query-handler.js';
 import { createFakeAnswerPath } from '../../../tests/support/fake-answer-path.js';
 import { FakeAuditLog } from '../../implementations/fake/fake-audit-log.js';
 import { AnswerPath } from '../answer-path/answer-path.js';
@@ -11,7 +11,7 @@ import { FakeCostGuard } from '../../implementations/fake/fake-cost-guard.js';
 import { FakeGrounding } from '../../implementations/fake/fake-grounding.js';
 import { FakeFreshnessCheck } from '../../implementations/fake/fake-freshness-check.js';
 import { FakeNonAnswerCheck } from '../../implementations/fake/fake-non-answer-check.js';
-import { APP_ERROR_KINDS, type AppError } from '../../core/errors/errors.js';
+import type { AppError } from '../../core/errors/errors.js';
 import { ok, err } from '../../core/result/result.js';
 import { AnswerPolicy, REFUSAL_TEXT, GUARDRAIL_BLOCK_TEXT } from '../answering/answer-policy.js';
 import { ConverseGeneration } from '../../implementations/bedrock/converse-generation.js';
@@ -860,38 +860,41 @@ describe('handleQuery error presentations', () => {
     },
   } satisfies Record<AppError['kind'], { error: AppError; status: number; message: string }>;
 
-  it.each(APP_ERROR_KINDS)('pins the response and audit detail for %s, including audit failure', async (kind) => {
-    const { error, status, message } = cases[kind];
-    const answerPath = createFakeAnswerPath();
-    vi.spyOn(answerPath, 'run').mockResolvedValue({ result: err(error) });
-    const audit = new FakeAuditLog();
-    const res = await handleQuery(
-      answerPath,
-      audit,
-      { text: 'question' },
-      { deadlineMs: TEST_DEADLINE_MS, traceId: 'error-table' },
-    );
-    expect(res).toEqual({
-      status,
-      body: { kind, error: message, traceId: 'error-table', latencyMs: expect.any(Number) },
-    });
-    expect(JSON.stringify(res.body)).not.toContain(detail);
-    expect(audit.events[0]).toMatchObject({ outcome: 'error', status, errorKind: kind, errorDetail: detail });
+  it.each(Object.keys(ERROR_PRESENTATION) as AppError['kind'][])(
+    'pins the response and audit detail for %s, including audit failure',
+    async (kind) => {
+      const { error, status, message } = cases[kind];
+      const answerPath = createFakeAnswerPath();
+      vi.spyOn(answerPath, 'run').mockResolvedValue({ result: err(error) });
+      const audit = new FakeAuditLog();
+      const res = await handleQuery(
+        answerPath,
+        audit,
+        { text: 'question' },
+        { deadlineMs: TEST_DEADLINE_MS, traceId: 'error-table' },
+      );
+      expect(res).toEqual({
+        status,
+        body: { kind, error: message, traceId: 'error-table', latencyMs: expect.any(Number) },
+      });
+      expect(JSON.stringify(res.body)).not.toContain(detail);
+      expect(audit.events[0]).toMatchObject({ outcome: 'error', status, errorKind: kind, errorDetail: detail });
 
-    const failedAudit = await handleQuery(
-      answerPath,
-      new FakeAuditLog(true),
-      { text: 'question' },
-      { deadlineMs: TEST_DEADLINE_MS, traceId: 'audit-table' },
-    );
-    expect(failedAudit).toEqual({
-      status: 502,
-      body: {
-        kind: 'audit/backend-unavailable',
-        error: backendMessage,
-        traceId: 'audit-table',
-        latencyMs: expect.any(Number),
-      },
-    });
-  });
+      const failedAudit = await handleQuery(
+        answerPath,
+        new FakeAuditLog(true),
+        { text: 'question' },
+        { deadlineMs: TEST_DEADLINE_MS, traceId: 'audit-table' },
+      );
+      expect(failedAudit).toEqual({
+        status: 502,
+        body: {
+          kind: 'audit/backend-unavailable',
+          error: backendMessage,
+          traceId: 'audit-table',
+          latencyMs: expect.any(Number),
+        },
+      });
+    },
+  );
 });

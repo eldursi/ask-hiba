@@ -89,7 +89,7 @@ describe('wiring file', () => {
 // Missing required -> named at cold start; unknown in env -> ignored; absent optional -> its default.
 describe('the cold-start settings read', () => {
   it('names each missing required variable at cold start', () => {
-    // MODEL_ARN is `required-at-cold-start`: synth may omit it, the Lambda may not.
+    // MODEL_ARN has no default: synth may omit it, the Lambda may not.
     for (const name of [
       'FRESHNESS_TABLE_NAME',
       'DAILY_CAP',

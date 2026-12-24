@@ -18,7 +18,7 @@
 // 1 commit read per distinct commit and call.
 import { ListingUnavailable, PermanentDocumentError } from './errors.js';
 import { buildMetadata, cleanMarkdown, inScope, type SourceDoc } from './gitlab-content.js';
-import type { Diff, GitLabFile, GitLabSource, ProjectHead } from './gitlab-source.js';
+import type { Diff, GitLabFile, GitLabSource } from './gitlab-source.js';
 import { parseEpoch } from './metadata.js';
 import { WaitRequired } from './retry.js';
 import type { ListOutcome, Listing, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
@@ -110,14 +110,13 @@ export class GitLabScopeAdapter implements ScopeAdapter {
     found: readonly FoundFile[],
     shouldStop: () => boolean,
   ): Promise<ListOutcome> {
-    const head: ProjectHead = { branch: target.branch, sha: target.sha, webUrl: '' };
     const files = [...found];
     let page = first;
     for (let started = false; ; started = true) {
       if (started && shouldStop()) return { paused: treeStage(target, files, page) };
       let next: string;
       try {
-        const [batch, following] = await this.source.listTreePage(this.project, head, page);
+        const [batch, following] = await this.source.listTreePage(this.project, target.sha, page);
         files.push(...batch.map((f): FoundFile => [f.path, f.blobId]));
         next = following;
       } catch (error) {

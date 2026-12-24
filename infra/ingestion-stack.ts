@@ -22,7 +22,6 @@ import { S3VectorsKbConstruct } from './constructs/s3-vectors-kb-construct.js';
 import { ImporterLambda } from './constructs/importer-lambda.js';
 import { ImportSource } from './constructs/import-machine.js';
 import { IndexSource } from './constructs/index-machine.js';
-import type { SyncBranch } from './constructs/sync-steps.js';
 import { sourceImportSettings } from './source-import-settings.js';
 import { SourceMock } from './constructs/source-mock-construct.js';
 import { CONFLUENCE_PREFIX, GITLAB_PREFIX } from '../contracts/runtime-constants.js';
@@ -78,7 +77,6 @@ export class IngestionStack extends Stack {
         },
       }),
     );
-    const opsAccount = Stack.of(opsTopic).account;
 
     // This stack owns the policy that lets Budgets and Cost Anomaly Detection publish for this
     // account only (confused-deputy prevention). The ops topic stays unencrypted for these services.
@@ -90,8 +88,8 @@ export class IngestionStack extends Stack {
         actions: ['SNS:Publish'],
         resources: [opsTopic.topicArn],
         conditions: {
-          StringEquals: { 'aws:SourceAccount': opsAccount },
-          ArnLike: { 'aws:SourceArn': `arn:aws:budgets::${opsAccount}:budget/*` },
+          StringEquals: { 'aws:SourceAccount': this.account },
+          ArnLike: { 'aws:SourceArn': `arn:aws:budgets::${this.account}:budget/*` },
         },
       }),
     );
@@ -101,7 +99,7 @@ export class IngestionStack extends Stack {
         principals: [new ServicePrincipal('costalerts.amazonaws.com')],
         actions: ['SNS:Publish'],
         resources: [opsTopic.topicArn],
-        conditions: { StringEquals: { 'aws:SourceAccount': opsAccount } },
+        conditions: { StringEquals: { 'aws:SourceAccount': this.account } },
       }),
     );
 
@@ -164,7 +162,6 @@ export class IngestionStack extends Stack {
 
     // When any source is configured, the 2 sync machines are the only callers of the importers.
     const allowedSpaces = parseCsv(this.node.tryGetContext('confluenceSpaces'));
-    const workflowActive = allowedProjects.length > 0 || allowedSpaces.length > 0;
     this.freshnessSources = [
       ...(allowedProjects.length > 0 ? ['gitlab'] : []),
       ...(allowedSpaces.length > 0 ? ['confluence'] : []),
@@ -191,7 +188,7 @@ export class IngestionStack extends Stack {
     const gitlabToken =
       mock?.gitlabSecret ??
       new Secret(this, 'GitlabToken', {
-        description: 'GitLab personal access token (read_api) for the importer Lambda (IngestionStack)',
+        description: 'GitLab access token (read_api) for the importer Lambda (IngestionStack)',
         // Populated by hand from a source owner, so losing it costs a conversation with GitLab admins,
         // not a re-sync. It follows the same removalPolicy as every other stateful resource here.
         removalPolicy,
@@ -245,17 +242,36 @@ export class IngestionStack extends Stack {
     // starts IndexSource for that source. IndexSource runs 1 ingestion job at a time per KB;
     // FinaliseResult commits and publishes the last complete sync metric. With no source there is no sync and no freshness alarm, and
     // every answer reports `index.stale = true`.
-    if (workflowActive) {
-      const branches: SyncBranch[] = [];
-      if (allowedProjects.length > 0) {
-        branches.push({ name: 'gitlab', dataSourceId: kb.dataSourceIds[GITLAB_PREFIX] });
-      }
-      if (allowedSpaces.length > 0) {
-        branches.push({ name: 'confluence', dataSourceId: kb.dataSourceIds[CONFLUENCE_PREFIX] });
-      }
+    if (this.freshnessSources.length > 0) {
+      const sources = [
+        ...(allowedProjects.length > 0
+          ? [
+              {
+                source: 'gitlab' as const,
+                dataSourceId: kb.dataSourceIds[GITLAB_PREFIX],
+                importFn: gitlabImport.fn,
+                cleanupFn: gitlabImport.cleanupFn,
+                projectsOrSpaces: allowedProjects,
+                settings: settings.gitlab,
+              },
+            ]
+          : []),
+        ...(allowedSpaces.length > 0
+          ? [
+              {
+                source: 'confluence' as const,
+                dataSourceId: kb.dataSourceIds[CONFLUENCE_PREFIX],
+                importFn: confluenceImport.fn,
+                cleanupFn: confluenceImport.cleanupFn,
+                projectsOrSpaces: allowedSpaces,
+                settings: settings.confluence,
+              },
+            ]
+          : []),
+      ];
       const indexSource = new IndexSource(this, 'IndexSource', {
         knowledgeBaseId: kb.knowledgeBaseId,
-        sources: branches,
+        sources: sources.map(({ source, dataSourceId }) => ({ name: source, dataSourceId })),
         freshnessTable: this.freshnessTable,
         opsTopic: this.opsTopic,
       });
@@ -269,30 +285,7 @@ export class IngestionStack extends Stack {
       if (schedulesEnabled && mock)
         throw new Error('context syncSchedulesEnabled=true cannot be used with sourceMock=true');
       const importSource = new ImportSource(this, 'ImportSource', {
-        sources: [
-          ...(allowedProjects.length > 0
-            ? [
-                {
-                  source: 'gitlab' as const,
-                  importFn: gitlabImport.fn,
-                  cleanupFn: gitlabImport.cleanupFn,
-                  projectsOrSpaces: allowedProjects,
-                  settings: settings.gitlab,
-                },
-              ]
-            : []),
-          ...(allowedSpaces.length > 0
-            ? [
-                {
-                  source: 'confluence' as const,
-                  importFn: confluenceImport.fn,
-                  cleanupFn: confluenceImport.cleanupFn,
-                  projectsOrSpaces: allowedSpaces,
-                  settings: settings.confluence,
-                },
-              ]
-            : []),
-        ],
+        sources,
         topic: this.opsTopic,
         requestQueue: indexSource.queue,
         freshnessTable: this.freshnessTable,

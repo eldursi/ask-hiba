@@ -126,7 +126,7 @@ export const createQueryGuardrails = (
       // BLOCK and enabled are explicit: without an action the filter can default to NONE (detect
       // only) and ungrounded answers ship. The runtime implementation also refuses the request when no
       // GROUNDING filter ran, so grounding holds even if this config drifts. GROUNDING only: RELEVANCE
-      // waits for its own test (owner decision).
+      // waits for its own test.
       filtersConfig: [{ type: 'GROUNDING', threshold: groundingThreshold, action: 'BLOCK', enabled: true }],
       tierConfig: { tierName: 'STANDARD' },
     },

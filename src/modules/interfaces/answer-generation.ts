@@ -14,7 +14,7 @@ import type { Turn } from './conversation-store.js';
 //   - An answer with zero supporting passages -> ok(Draft) with `text: ''`, empty Evidence and a
 //     `no-evidence` step. Refusal-eligible, not an error: the service worked and found
 //     nothing citable. Implementations must drop the text; the Answer policy then refuses on empty text.
-//   - Neither an answer nor any passages -> err('generation/backend-unavailable'). A response that
+//   - An empty reply from the model, with passages sent -> err('generation/backend-unavailable'). A response that
 //     carries nothing at all is malformed, and that is a backend failure.
 // The difference is a 502 ("we are broken") against a Refusal ("we found nothing to stand
 // behind").

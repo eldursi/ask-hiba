@@ -14,7 +14,7 @@ import {
   parseIdentifiers,
   type SourceDoc,
 } from './gitlab-content.js';
-import { METADATA_MAX_BYTES, checkBudget } from './metadata.js';
+import { METADATA_MAX_BYTES, inspectMetadata } from './metadata.js';
 
 const SHA = 'a'.repeat(40);
 // A realistic document near the budget before any identifier is added.
@@ -86,7 +86,7 @@ describe('IdentifiersFitTheBudget', () => {
     expect(kept.length).toBeGreaterThan(0);
     expect(kept.length).toBeLessThan(10);
     expect(kept).toEqual(source.identifiers!.slice(0, kept.length).map(identifierKey));
-    expect(checkBudget(metadataJson)).toBeNull();
+    expect(inspectMetadata(metadataJson).ok).toBe(true);
   });
 
   it('10 typical identifiers fit a typical document', () => {
@@ -94,12 +94,12 @@ describe('IdentifiersFitTheBudget', () => {
       path: 'docs/runbooks/a.md',
     });
     expect(attrs(source).identifiers!.value.stringListValue).toHaveLength(10);
-    expect(checkBudget(buildMetadata(source, 1793491200))).toBeNull();
+    expect(inspectMetadata(buildMetadata(source, 1793491200)).ok).toBe(true);
   });
 
   it('a document over budget without identifiers is still held back', () => {
     const source = doc('jira-key:ABC-1', { title: 'T'.repeat(900) });
     expect(attrs(source)).not.toHaveProperty('identifiers');
-    expect(checkBudget(buildMetadata(source, 1793491200))).toBe('metadata-over-budget');
+    expect(inspectMetadata(buildMetadata(source, 1793491200))).toEqual({ ok: false, reason: 'metadata-over-budget' });
   });
 });

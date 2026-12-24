@@ -8,7 +8,7 @@ import {
   groundingGuardrailVersionDescription,
   ioGuardrailVersionDescription,
 } from '../../infra/constructs/query-guardrails.js';
-import { EU_GUARDRAIL_PROFILE_ID } from '../../infra/model-region-check.js';
+import { EU_GUARDRAIL_PROFILE_ID } from '../../infra/config.js';
 import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../contracts/runtime-constants.js';
 import { groundingGuardrailCalls, queryLambdaEnv, synthRetrieval } from '../support/synth.js';
 

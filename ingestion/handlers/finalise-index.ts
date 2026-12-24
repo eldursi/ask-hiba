@@ -11,7 +11,7 @@
 import { required, type Env } from '../core/env.js';
 import { bedrockAgentClient, cloudWatchClient, dynamoDocumentClient } from '../aws/clients.js';
 import { publishFreshness } from '../aws/freshness-metric.js';
-import { ENDED_JOB_STATUSES, bedrockHasActiveJob } from '../aws/inspection.js';
+import { bedrockHasActiveJob, isEndedJobStatus } from '../aws/inspection.js';
 import type { SendClient } from '../aws/send-client.js';
 import { DynamoSourceLock } from '../aws/source-lock.js';
 import { retryableAsTransient } from '../aws/transient.js';
@@ -100,7 +100,7 @@ export const finalise = async (
   }
 
   const job = event.job;
-  if (typeof job !== 'object' || job === null || !ENDED_JOB_STATUSES.has(job.Status)) {
+  if (typeof job !== 'object' || job === null || !isEndedJobStatus(job.Status)) {
     throw new InvalidEvent(`job ${job?.IngestionJobId} has not ended: ${JSON.stringify(job?.Status)}`);
   }
   if (job.Status !== 'COMPLETE') return outcome('released', 'jobFailed');

@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { Template } from 'aws-cdk-lib/assertions';
-import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE } from '../../contracts/runtime-constants.js';
+import { ALLOWLIST_FILES } from '../../contracts/runtime-constants.js';
 import jsonata from 'jsonata';
 import { definitions, simulate, type TaskCall } from '../../tests/support/asl-simulator.js';
 import { coldStart, IMPORT_ENV, projects, spaces, synth } from '../../tests/support/bundled-synth.js';
@@ -29,11 +29,11 @@ describe('importer allowlists are bundled files, not env vars', () => {
   });
 
   it('puts the exact project list in allowed-projects.json inside the GitLab bundle', () => {
-    expect(JSON.parse(bundleFile(gitlab, ALLOWED_PROJECTS_FILE)!)).toEqual(projects);
+    expect(JSON.parse(bundleFile(gitlab, ALLOWLIST_FILES.gitlab)!)).toEqual(projects);
   });
 
   it('puts the exact space list in allowed-spaces.json inside the Confluence bundle', () => {
-    expect(JSON.parse(bundleFile(confluence, ALLOWED_SPACES_FILE)!)).toEqual(spaces);
+    expect(JSON.parse(bundleFile(confluence, ALLOWLIST_FILES.confluence)!)).toEqual(spaces);
   });
 
   it('gives each importer only its own list', () => {

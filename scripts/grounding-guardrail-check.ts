@@ -4,7 +4,8 @@
 // field of get-guardrail, so the read uses the SDK.
 import { execFileSync } from 'node:child_process';
 import { BedrockClient, GetGuardrailCommand, type GetGuardrailCommandOutput } from '@aws-sdk/client-bedrock';
-import { EU_GUARDRAIL_PROFILE_ID } from '../infra/model-region-check.js';
+import { EU_GUARDRAIL_PROFILE_ID } from '../infra/config.js';
+import { RETRIEVAL_STACK } from '../infra/deployment-config.js';
 
 type GuardrailRead = Pick<
   GetGuardrailCommandOutput,
@@ -60,10 +61,7 @@ const aws = (args: string[]): string =>
 
 /** GUARDRAIL_ID and GUARDRAIL_VERSION of the query Lambda (the function with CONVERSATION_TABLE_NAME)
  * in the retrieval stack (default AskHibaRetrievalStack; a dev branch copy passes its own name), found through the stack's resources. */
-export const queryLambdaGuardrail = (
-  region: string,
-  stackName = 'AskHibaRetrievalStack',
-): { id: string; version: string } => {
+export const queryLambdaGuardrail = (region: string, stackName = RETRIEVAL_STACK): { id: string; version: string } => {
   const names = JSON.parse(
     aws([
       'cloudformation',
@@ -101,7 +99,7 @@ export const queryLambdaGuardrail = (
 export const liveGuardrailProblems = (
   region: string,
   expectedThreshold: number,
-  stackName = 'AskHibaRetrievalStack',
+  stackName = RETRIEVAL_STACK,
 ): Promise<string[]> => {
   return readBackProblems(async () => {
     const { id, version } = queryLambdaGuardrail(region, stackName);
@@ -115,7 +113,7 @@ export const liveGuardrailProblems = (
 export const assertGroundingGuardrail = async (
   region: string,
   expectedThreshold: number,
-  stackName = 'AskHibaRetrievalStack',
+  stackName = RETRIEVAL_STACK,
 ): Promise<void> => {
   const problems = await liveGuardrailProblems(region, expectedThreshold, stackName);
   if (problems.length > 0) {

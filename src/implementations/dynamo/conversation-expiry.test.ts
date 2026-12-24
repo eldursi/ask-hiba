@@ -39,7 +39,7 @@ describe('logical conversation expiry', () => {
       history: [],
       turns: [],
     });
-    await conversation.record(opened, 'new question', ok({ text: 'new answer', citations: [], refused: false }));
+    await conversation.record(opened, 'new question', ok({ text: 'new answer', citations: [], refused: false }), []);
     const put = client.commands.find((command) => command instanceof PutCommand) as PutCommand;
     expect(put.input.Item).toMatchObject({
       sessionId: opened.id,

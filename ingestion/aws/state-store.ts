@@ -1,9 +1,8 @@
 // The scope state file in the corpus bucket: `ingestion-state/<source>/<encodeURIComponent(scope)>.json`, outside
 // every indexed prefix. Every write is `If-Match` on the ETag of the previous write, or
-// `If-None-Match: *` for the first, so 2 writers cannot both win. The loser gets `StateConflict`.
+// `If-None-Match: *` for the first, so 2 writers cannot both win. The loser's write throws the S3 refusal.
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
 import { STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
-import { StateConflict } from '../core/errors.js';
 import type { StateStorePort, StoredState } from '../core/scope-file.js';
 import { stateKey } from '../core/state.js';
 import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js';
@@ -37,21 +36,16 @@ export class StateStore implements StateStorePort {
 
   /** Write the state file: `If-Match: etag`, or `If-None-Match: *` when `etag` is `null`. Returns the new ETag. */
   async write(source: string, scope: string, body: string, etag: string | null): Promise<string> {
-    try {
-      const out = await this.s3.send(
-        new PutObjectCommand({
-          Bucket: this.bucket,
-          Key: this.key(source, scope),
-          Body: body,
-          ContentType: 'application/json',
-          ...(etag !== null ? { IfMatch: etag } : { IfNoneMatch: '*' }),
-        }),
-      );
-      return out.ETag!;
-    } catch (e) {
-      if (refusalStatus(e, etag !== null) !== null) throw new StateConflict(source, scope, { cause: e });
-      throw e;
-    }
+    const out = await this.s3.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: this.key(source, scope),
+        Body: body,
+        ContentType: 'application/json',
+        ...(etag !== null ? { IfMatch: etag } : { IfNoneMatch: '*' }),
+      }),
+    );
+    return out.ETag!;
   }
 
   /**

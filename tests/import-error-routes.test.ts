@@ -63,7 +63,6 @@ const NAMES = [
   'CorpusWriteRefused',
   'StateCorruptError',
   'ImportRequestInvalid',
-  'StateConflict',
   'LockRecordInvalid',
   'InvalidEvent',
   'AccessDenied',

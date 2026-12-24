@@ -57,27 +57,3 @@ export const errorName = (e: unknown): string => (e as { name?: string } | null)
 // Answer policy consumes it and lets the request continue unchecked.
 export type AppError =
   RetrievalError | GenerationError | AnsweringError | CostGuardError | GroundingError | AuditLogError | ServingError;
-
-// The runtime form of `AppError['kind']`, pinned against `contracts/query-response.contract.json`.
-// The 2 compile-time checks below fail if this list and the union disagree in either direction.
-export const APP_ERROR_KINDS = [
-  'retrieval/backend-unavailable',
-  'retrieval/invalid-input',
-  'retrieval/permanent',
-  'generation/backend-unavailable',
-  'generation/invalid-input',
-  'generation/permanent',
-  'answering/timeout',
-  'cost/over-cap',
-  'cost/spend-stop',
-  'cost/backend-unavailable',
-  'grounding/backend-unavailable',
-  'audit/backend-unavailable',
-  'serving/unexpected',
-] as const;
-
-type ListedKind = (typeof APP_ERROR_KINDS)[number];
-const _everyKindIsListed: [Exclude<AppError['kind'], ListedKind>] extends [never] ? true : never = true;
-const _nothingExtraIsListed: [Exclude<ListedKind, AppError['kind']>] extends [never] ? true : never = true;
-void _everyKindIsListed;
-void _nothingExtraIsListed;

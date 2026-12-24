@@ -40,12 +40,11 @@ import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../contracts/runtime-constant
 // those are left filterable, any chunk whose text pushes the filterable total past 2048 bytes is
 // rejected ("Filterable metadata must have at most 2048 bytes") - which failed 8/10 seed docs on
 // the first ingestion. They must be declared non-filterable (you never filter on chunk text
-// anyway). The metadata keys (url/title/commit) stay here too for when the metadata file path flows.
+// anyway). The metadata keys (url/title/commit) stay here too.
 // Note: nonFilterableMetadataKeys is fixed at index creation - changing it REPLACES the index
 // (S3 Vectors allows ≤10 non-filterable keys).
-// Hybrid search: the KB's chunk-text key, made full-text searchable.
 
-const NON_FILTERABLE_METADATA_KEYS = ['AMAZON_BEDROCK_TEXT', 'AMAZON_BEDROCK_METADATA', 'url', 'title', 'commit'];
+const NON_FILTERABLE_METADATA_KEYS = [TEXT_KEY, 'AMAZON_BEDROCK_METADATA', 'url', 'title', 'commit'];
 
 interface S3VectorsKbConstructProps {
   readonly knowledgeBaseName: string;

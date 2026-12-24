@@ -1,5 +1,5 @@
 // The metadata file, shared by every source so no source module imports another: its typed attributes,
-// its text (`serializeMetadata`), its budget (`checkBudget`), the trimming of a list attribute until
+// its text (`serializeMetadata`), its budget (`inspectMetadata`), the trimming of a list attribute until
 // it fits (`fit`) and the `deprecated` mark the scope run sets (`markDeprecated`).
 import { stableJson } from './formats.js';
 
@@ -110,19 +110,9 @@ export const inspectMetadata = (text: string): MetadataInspection => {
 };
 
 /**
- * The hold-back reason for a metadata file, or null when it fits. Bytes are the UTF-8 bytes of the
- * exact text written. A file that is not a JSON object, or whose `metadataAttributes` is not an object
- * of typed values, is `metadata-malformed`.
- */
-export const checkBudget = (text: string): BudgetReason | null => {
-  const inspected = inspectMetadata(text);
-  return inspected.ok ? null : inspected.reason;
-};
-
-/**
  * Serialize `attributes`, dropping items from the end of the list `attributes[listKey]` until the
  * file fits the budget; an empty list is absent. A file still over the budget without the list is
- * returned as is: `checkBudget` then holds the document back.
+ * returned as is: `inspectMetadata` then holds the document back.
  */
 export const fit = (attributes: Attributes, listKey: string): string => {
   const list = attributes[listKey];

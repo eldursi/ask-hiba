@@ -1,5 +1,5 @@
 // Hybrid retrieval on S3 Vectors. Bedrock Knowledge Bases offer no hybrid search on an S3 Vectors
-// store, so this module calls the index itself, on the Converse path:
+// store, so this module calls the index itself:
 //   1. embed the question once with the Knowledge Base's own embedding model (Titan V2, 1024 dims), so the query
 //      vector matches the stored vectors;
 //   2. 1 `QueryVectors` call with the vector AND a full-text (BM25) query on `AMAZON_BEDROCK_TEXT`,
@@ -118,13 +118,12 @@ export const toPassage = (vector: QueryOutputVector): Passage => {
   const location = sourceLocation(meta[KB_METADATA_KEY]) ?? asString(meta['x-amz-bedrock-kb-source-uri']);
   const pageUrl = asString(meta.url);
   const sourceUri = pageUrl ?? location;
-  const keySource = location ?? pageUrl;
   const title = asString(meta.title);
   const modifiedAt = asNumber(meta.modified_at);
   const score = vector.scores?.fused;
   return {
     text: typeof text === 'string' ? text : '',
-    ...(sourceUri && keySource ? { sourceUri, key: objectKey(keySource) } : {}),
+    ...(sourceUri ? { sourceUri, key: objectKey(location ?? sourceUri) } : {}),
     ...(title ? { title } : {}),
     ...(modifiedAt !== undefined ? { modifiedAt } : {}),
     ...(typeof score === 'number' ? { score } : {}),

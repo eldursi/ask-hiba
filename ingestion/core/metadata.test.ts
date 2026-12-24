@@ -2,15 +2,7 @@
 // its `deprecated` mark and the trimming of a list attribute until the file fits.
 import { describe, expect, it } from 'vitest';
 import { stableJson } from './formats.js';
-import {
-  METADATA_MAX_BYTES,
-  checkBudget,
-  fit,
-  fitsBudget,
-  inspectMetadata,
-  markDeprecated,
-  serializeMetadata,
-} from './metadata.js';
+import { METADATA_MAX_BYTES, fit, fitsBudget, inspectMetadata, markDeprecated, serializeMetadata } from './metadata.js';
 
 type Attrs = Record<string, { value: Record<string, unknown> }>;
 const attributesOf = (text: string): Attrs => (JSON.parse(text) as { metadataAttributes: Attrs }).metadataAttributes;
@@ -18,15 +10,18 @@ const bytes = (text: string): number => Buffer.byteLength(text, 'utf8');
 
 describe('Budget', () => {
   it('a file inside the budget passes', () => {
-    expect(checkBudget(serializeMetadata({ title: 'T' }))).toBeNull();
+    expect(inspectMetadata(serializeMetadata({ title: 'T' })).ok).toBe(true);
   });
 
   it('too many bytes is over the budget', () => {
-    expect(checkBudget(serializeMetadata({ title: 't'.repeat(METADATA_MAX_BYTES) }))).toBe('metadata-over-budget');
+    expect(inspectMetadata(serializeMetadata({ title: 't'.repeat(METADATA_MAX_BYTES) }))).toEqual({
+      ok: false,
+      reason: 'metadata-over-budget',
+    });
   });
 
   it('malformed json has its own reason', () => {
-    expect(checkBudget('{"metadataAttributes": ')).toBe('metadata-malformed');
+    expect(inspectMetadata('{"metadataAttributes": ')).toEqual({ ok: false, reason: 'metadata-malformed' });
   });
 
   it('a file of the wrong shape is malformed', () => {
@@ -41,7 +36,7 @@ describe('Budget', () => {
       '{"metadataAttributes": {"title": "T"}}',
       '{"metadataAttributes": {"title": {"type": "STRING"}}}',
     ]) {
-      expect(checkBudget(text), text).toBe('metadata-malformed');
+      expect(inspectMetadata(text), text).toEqual({ ok: false, reason: 'metadata-malformed' });
     }
   });
 });
@@ -67,16 +62,16 @@ describe('Budget boundary', () => {
     ['4-byte', '😀'],
   ] as const) {
     it(`a ${name} title: 920 and 921 bytes fit, 922 bytes is over the budget`, () => {
-      expect(checkBudget(fileOf(920, filler))).toBeNull();
-      expect(checkBudget(fileOf(921, filler))).toBeNull();
-      expect(checkBudget(fileOf(922, filler))).toBe('metadata-over-budget');
+      expect(inspectMetadata(fileOf(920, filler)).ok).toBe(true);
+      expect(inspectMetadata(fileOf(921, filler)).ok).toBe(true);
+      expect(inspectMetadata(fileOf(922, filler))).toEqual({ ok: false, reason: 'metadata-over-budget' });
     });
   }
 
   it('counts bytes, not characters', () => {
     const text = fileOf(922, '😀');
     expect(text.length).toBeLessThan(922); // UTF-16 code units: fewer than the bytes
-    expect(checkBudget(text)).toBe('metadata-over-budget');
+    expect(inspectMetadata(text)).toEqual({ ok: false, reason: 'metadata-over-budget' });
   });
 
   it('fitsBudget checks exact UTF-8 byte boundary (921 fits, 922 does not)', () => {

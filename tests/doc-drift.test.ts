@@ -5,12 +5,17 @@
 import { describe, it, expect } from 'vitest';
 import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 import { QUERY_SETTINGS } from '../contracts/query-settings.js';
-import { DEFAULT_DAILY_BUDGET_USD, DEFAULT_MONTHLY_BUDGET_USD } from '../infra/config.js';
-import { REFUSAL_ALARM_SETTINGS } from '../infra/constructs/observability-construct.js';
+import { DEFAULT_DAILY_BUDGET_USD, DEFAULT_MONTHLY_BUDGET_USD, REFUSAL_ALARM_SETTINGS } from '../infra/config.js';
 import { SYNC_SCHEDULE_HOURS_UTC } from '../infra/constructs/sync-timing.js';
 import { SOURCE_IMPORT_DEFAULTS } from '../infra/source-import-settings.js';
-import { PRODUCTION_CONTEXT_KEYS } from '../infra/deployment-config.js';
+import { CONTEXT_KEYS } from '../infra/deployment-config.js';
 import { LIVE_DOCS, readDoc } from './support/live-docs.js';
+
+const PRODUCTION_CONTEXT_KEYS = CONTEXT_KEYS.map(({ key, required, cli }) => ({
+  key,
+  required: Boolean(required),
+  cli,
+}));
 
 describe('the documentation states the sync cadence the code schedules', () => {
   it('finds documents to check (a guard that silently checks nothing is worse than none)', () => {

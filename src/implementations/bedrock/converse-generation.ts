@@ -8,7 +8,7 @@
 //      We must check citations ourselves: no Bedrock feature does it on this path. The Knowledge Base call that
 //      generates and cites has no hybrid search on S3 Vectors, and we send the passages to
 //      Converse as numbered text, not as document blocks with CitationsConfig, so Converse returns plain
-//      text. See docs/system/question-path-reference.md, "Why our code checks citations".
+//      text. See docs/system/question-path-reference.md, "Stage 7: Generation".
 // The retrieved-sources list lists the passages sent to the model with their retrieval score and `cited`, in
 // prompt order: the per-question list in the audit record. With a reranker, retrieval fetches many
 // candidates, so the list holds only the ones the model saw.
@@ -165,9 +165,11 @@ type ParsedMarkers =
   | { readonly kind: 'no-marker' };
 
 // Spaces and tabs before a marker go with it, so "Friday. [1]" becomes "Friday.". Group 1 is code (a
-// fenced block or an inline span): it stays text, so `rows[1]` in code is never a marker.
+// fenced block or an inline span): it stays text, so `rows[1]` in code is never a marker. Outside
+// code, a number that names a passage is read as a citation even when glued to a word, as in
+// rows[1], because a real citation can also be glued to a word.
 const MARKER = /(```[\s\S]*?```|`[^`\n]*`)|([ \t]*)\[(\d+)\](?!\()/g;
-// A character that makes a glued bracketed number code-like, as in rows[0] or f()[9].
+// A character that makes an out-of-range glued bracketed number code-like, as in rows[0] or f()[9].
 const GLUED = /[\w)`]/;
 
 // The Citation contract. Markers are 1-based numbers of the k passages in the prompt. A marker's

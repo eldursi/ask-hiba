@@ -17,6 +17,12 @@ export interface Diff {
   readonly deletedFile: boolean;
 }
 
+/** 1 file of the tree listing: its path and blob id. */
+export interface TreeEntry {
+  readonly path: string;
+  readonly blobId: string;
+}
+
 /**
  * 1 allowlisted `.md` file to read. A tree entry carries its blob id, so a held-back or unchanged file is
  * skipped without a download; a compare reports paths only, so a file it lists has no blob id until it is read.
@@ -48,7 +54,7 @@ export interface GitLabSource {
    * The adapter saves the next page so a long listing can pause and resume. May throw
    * `WaitRequired` (a `Retry-After` longer than the call can sleep).
    */
-  listTreePage(project: string, head: ProjectHead, page: string): Promise<readonly [readonly GitLabFile[], string]>;
+  listTreePage(project: string, sha: string, page: string): Promise<readonly [readonly TreeEntry[], string]>;
 
   /**
    * Read 1 file. Null when it could not be read after retries (unread: its stored object is kept and the

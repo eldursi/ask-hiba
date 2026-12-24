@@ -43,7 +43,7 @@ export interface QueryAuditEvent {
   // True when the hybrid request fell back to vector-only because the full-text field was not
   // ready. Absent when generation never ran.
   readonly hybridFallback?: boolean;
-  // True when the Converse path answered but could not save the turn, so the next follow-up
+  // True when the answer path answered but could not save the turn, so the next follow-up
   // in this session lacks it. Absent otherwise.
   readonly sessionSaveFailed?: boolean;
   // Raw status-read failure; the response reports unknown index age.

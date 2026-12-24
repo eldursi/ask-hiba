@@ -95,7 +95,6 @@ interface ImportSourceProps {
   readonly schedulesEnabled: boolean;
 }
 
-const RELEASE_CONDITION = sourceRecord.lock.conditions.release;
 const LOCK_KEY = { pk: { S: `{% '${LOCK_PK_PREFIX}' & $states.input.source %}` } };
 const RESULTS = '$states.input.results';
 const CLEANUP = '$states.input.cleanup';
@@ -141,7 +140,7 @@ export class ImportSource extends Construct {
       Arguments: {
         TableName: freshnessTable.tableName,
         Key: LOCK_KEY,
-        ConditionExpression: RELEASE_CONDITION,
+        ConditionExpression: sourceRecord.lock.conditions.release,
         ExpressionAttributeValues: { ':me': { S: IMPORT_OWNER } },
       },
       Output: keepInput,
@@ -169,7 +168,7 @@ export class ImportSource extends Construct {
         TableName: freshnessTable.tableName,
         Key: LOCK_KEY,
         UpdateExpression: 'SET draining = :true, drainUntil = :until',
-        ConditionExpression: RELEASE_CONDITION,
+        ConditionExpression: sourceRecord.lock.conditions.release,
         ExpressionAttributeValues: {
           ':me': { S: IMPORT_OWNER },
           ':true': { BOOL: true },
@@ -183,7 +182,7 @@ export class ImportSource extends Construct {
     });
     markDraining.addRetry(DYNAMO_LOCK_RETRY);
     // Not marked: a wait would fence no importer call that starts late, so keep ownership and email; the next
-    // schedule recovers it after its expiry and the drain allowance (owner decision).
+    // schedule recovers it after its expiry and the drain allowance.
     // The email keeps the original error and adds that MarkLockDraining failed (`opsAlertMessage` has no extra key).
     markDraining.addCatch(notifyFailure, {
       outputs: keepInput,
@@ -328,7 +327,7 @@ export class ImportSource extends Construct {
       timeout: SYNC_TIMING.importTimeout,
       logs: { destination: opsLogGroup(this, 'Logs'), level: LogLevel.ERROR },
     });
-    // Owner decision: redrive is denied. CDK adds an Allow for states:RedriveExecution to the Distributed Map
+    // Redrive is denied. CDK adds an Allow for states:RedriveExecution to the Distributed Map
     // policy and has no option to skip it, so drop that 1 statement (the Start, Describe and Stop grants stay).
     const mapPolicy = this.stateMachine.node.findChild('DistributedMapPolicy') as Policy;
     const mapStatements = (mapPolicy.document as unknown as { statements: PolicyStatement[] }).statements;

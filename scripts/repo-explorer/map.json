@@ -159,8 +159,8 @@
     "path": "src/core/errors/errors.ts",
     "type": "file",
     "summary": "Defines the typed errors that code returns instead of throwing.",
-    "details": "Each interface has its own error union, such as RetrievalError, GenerationError and CostGuardError. A kind names the step that failed: retrieval/* for the passage search and Rerank, generation/* for the model call, and answering/timeout for the deadline on the whole answer path. AppError is the union the answer path returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
-    "key": ["AppError", "APP_ERROR_KINDS", "RetrievalError", "GenerationError", "errorMessage", "errorName"]
+    "details": "Each interface has its own error union, such as RetrievalError, GenerationError and CostGuardError. A kind names the step that failed: retrieval/* for the passage search and Rerank, generation/* for the model call, and answering/timeout for the deadline on the whole answer path. AppError is the union the answer path returns to the serving layer, and a contract test compares its kinds, read from ERROR_PRESENTATION in the query handler, with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
+    "key": ["AppError", "RetrievalError", "GenerationError", "errorMessage", "errorName"]
   },
   {
     "path": "src/core/passage-header.test.ts",
@@ -1332,7 +1332,7 @@
     "type": "file",
     "summary": "Metrics, the CloudWatch dashboard and alarms derived from the query audit log.",
     "details": "Metric filters read JSON fields the query Lambda writes, so metrics and the audit trail agree. It alarms on Bedrock throttles, on refused questions (refusalAlarmCount or more within refusalAlarmMinutes, default 3 within 15 minutes, however many were answered), on audit delivery failures, and on the first over-cap, permanent retrieval or generation error or grounding outage. parseRefusalAlarmSetting in infra/config.ts checks the 2 refusal settings for CDK synth and the production config. The dashboard keeps a refusal rate chart and draws cost widgets from the unit prices.",
-    "key": ["ObservabilityConstruct", "QUERY_METRICS_NAMESPACE", "REFUSAL_ALARM_SETTINGS"]
+    "key": ["ObservabilityConstruct", "QUERY_METRICS_NAMESPACE"]
   },
   {
     "path": "infra/constructs/ops-alarm.ts",
@@ -1965,7 +1965,7 @@
     "path": "ingestion/aws/state-store.test.ts",
     "type": "file",
     "summary": "Tests the state store: read, write, delete and listing under an ETag chain.",
-    "details": "A write with a stale ETag must raise StateConflict. It also covers the cleanup methods listStateFiles and deleteIfMatch.",
+    "details": "A write with a stale ETag, a 409 or a missing file must be refused with the S3 error itself. It also covers the cleanup methods listStateFiles and deleteIfMatch.",
     "key": []
   },
   {
@@ -2199,7 +2199,7 @@
     "path": "ingestion/aws/state-store.ts",
     "type": "file",
     "summary": "Reads and writes the state file of each scope in S3 under an ETag chain.",
-    "details": "The state file lives at ingestion-state/<source>/<scope>.json, outside every indexed prefix. Each write is conditional on the previous ETag, and a lost race throws StateConflict (defined in core/errors.ts), which the scope run turns into ScopeOwned.",
+    "details": "The state file lives at ingestion-state/<source>/<scope>.json, outside every indexed prefix. Each write is conditional on the previous ETag, and a lost race passes the S3 refusal on, which the scope run turns into ScopeOwned.",
     "key": ["StateStore"]
   },
   {
@@ -2248,12 +2248,11 @@
     "path": "ingestion/core/errors.ts",
     "type": "file",
     "summary": "All error classes of the scope state design, each with an explicit name.",
-    "details": "The name reaches Step Functions, alarms and the ops email, so each class sets it by hand. Examples are StateCorruptError, ListingUnavailable, ScopeOwned, StateConflict, CorpusWriteRefused and ImportRequestInvalid. It also holds errorMessage, which reads the message of a thrown value, and refusedBeforeApply, which names the 2 S3 errors that prove a state write did not happen.",
+    "details": "The name reaches Step Functions, alarms and the ops email, so each class sets it by hand. Examples are StateCorruptError, ListingUnavailable, ScopeOwned, CorpusWriteRefused and ImportRequestInvalid. It also holds errorMessage, which reads the message of a thrown value, and refusedBeforeApply, which names the 2 S3 errors that prove a state write did not happen.",
     "key": [
       "StateCorruptError",
       "ListingUnavailable",
       "ScopeOwned",
-      "StateConflict",
       "CorpusWriteRefused",
       "ImportRequestInvalid",
       "errorMessage",
@@ -2300,7 +2299,7 @@
     "type": "file",
     "summary": "The metadata file shared by every source: typed attributes, size budget and the deprecated mark.",
     "details": "The Knowledge Base caps custom metadata at 1 KB and 35 keys, so the budget is 921 bytes, which always binds before the key limit. fit trims a list attribute until the file fits, and markDeprecated sets deprecated true on a stored file.",
-    "key": ["serializeMetadata", "checkBudget", "fit", "markDeprecated", "typedAttributes"]
+    "key": ["serializeMetadata", "inspectMetadata", "fit", "markDeprecated", "typedAttributes"]
   },
   {
     "path": "ingestion/core/plan.ts",

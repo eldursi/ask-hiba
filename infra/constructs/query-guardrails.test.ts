@@ -3,7 +3,7 @@
 // The grounding guardrail always runs on the Standard tier through the EU guardrail profile, so
 // the query role also needs ApplyGuardrail on that profile in each of its destination Regions.
 import { describe, it, expect } from 'vitest';
-import { guardrailProfileDestinations } from '../model-region-check.js';
+import { guardrailProfileDestinations } from '../config.js';
 import { groundingGuardrailCalls, synthRetrieval } from '../../tests/support/synth.js';
 
 describe('query guardrails: ApplyGuardrail grant', () => {

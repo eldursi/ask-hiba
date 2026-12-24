@@ -1,13 +1,22 @@
 // Whole listings for client tests only. Production adapters save each page's cursor in the state file.
-import type { ConfluenceSource, PageSummary } from '../../core/confluence-source.js';
+import type { ConfluenceSource, ListedPage, PageSummary } from '../../core/confluence-source.js';
 import type { GitLabFile, GitLabSource, ProjectHead } from '../../core/gitlab-source.js';
 
 export const gitlabFiles = async (source: GitLabSource, project: string, head: ProjectHead): Promise<GitLabFile[]> => {
   const files: GitLabFile[] = [];
   let next = '1';
   do {
-    const [batch, following] = await source.listTreePage(project, head, next);
-    files.push(...batch);
+    const [batch, following] = await source.listTreePage(project, head.sha, next);
+    files.push(
+      ...batch.map(({ path, blobId }) => ({
+        repo: project,
+        path,
+        blobId,
+        ref: head.branch,
+        webUrl: head.webUrl,
+        commit: head.sha,
+      })),
+    );
     next = following;
   } while (next);
   return files;
@@ -18,7 +27,7 @@ export const confluencePages = async (
   space: string,
   spaceId: string,
 ): Promise<PageSummary[]> => {
-  const pages: PageSummary[] = [];
+  const pages: ListedPage[] = [];
   let next: string | null = null;
   do {
     const [batch, following] = await source.listSpacePage(space, spaceId, next);

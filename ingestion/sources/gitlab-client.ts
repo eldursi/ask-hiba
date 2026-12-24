@@ -10,7 +10,7 @@
 // tree instead. A single file whose content fetch fails, or whose base64 is broken, reads as `null` (unread,
 // kept). A file that is not UTF-8 throws `PermanentDocumentError` with its blob id; there is no size cap.
 import { ListingUnavailable, PermanentDocumentError, errorMessage } from '../core/errors.js';
-import type { Diff, GitLabFile, GitLabSource, ProjectHead } from '../core/gitlab-source.js';
+import type { Diff, GitLabFile, GitLabSource, ProjectHead, TreeEntry } from '../core/gitlab-source.js';
 import { inScope, parseFrontMatter, parseIdentifiers, titleFor, type SourceDoc } from '../core/gitlab-content.js';
 import type { RetryPolicy } from '../core/retry.js';
 import {
@@ -131,34 +131,21 @@ export class GitLabHttpSource implements GitLabSource {
   }
 
   /**
-   * 1 page of the tree at the fixed commit `head.sha`, and the next page ("" when done). The tree of a commit
+   * 1 page of the tree at the fixed commit `sha`, and the next page ("" when done). The tree of a commit
    * never changes, so a page number saved in a listing continuation resumes it exactly.
    */
-  async listTreePage(
-    project: string,
-    head: ProjectHead,
-    page: string,
-  ): Promise<readonly [readonly GitLabFile[], string]> {
+  async listTreePage(project: string, sha: string, page: string): Promise<readonly [readonly TreeEntry[], string]> {
     try {
       const { body, headers } = await this.getJson(`/projects/${quote(project)}/repository/tree`, {
         recursive: 'true',
-        ref: head.sha,
+        ref: sha,
         per_page: String(PER_PAGE),
         page,
       });
       const files = asArray(body, 'tree page')
         .map((item) => asObject(item, 'tree item'))
         .filter((item) => item.type === 'blob' && inScope(String(item.path ?? '')))
-        .map(
-          (item): GitLabFile => ({
-            repo: project,
-            path: String(item.path ?? ''),
-            blobId: requiredText(item, 'id', 'tree item'),
-            ref: head.branch,
-            webUrl: head.webUrl,
-            commit: head.sha,
-          }),
-        );
+        .map((item): TreeEntry => ({ path: String(item.path ?? ''), blobId: requiredText(item, 'id', 'tree item') }));
       return [files, headers.get('X-Next-Page') || '']; // GitLab pagination: empty when done
     } catch (e) {
       if (!isReadError(e)) throw e;
@@ -225,7 +212,7 @@ export class GitLabHttpSource implements GitLabSource {
       repo,
       commitSha,
       content: raw,
-      url: webUrl ? `${webUrl}/-/blob/${blob}` : blob,
+      url: `${webUrl}/-/blob/${blob}`,
       title: titleFor(meta, body, path),
       identifiers,
       blobId,

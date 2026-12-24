@@ -18,8 +18,7 @@ import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import { CleanupLambda } from './cleanup-lambda.js';
 import {
-  ALLOWED_PROJECTS_FILE,
-  ALLOWED_SPACES_FILE,
+  ALLOWLIST_FILES,
   CONFLUENCE_PREFIX,
   GITLAB_PREFIX,
   HELD_BACK_LOG_TERM,
@@ -44,8 +43,6 @@ interface SourceImport {
   readonly label: string;
   // The entry file in `ingestion/handlers/`.
   readonly entryFile: string;
-  // The allowlist file name the implementation reads (projects or spaces).
-  readonly allowlistFile: string;
   // S3 keys this importer may read and write: its corpus prefix and its own sync state.
   // Never the whole bucket and never the other source's state.
   readonly objectKeyPatterns: readonly string[];
@@ -55,14 +52,12 @@ export const SOURCE_IMPORTS: Readonly<Record<SyncSource, SourceImport>> = {
   gitlab: {
     label: 'GitLab',
     entryFile: 'gitlab-import.ts',
-    allowlistFile: ALLOWED_PROJECTS_FILE,
     // The state folder; `stateKey` in ingestion/core/state.ts builds the key inside it.
     objectKeyPatterns: [`${GITLAB_PREFIX}*`, `${STATE_ROOT}gitlab/*`],
   },
   confluence: {
     label: 'Confluence',
     entryFile: 'confluence-import.ts',
-    allowlistFile: ALLOWED_SPACES_FILE,
     // The state folder; `stateKey` in ingestion/core/state.ts builds the key inside it.
     objectKeyPatterns: [`${CONFLUENCE_PREFIX}*`, `${STATE_ROOT}confluence/*`],
   },
@@ -104,7 +99,7 @@ export class ImporterLambda extends Construct {
         [INGESTION_ENV.CONCURRENCY]: String(props.settings.concurrency),
       },
       reservedConcurrency: props.settings.concurrency,
-      bundledFiles: { [spec.allowlistFile]: allowlistJson(props.allowlist) },
+      bundledFiles: { [ALLOWLIST_FILES[props.source]]: allowlistJson(props.allowlist) },
       opsTopic: props.opsTopic,
       alarmDescription: `${spec.label} import failed`,
     });
@@ -150,13 +145,12 @@ interface ImporterFunctionProps {
 // The Lambda maximum. No in-Lambda time budget: a call stops at a checkpoint when TIME_MARGIN_MS is left,
 // and the Duration alarm warns at IMPORT_DURATION_ALARM. The source lock stays at least 10 times this
 // (tests/architecture/stack-ownership.architecture.test.ts).
-const IMPORT_TIMEOUT = SYNC_TIMING.importerLambdaTimeout;
 
 const importerFunction = (scope: Construct, props: ImporterFunctionProps): LambdaFunction => {
   const fn = ingestionFunction(scope, props.fnId, {
     entryFile: props.entryFile,
     bundledFiles: props.bundledFiles,
-    timeout: IMPORT_TIMEOUT,
+    timeout: SYNC_TIMING.importerLambdaTimeout,
     memorySize: IMPORT_MEMORY_MB,
     // A 2nd call while 1 runs is refused (Lambda.TooManyRequestsException) and never runs, so the
     // machines can retry it safely and a release waits for a running batch.

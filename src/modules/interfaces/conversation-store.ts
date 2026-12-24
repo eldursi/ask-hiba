@@ -1,4 +1,4 @@
-// ConversationStore: the latest turns of a conversation on the Converse path, which has no
+// ConversationStore: the latest turns of a conversation, which has no
 // session of its own. 1 window of turns per session. A failure is a typed error the Conversation module (src/modules/conversation) turns into a soft fault: a new session, or
 // an answer whose turn was not saved.
 import type { Result } from '../../core/result/result.js';

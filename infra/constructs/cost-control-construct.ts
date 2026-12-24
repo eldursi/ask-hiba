@@ -59,13 +59,10 @@ export class CostControlConstruct extends Construct {
     // The topic is created FIRST so its ARN can be handed to the Budget watcher: the Budget watcher refuses to
     // engage on a delivery that did not come from this exact topic (see below).
     //
-    // Deliberately NOT encrypted. AWS documents that a Budgets notification target topic with
-    // server-side encryption enabled will silently fail to receive notifications unless the KMS key
-    // policy additionally grants budgets.amazonaws.com kms:GenerateDataKey*/kms:Decrypt - so
-    // "encrypt every topic" applied here would take the money backstop offline with no error
-    // surfaced anywhere. AWS also documents that Budgets cannot publish to an SNS topic in a
-    // DIFFERENT account, which is why the confused-deputy conditions below can safely pin
-    // aws:SourceAccount to this account with no legitimate cross-account case to accommodate.
+    // Deliberately NOT encrypted: a Budgets target topic with server-side encryption silently receives nothing
+    // unless the KMS key policy also grants budgets.amazonaws.com kms:GenerateDataKey*/kms:Decrypt, which would
+    // take the money backstop offline with no error. Budgets cannot publish to a topic in another account, so the
+    // conditions below can pin aws:SourceAccount to this account.
     const topic = new Topic(this, 'BudgetAlarmTopic');
 
     const watcherLogs = opsLogGroup(this, 'BudgetWatcherLogs');
@@ -98,20 +95,12 @@ export class CostControlConstruct extends Construct {
 
     // AWS Budgets must be allowed to publish to the topic (the service, not an account principal).
     //
-    // CONFUSED-DEPUTY PREVENTION. Unconditioned, this statement lets budgets.amazonaws.com publish
-    // here on behalf of ANY AWS account: anyone who learns the topic ARN creates a $0.01 budget in
-    // their own account, points it at this ARN, and trips our Spend stop - a remote, unauthenticated
-    // full outage of /query requiring a manual reset. aws:SourceAccount + aws:SourceArn confine the
-    // grant to budgets owned by THIS account.
+    // Confused-deputy prevention: aws:SourceAccount + aws:SourceArn confine the grant to budgets of THIS account;
+    // otherwise anyone who learns the topic ARN could trip the Spend stop from their own account.
     // https://docs.aws.amazon.com/cost-management/latest/userguide/cross-service-confused-deputy-prevention.html
-    //
-    // Two details that are easy to get wrong, both of which refuse the request and SILENTLY:
-    //   * The region segment is EMPTY (`arn:aws:budgets::<account>:budget/*`). Budgets is a global
-    //     service; inserting eu-west-1 there matches nothing.
-    //   * The match is ArnLike over a WILDCARD, never StringEquals on a full budget ARN. AWS does
-    //     not document the exact ARN Budgets stamps on a notification, so a pinned value that turns
-    //     out to be wrong drops every notification - the Spend stop goes offline with no error,
-    //     no alarm and no log anywhere. The wildcard is as tight as it can be made safely.
+    // Two details, both refused silently when wrong: the region segment of the SourceArn is EMPTY
+    // (`arn:aws:budgets::<account>:budget/*`, Budgets is global), and the match is ArnLike over a wildcard, never
+    // StringEquals on a full budget ARN (AWS does not document the exact ARN of a notification).
     topic.addToResourcePolicy(
       new PolicyStatement({
         effect: Effect.ALLOW,

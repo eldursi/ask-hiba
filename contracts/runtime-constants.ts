@@ -11,6 +11,11 @@ export const RERANK_REGION = 'eu-central-1';
 // Control-table and cost-table keys.
 // The Spend stop item: the Budget watcher writes it, DynamoCostGuard reads it.
 export const SPEND_STOP_KEY = 'spend-stop';
+// The question-count items: DynamoCostGuard writes `count#<period>`, and the query role may update only keys with this prefix.
+export const COUNT_PK_PREFIX = 'count#';
+
+// The Bedrock ingestion job statuses that end a job. IndexSource and the inspection read the same list.
+export const ENDED_JOB_STATUSES = ['COMPLETE', 'FAILED', 'STOPPED'] as const;
 
 // The vector index. CANNOT CHANGE IN PLACE: the dimension is fixed at index creation.
 // The embedding dimension: Titan Text Embeddings V2's default output, used by the index and the
@@ -28,8 +33,8 @@ export const STATE_ROOT = 'ingestion-state/';
 
 // The allowlist files written into each import and cleanup bundle at synth time (infra) and read at cold
 // start (ingestion/handlers/importer-config.ts).
-export const ALLOWED_PROJECTS_FILE = 'allowed-projects.json';
-export const ALLOWED_SPACES_FILE = 'allowed-spaces.json';
+const ALLOWED_PROJECTS_FILE = 'allowed-projects.json';
+const ALLOWED_SPACES_FILE = 'allowed-spaces.json';
 
 // The sources the ingestion imports. Infra, the cleanup handler and the ingestion core share this list.
 export const SYNC_SOURCES = ['gitlab', 'confluence'] as const;
@@ -56,7 +61,7 @@ export const LAST_COMPLETE_SYNC_PK_PREFIX: string = sourceRecord.lastCompleteSyn
 export const HELD_BACK_LOG_TERM = 'ASK_HIBA_INGEST_HELD_BACK';
 // A GitLab project or Confluence space could not be listed after retries; its documents are kept.
 export const PROJECT_STALE_LOG_TERM = 'ASK_HIBA_INGEST_PROJECT_STALE';
-// 1 line per importer call (the scope worker). It has no alarm: the metric filters read it for rates.
+// 1 line per importer call (the scope worker). Log only: no alarm and no metric filter.
 export const SCOPE_DONE_LOG_TERM = 'ASK_HIBA_INGEST_SCOPE_DONE';
 // An audit write failed at the query edge.
 export const AUDIT_DELIVERY_FAILED = 'audit-delivery-failed';

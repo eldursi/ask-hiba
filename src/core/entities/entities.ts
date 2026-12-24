@@ -4,7 +4,6 @@
 
 export interface Question {
   readonly text: string;
-  readonly sourceIp?: string; // for the audit record
   // The conversation this question continues; the Conversation checks whether it can continue it.
   readonly sessionId?: string;
 }

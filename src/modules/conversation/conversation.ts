@@ -55,7 +55,7 @@ export class Conversation {
     opened: OpenConversation,
     question: string,
     result: Result<Answer, unknown>,
-    cited: readonly Passage[] = [],
+    cited: readonly Passage[],
   ): Promise<{ readonly saveFailed: boolean }> {
     const answered = result.ok && !result.value.refused;
     const answer = answered ? result.value.text : '';

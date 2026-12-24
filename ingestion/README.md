@@ -29,8 +29,8 @@ A third source needs all of these in 1 change:
 
 1. An adapter in `core/<source>-scope-adapter.ts`, its content module, its client in `sources/` and its handler in `handlers/`.
 2. Its name in `SYNC_SOURCES`, its prefix in `SOURCE_PREFIXES` and its allowlist file in `ALLOWLIST_FILES` (all in `../contracts/runtime-constants.ts`), and its defaults in `SOURCE_IMPORT_DEFAULTS` (`../infra/source-import-settings.ts`).
-3. A `SOURCE_IMPORTS` entry (handler, allowlist file, S3 keys) in `../infra/constructs/importer-lambda.ts`.
-4. In `../infra/ingestion-stack.ts`: an `ImporterLambda`, a `branches` entry (`SyncBranch[]`, from `../infra/constructs/sync-steps.ts`) and a data source id.
+3. A `SOURCE_IMPORTS` entry (handler, S3 keys) in `../infra/constructs/importer-lambda.ts`.
+4. In `../infra/ingestion-stack.ts`: an `ImporterLambda`, and an entry in the `sources` list that feeds `IndexSource` and `ImportSource` (with its data source id).
 5. Its env names (base URL, secret ARN) in `../contracts/ingestion-env.ts`, and its prefix in `INDEXED_PREFIXES` (`../infra/config.ts`). Also check the source folder list that `../infra/constructs/index-machine.ts` leaves out of the index Lambda assets.
 6. Deployment settings: the context keys for its list and base URL in `../infra/deployment-config.ts`, its entry in `freshnessSources`, its token secret and `sourceImportSettings` in `../infra/ingestion-stack.ts`, and (if dev sync tests cover it) `SourceMock` in `../infra/constructs/source-mock-construct.ts`.
 7. Documentation: [Sources and tokens](../docs/sources-and-tokens.md) and [configuration reference](../docs/deploy/configuration-reference.md).

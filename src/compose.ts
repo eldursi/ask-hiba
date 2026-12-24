@@ -37,6 +37,9 @@ export const createProductionApp = (env: NodeJS.ProcessEnv = process.env): Produ
 
   // The ARN of the tagged application inference profile that the stack creates.
   const modelArn = settings.modelArn;
+  // The non-answer check and the follow-up rewrite run on the non-answer check model when one is set
+  // (usually cheaper), else on MODEL_ARN.
+  const auxModelArn = settings.nonAnswerCheckModelArn ?? modelArn;
 
   const docClient = deadlineAwareClient(makeDynamoDocumentClient());
   // Reads that spend no model tokens get their own client with 3 SDK attempts: the Spend stop
@@ -63,9 +66,7 @@ export const createProductionApp = (env: NodeJS.ProcessEnv = process.env): Produ
         numberOfResults: rerankerModelArn ? settings.rerankCandidates : settings.numberOfResults,
         suppressDeprecated: settings.suppressDeprecated,
       }),
-      // The standalone-question rewrite of a follow-up runs on the non-answer check model when one
-      // is set (usually cheaper), else on MODEL_ARN.
-      rewriteModelArn: settings.nonAnswerCheckModelArn,
+      rewriteModelArn: auxModelArn,
       inputOutputGuardrail: { guardrailId: settings.ioGuardrailId, guardrailVersion: settings.ioGuardrailVersion },
     },
     rerankerModelArn
@@ -105,9 +106,7 @@ export const createProductionApp = (env: NodeJS.ProcessEnv = process.env): Produ
       }),
       // The non-answer check, on unless NON_ANSWER_CHECK='off': it turns a grounded
       // non-answer into a refusal. It lets the request continue unchecked, so a non-answer check outage never refuses a good answer.
-      settings.nonAnswerCheck
-        ? new BedrockNonAnswerCheck(bedrockRuntime, { modelArn: settings.nonAnswerCheckModelArn ?? modelArn })
-        : undefined,
+      settings.nonAnswerCheck ? new BedrockNonAnswerCheck(bedrockRuntime, { modelArn: auxModelArn }) : undefined,
     ),
   });
 

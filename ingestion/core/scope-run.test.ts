@@ -385,7 +385,7 @@ describe('the ETag chain fences a scope', () => {
     const c = call(s3, () => moved);
     const error = await run(c).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ScopeOwned);
-    expect((error as ScopeOwned).cause).toMatchObject({ name: 'StateConflict' });
+    expect((error as ScopeOwned).cause).toBe(refusal);
     expect(s3.puts).toHaveLength(1);
     expect(stored(s3)).toEqual(state());
   });

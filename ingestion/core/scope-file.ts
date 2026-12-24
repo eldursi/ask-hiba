@@ -338,7 +338,8 @@ export const startScope = async (deps: ScopeRunDeps, request: ScopeRequest): Pro
 
   const planned = plan(file.state, outcome, run);
   const target = outcome.done.target;
-  const pending = [...planned.refs, ...planned.retries.map((key) => deps.adapter.retryRef(key))];
+  const retryRef = deps.adapter.retryRef?.bind(deps.adapter);
+  const pending = [...planned.refs, ...(retryRef ? planned.retries.map((key) => retryRef(key)) : [])];
   if (planned.removals.length > 0 || pending.length > 0) {
     // Persist pre-removal `file.state` with the owner mark before constructing `postRemovalState`, so a crash
     // during removals keeps `docs`/`refetch` entries while `postRemovalState.ownerMark` stays current.

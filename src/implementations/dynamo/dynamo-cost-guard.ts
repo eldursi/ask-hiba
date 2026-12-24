@@ -10,7 +10,7 @@ import { errorMessage, errorName, type CostGuardError } from '../../core/errors/
 import type { CostGuard } from '../../modules/interfaces/cost-guard.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { SECONDS_PER_DAY, epochSeconds } from './time.js';
-import { SPEND_STOP_KEY } from '../../../contracts/runtime-constants.js';
+import { COUNT_PK_PREFIX, SPEND_STOP_KEY } from '../../../contracts/runtime-constants.js';
 import { currentRequestAbortSignal } from '../../modules/serving/request-deadline.js';
 
 const COUNTER_TTL_DAYS = 2;
@@ -87,7 +87,7 @@ export class DynamoCostGuard implements CostGuard {
   private async countOne(): Promise<Result<void, CostGuardError>> {
     const command = new UpdateCommand({
       TableName: this.config.tableName,
-      Key: { pk: `count#${new Date().toISOString().slice(0, 10)}` },
+      Key: { pk: `${COUNT_PK_PREFIX}${new Date().toISOString().slice(0, 10)}` },
       UpdateExpression: 'ADD #c :one SET #ttl = :ttl',
       ConditionExpression: 'attribute_not_exists(#c) OR #c < :cap',
       ExpressionAttributeNames: { '#c': 'count', '#ttl': 'ttl' },

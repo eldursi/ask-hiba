@@ -86,7 +86,7 @@ describe('import: a state write whose file is gone (404 NoSuchKey with If-Match)
       return NOTHING_TO_FETCH;
     });
     expect(error).toBeInstanceOf(ScopeOwned);
-    expect((error as ScopeOwned).cause).toMatchObject({ name: 'StateConflict' });
+    expect((error as ScopeOwned).cause).toMatchObject({ name: 'NoSuchKey' });
     expect(s3.puts).toHaveLength(1);
     expect(s3.objects.has(KEY)).toBe(false);
     expect(s3.deletes).toEqual([]);

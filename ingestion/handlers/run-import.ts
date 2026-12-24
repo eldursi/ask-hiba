@@ -28,9 +28,7 @@ export type BuildWiring = (input: { env: Env; secrets: SecretsSender; retry: Ret
  * becomes `WaitRequired`.
  */
 const workerRetry = (env: Env, context: Pick<LambdaCall, 'getRemainingTimeInMillis'>): RetryPolicy => {
-  const rate =
-    requiredInt(INGESTION_ENV.REQUESTS_PER_MINUTE, env) /
-    (env[INGESTION_ENV.CONCURRENCY] ? requiredInt(INGESTION_ENV.CONCURRENCY, env) : 1);
+  const rate = requiredInt(INGESTION_ENV.REQUESTS_PER_MINUTE, env) / requiredInt(INGESTION_ENV.CONCURRENCY, env);
   return new RetryPolicy({
     callsPerMinute: rate,
     sleepBudget: () => (context.getRemainingTimeInMillis() - TIME_MARGIN_MS) / 1000,

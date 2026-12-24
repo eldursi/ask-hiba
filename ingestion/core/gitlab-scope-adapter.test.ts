@@ -9,7 +9,7 @@ import { ListingUnavailable } from './errors.js';
 import { contentSha } from './formats.js';
 import { buildMetadata } from './gitlab-content.js';
 import { COMPARE_MAX_PATHS, GitLabScopeAdapter } from './gitlab-scope-adapter.js';
-import { checkBudget } from './metadata.js';
+import { inspectMetadata } from './metadata.js';
 import { RetryPolicy } from './retry.js';
 import type { Listing } from './scope-adapter.js';
 import { emptyState, type DocRecord, type GitlabCursor, type ScopeState } from './state.js';
@@ -516,7 +516,7 @@ describe('modified_at is the last commit date of the file', () => {
       },
       1_767_323_045,
     );
-    expect(checkBudget(text)).toBeNull();
+    expect(inspectMetadata(text).ok).toBe(true);
     expect(JSON.parse(text).metadataAttributes.modified_at.value.numberValue).toBe(1_767_323_045);
   });
 });

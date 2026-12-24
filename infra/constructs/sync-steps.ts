@@ -15,10 +15,6 @@ import { SEND_RETRY } from './sync-timing.js';
 // The freshness heartbeat: FinaliseResult publishes it after a commit; the freshness alarm watches its silence.
 export const SYNC_METRIC_NAMESPACE = 'AskHiba/Ingestion/Sync';
 export const LAST_COMPLETE_SYNC_METRIC_NAME = 'LastCompleteSyncUpdated';
-export interface SyncBranch {
-  readonly name: string;
-  readonly dataSourceId: string;
-}
 export const INDEX_REQUEST = syncProtocol.indexRequest;
 export const OWNERS = syncProtocol.owners;
 export const IMPORTER_ANSWER = syncProtocol.importerAnswer;

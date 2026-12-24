@@ -11,6 +11,9 @@ export interface PageSummary {
   readonly deprecated: boolean; // the page carries the `deprecated` label (from the space's label listing)
 }
 
+/** 1 page as the space listing reports it: the label listing sets `deprecated` later. */
+export type ListedPage = Omit<PageSummary, 'deprecated'>;
+
 export interface DeprecatedLabelPage {
   readonly labelIds: readonly string[];
   readonly next: string | null;
@@ -33,7 +36,7 @@ export interface ConfluenceSource {
     space: string,
     spaceId: string,
     url: string | null,
-  ): Promise<readonly [readonly PageSummary[], string | null]>;
+  ): Promise<readonly [readonly ListedPage[], string | null]>;
 
   /**
    * Phase 1 of the label read: 1 request for 1 page of the space's labels from the cursor URL (null: the first

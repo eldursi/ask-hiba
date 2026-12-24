@@ -212,10 +212,10 @@ pre_deploy_checks() {
   fi
 
   # 6) Model Region check: reuse check_model_region. The EU guardrail profile (Standard tier)
-  #    is checked too; its ARN comes from guardrailProfileArn in infra/model-region-check.ts.
+  #    is checked too; its ARN comes from guardrailProfileArn in infra/config.ts.
   if [[ ${#resolved_arns[@]} -gt 0 ]]; then
     local guardrail_arn
-    guardrail_arn="$(pnpm exec tsx -e 'import { guardrailProfileArn } from "./infra/model-region-check.ts"; console.log(guardrailProfileArn(process.argv[1], process.argv[2]))' "$REGION" "${expected_account:-$account}")"
+    guardrail_arn="$(pnpm exec tsx -e 'import { guardrailProfileArn } from "./infra/config.ts"; console.log(guardrailProfileArn(process.argv[1], process.argv[2]))' "$REGION" "${expected_account:-$account}")"
     resolved_arns+=("guardrailProfile=$guardrail_arn")
     if out="$(check_model_region "${resolved_arns[@]}" 2>&1)"; then
       pf_pass "model Region check: every destination region is allowed"

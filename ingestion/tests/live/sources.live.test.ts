@@ -30,10 +30,17 @@ describe.skipIf(!gitlab)('GitLab client against a real project', () => {
     const head = await source.head(project);
     expect(head.sha).toMatch(/^[0-9a-f]{40}$/);
     expect(head.branch).not.toBe('');
-    const [files] = await source.listTreePage(project, head, '1');
+    const [files] = await source.listTreePage(project, head.sha, '1');
     const markdown = files.find((f) => f.path.endsWith('.md'));
     expect(markdown, 'the project needs 1 Markdown file on the first tree page').toBeDefined();
-    const doc = await source.readFile(markdown!);
+    const doc = await source.readFile({
+      repo: project,
+      path: markdown!.path,
+      blobId: markdown!.blobId,
+      ref: head.branch,
+      webUrl: head.webUrl,
+      commit: head.sha,
+    });
     expect(doc?.blobId).toBeTruthy();
     expect(doc?.commitSha).toBeTruthy();
   });
@@ -51,7 +58,7 @@ describe.skipIf(!confluence)('Confluence client against a real space', () => {
     const spaceId = await source.spaceId(key);
     const [pages] = await source.listSpacePage(key, spaceId, null);
     expect(pages.length, 'the space needs 1 page').toBeGreaterThan(0);
-    const page = await source.readPage(pages[0]!);
+    const page = await source.readPage({ ...pages[0]!, deprecated: false });
     expect(page?.version).toBeGreaterThan(0);
     expect(page?.url).toMatch(/^https:\/\//);
   });

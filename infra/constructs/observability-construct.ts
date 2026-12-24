@@ -17,8 +17,6 @@ import type { AppError } from '../../src/core/errors/errors.js';
 
 export const QUERY_METRICS_NAMESPACE = 'AskHiba/Query';
 
-// tests/doc-drift.test.ts imports it from here.
-export { REFUSAL_ALARM_SETTINGS } from '../config.js';
 // Bedrock throttles per 5-minute period before ops is paged. Not calibrated: [VERIFY] after the
 // first weeks of real traffic.
 const BEDROCK_THROTTLE_ALARM_THRESHOLD = 5;

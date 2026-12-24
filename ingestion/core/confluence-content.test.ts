@@ -2,7 +2,7 @@
 // rendered body, and the page metadata file.
 import { describe, expect, it } from 'vitest';
 import { buildPageMetadata, pageText } from './confluence-content.js';
-import { METADATA_MAX_BYTES, checkBudget, serializeMetadata } from './metadata.js';
+import { METADATA_MAX_BYTES, inspectMetadata, serializeMetadata } from './metadata.js';
 import { confluencePage } from '../tests/support/docs.js';
 
 describe('page text', () => {
@@ -69,7 +69,7 @@ describe('page metadata budget', () => {
       shortUrl: 'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=7',
     };
     const text = buildPageMetadata(page);
-    expect(checkBudget(text)).toBeNull();
+    expect(inspectMetadata(text).ok).toBe(true);
     expect(attributes(text).url.value.stringValue).toBe(page.shortUrl);
     expect(attributes(text).title.value.stringValue).toBe(longTitle); // the title is kept whole while it fits
   });
@@ -89,7 +89,7 @@ describe('page metadata budget', () => {
       shortUrl: 'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=7',
     };
     const text = buildPageMetadata(page);
-    expect(checkBudget(text)).toBeNull();
+    expect(inspectMetadata(text).ok).toBe(true);
     const stored = attributes(text).title.value.stringValue as string;
     expect(stored.endsWith('…')).toBe(true);
     expect(title.startsWith(stored.slice(0, -1))).toBe(true);
@@ -101,7 +101,7 @@ describe('page metadata budget', () => {
     const shortUrl = 'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=7';
     const page = { ...confluencePage(7, { title }), shortUrl };
     const text = buildPageMetadata(page);
-    expect(checkBudget(text)).toBeNull();
+    expect(inspectMetadata(text).ok).toBe(true);
     expect(Buffer.byteLength(text, 'utf8')).toBeLessThanOrEqual(METADATA_MAX_BYTES);
 
     const stored = attributes(text).title.value.stringValue as string;

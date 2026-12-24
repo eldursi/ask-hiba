@@ -8,13 +8,12 @@
 // A row:
 // - `env`: the Lambda environment variable (absent: a synth-only setting of the query API);
 // - `context`: the CDK context key an operator sets (absent: the stacks set it, a resource);
-// - `presence`: `required` is always set at synth (a default or a stack resource) and fails cold start without it; `required-at-cold-start` may be absent
-//   at synth (the dev default sets no model), but the Lambda cannot start without it; `optional` may be absent;
+// - `presence`: `required` fails cold start when the variable is absent; `optional` may be absent. A required
+//   setting with no `default` and no stack resource (`modelArn`) may be absent at synth, because the dev default sets no model;
 // - `default`: the value at synth when the context key is unset (it is then written to the env);
 // - `coldStartDefault`: the value at cold start when the variable is absent or empty;
 // - `omitDefault`: the env leaves the variable out when the value equals `default`;
-// - `readBy`: the code that consumes the value.
-// Adding a setting: add a row here, then use its value (infra/AGENTS.md, "Links between stacks", "New query Lambda setting").
+// Adding a setting: add a row here, then use its value (infra/AGENTS.md, "Rules", bullet "Query Lambda settings").
 
 interface Codec<T> {
   // `raw` is set: undefined, null and '' are "unset" and never reach `parse`.
@@ -172,7 +171,7 @@ const DEFAULT_CONVERSATION_WINDOW_TURNS = 6;
 const DEFAULT_RERANK_CANDIDATES = 100;
 const DEFAULT_PASSAGES_TO_MODEL = 20;
 
-type Presence = 'required' | 'required-at-cold-start' | 'optional';
+type Presence = 'required' | 'optional';
 interface Row<T> {
   readonly env?: string;
   readonly context?: string;
@@ -181,7 +180,6 @@ interface Row<T> {
   readonly default?: T;
   readonly coldStartDefault?: T;
   readonly omitDefault?: true;
-  readonly readBy: string;
 }
 const row = <T, const R extends Omit<Row<T>, 'codec'>>(codec: Codec<T>, rest: R): R & { codec: Codec<T> } => ({
   ...rest,
@@ -193,21 +191,18 @@ export const QUERY_SETTINGS = {
   freshnessTableName: row(text, {
     env: 'FRESHNESS_TABLE_NAME',
     presence: 'required',
-    readBy: 'DynamoCostGuard, DynamoFreshnessCheck',
   }),
   dailyCap: row(int(1), {
     env: 'DAILY_CAP',
     context: 'dailyCap',
     presence: 'required',
     default: DEFAULT_DAILY_CAP,
-    readBy: 'DynamoCostGuard',
   }),
   // Set by the stack from context gitlabProjects and confluenceSpaces.
   freshnessRequiredSources: row(csv, {
     env: 'FRESHNESS_REQUIRED_SOURCES',
     presence: 'optional',
     coldStartDefault: [],
-    readBy: 'DynamoFreshnessCheck (empty = no source: the index age reads unknown)',
   }),
   // An index older than this many hours is reported `stale` on every /query response. It never
   // blocks answering; unreadable status reports an unknown age.
@@ -216,20 +211,17 @@ export const QUERY_SETTINGS = {
     context: 'indexWarnAfterHours',
     presence: 'required',
     default: 48,
-    readBy: 'DynamoFreshnessCheck',
   }),
-  feedbackTableName: row(text, { env: 'FEEDBACK_TABLE_NAME', presence: 'required', readBy: 'DynamoFeedback' }),
+  feedbackTableName: row(text, { env: 'FEEDBACK_TABLE_NAME', presence: 'required' }),
   conversationTableName: row(text, {
     env: 'CONVERSATION_TABLE_NAME',
     presence: 'required',
-    readBy: 'DynamoConversationStore (follow-ups)',
   }),
   conversationWindowTurns: row(int(1, 20), {
     env: 'CONVERSATION_WINDOW_TURNS',
     context: 'conversationWindowTurns',
     presence: 'required',
     default: DEFAULT_CONVERSATION_WINDOW_TURNS,
-    readBy: 'Conversation, DynamoConversationStore',
   }),
   // Direct browser access is opt-in: no origin, no variable.
   allowedOrigins: row(origins, {
@@ -239,36 +231,32 @@ export const QUERY_SETTINGS = {
     default: [],
     coldStartDefault: [],
     omitDefault: true,
-    readBy: 'src/implementations/serving/entry.ts (browser origin check) and the API CORS route',
   }),
-  guardrailId: row(text, { env: 'GUARDRAIL_ID', presence: 'required', readBy: 'GuardrailsGrounding' }),
+  guardrailId: row(text, { env: 'GUARDRAIL_ID', presence: 'required' }),
   // A new version is cut per grounding policy change: threshold, messages or profile.
-  guardrailVersion: row(text, { env: 'GUARDRAIL_VERSION', presence: 'required', readBy: 'GuardrailsGrounding' }),
-  ioGuardrailId: row(text, { env: 'IO_GUARDRAIL_ID', presence: 'required', readBy: 'ConverseGeneration' }),
-  ioGuardrailVersion: row(text, { env: 'IO_GUARDRAIL_VERSION', presence: 'required', readBy: 'ConverseGeneration' }),
-  auditLogGroup: row(text, { env: 'AUDIT_LOG_GROUP', presence: 'required', readBy: 'CloudWatchAuditLog' }),
-  auditLogStream: row(text, { env: 'AUDIT_LOG_STREAM', presence: 'required', readBy: 'CloudWatchAuditLog' }),
+  guardrailVersion: row(text, { env: 'GUARDRAIL_VERSION', presence: 'required' }),
+  ioGuardrailId: row(text, { env: 'IO_GUARDRAIL_ID', presence: 'required' }),
+  ioGuardrailVersion: row(text, { env: 'IO_GUARDRAIL_VERSION', presence: 'required' }),
+  auditLogGroup: row(text, { env: 'AUDIT_LOG_GROUP', presence: 'required' }),
+  auditLogStream: row(text, { env: 'AUDIT_LOG_STREAM', presence: 'required' }),
   // The stack writes the ARN of its tagged application inference profile, copied from context
   // modelArn; an application profile ARN in modelArn passes through as it is.
   modelArn: row(text, {
     env: 'MODEL_ARN',
     context: 'modelArn',
-    presence: 'required-at-cold-start',
-    readBy: 'ConverseGeneration, BedrockNonAnswerCheck',
+    presence: 'required',
   }),
   // Absent = MODEL_ARN. A different model gets its own tagged copy, as MODEL_ARN does.
   nonAnswerCheckModelArn: row(text, {
     env: 'NON_ANSWER_CHECK_MODEL_ARN',
     context: 'nonAnswerCheckModelArn',
     presence: 'optional',
-    readBy: 'BedrockNonAnswerCheck and the ConverseGeneration follow-up rewrite',
   }),
   nonAnswerCheck: row(onOff, {
     env: 'NON_ANSWER_CHECK',
     context: 'nonAnswerCheck',
     presence: 'optional',
     coldStartDefault: true,
-    readBy: 'BedrockNonAnswerCheck (`off` removes the non-answer check)',
   }),
   // 0 retrieves nothing, so every question would refuse. Absent at cold start = 12 passages.
   numberOfResults: row(int(1, 100), {
@@ -276,23 +264,20 @@ export const QUERY_SETTINGS = {
     context: 'numberOfResults',
     presence: 'optional',
     coldStartDefault: 12,
-    readBy: 'hybridRetriever',
   }),
   suppressDeprecated: row(bool, {
     env: 'SUPPRESS_DEPRECATED',
     context: 'suppressDeprecated',
     presence: 'optional',
     coldStartDefault: true,
-    readBy: 'hybridRetriever',
   }),
-  // Both apply only with a reranker. Without one, numberOfResults is the whole retrieval.
+  // Both apply only with a reranker. Without one, numberOfResults is the whole retrieval. The pair is checked either way (`checkRerankSizes`).
   rerankCandidates: row(int(1, 100), {
     env: 'RERANK_CANDIDATES',
     context: 'rerankCandidates',
     presence: 'optional',
     default: DEFAULT_RERANK_CANDIDATES,
     coldStartDefault: DEFAULT_RERANK_CANDIDATES,
-    readBy: 'compose (the retriever size with a reranker)',
   }),
   passagesToModel: row(int(1), {
     env: 'PASSAGES_TO_MODEL',
@@ -300,7 +285,6 @@ export const QUERY_SETTINGS = {
     presence: 'optional',
     default: DEFAULT_PASSAGES_TO_MODEL,
     coldStartDefault: DEFAULT_PASSAGES_TO_MODEL,
-    readBy: 'ConverseGeneration (the Rerank result size)',
   }),
   // Temperature may be 0 (deterministic). Absent at cold start = the Bedrock defaults.
   generationTemperature: row(zeroToOne, {
@@ -308,31 +292,26 @@ export const QUERY_SETTINGS = {
     context: 'generationTemperature',
     presence: 'optional',
     default: 0.2,
-    readBy: 'ConverseGeneration',
   }),
   generationMaxTokens: row(int(64, 4096), {
     env: 'GENERATION_MAX_TOKENS',
     context: 'generationMaxTokens',
     presence: 'optional',
     default: 800,
-    readBy: 'ConverseGeneration',
   }),
   // eu-central-1. Set, it turns the Rerank step on.
   rerankerModelArn: row(text, {
     env: 'RERANKER_MODEL_ARN',
     context: 'rerankerModelArn',
     presence: 'optional',
-    readBy: 'ConverseGeneration (absent = no Rerank step)',
   }),
   vectorIndexArn: row(text, {
     env: 'VECTOR_INDEX_ARN',
     presence: 'required',
-    readBy: 'hybridRetriever (the IngestionStack index)',
   }),
   embeddingModelArn: row(text, {
     env: 'EMBEDDING_MODEL_ARN',
     presence: 'required',
-    readBy: 'hybridRetriever (the embedding model the KB uses, from IngestionStack)',
   }),
   // Synth-only settings of the query API: they shape the guardrails, not the Lambda env.
   // Contextual-grounding threshold. Provisional until an Evaluation calibrates it.
@@ -340,7 +319,6 @@ export const QUERY_SETTINGS = {
     context: 'groundingThreshold',
     presence: 'optional',
     default: 0.7,
-    readBy: 'createQueryGuardrails (the grounding guardrail)',
   }),
   // The input-output guardrail's tier; `standard` routes it through the EU guardrail profile. The grounding
   // guardrail is always Standard.
@@ -348,7 +326,6 @@ export const QUERY_SETTINGS = {
     context: 'guardrailTier',
     presence: 'optional',
     default: 'classic',
-    readBy: 'createQueryGuardrails (the input-output guardrail)',
   }),
 } as const;
 
@@ -405,9 +382,6 @@ export const parseQueryContext = (get: (contextKey: string) => unknown): QueryCo
   checkRerankSizes(settings.rerankCandidates, settings.passagesToModel);
   return settings as QueryContext;
 };
-
-// The application environment variables, declared by the settings rows.
-export const QUERY_ENV_NAMES: readonly string[] = ROWS.flatMap(([, r]) => (r.env ? [r.env] : []));
 
 // Synth: the query Lambda environment from the settings and the stacks' resources.
 export const toQueryLambdaEnv = (settings: QueryContext, resources: QueryResources): Record<string, string> => {

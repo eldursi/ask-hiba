@@ -16,7 +16,13 @@
 // header path form on the gateway; that `content/labels` returns global labels.
 import { ListingUnavailable, errorMessage } from '../core/errors.js';
 import type { ConfluencePage } from '../core/confluence-content.js';
-import type { DeprecatedLabelPage, LabelPagesPage, ConfluenceSource, PageSummary } from '../core/confluence-source.js';
+import type {
+  DeprecatedLabelPage,
+  LabelPagesPage,
+  ConfluenceSource,
+  ListedPage,
+  PageSummary,
+} from '../core/confluence-source.js';
 import type { RetryPolicy } from '../core/retry.js';
 import {
   asObject,
@@ -99,13 +105,13 @@ export class ConfluenceHttpSource implements ConfluenceSource {
     space: string,
     spaceId: string,
     url: string | null,
-  ): Promise<readonly [readonly PageSummary[], string | null]> {
+  ): Promise<readonly [readonly ListedPage[], string | null]> {
     const query = urlencode({ status: 'current', limit: PAGE_LIMIT });
     try {
       const { body, headers } = await this.getJson(
         url ?? `${this.base}/wiki/api/v2/spaces/${quote(spaceId)}/pages?${query}`,
       );
-      const pages = requireResults(body, `space ${space}`).map((raw): PageSummary => {
+      const pages = requireResults(body, `space ${space}`).map((raw): ListedPage => {
         const item = asObject(raw, 'page');
         const number = Number(asObject(item.version, 'page version').number);
         if (!Number.isInteger(number)) throw new MalformedResponse('page version is not a whole number');
@@ -114,7 +120,6 @@ export class ConfluenceHttpSource implements ConfluenceSource {
           pageId: requiredText(item, 'id', 'page'),
           version: number,
           title: String(item.title ?? ''),
-          deprecated: false,
         };
       });
       return [pages, this.next(headers.get('Link'))];

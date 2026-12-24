@@ -3,7 +3,7 @@
 import { loadAllowlist } from '../aws/allowlist.js';
 import { required, type Env } from '../core/env.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE } from '../../contracts/runtime-constants.js';
+import { ALLOWLIST_FILES } from '../../contracts/runtime-constants.js';
 
 // The allowlist files are written at synth time into the deployment package (infra/constructs/importer-lambda.ts).
 
@@ -19,7 +19,7 @@ interface GitLabConfig {
 
 export const gitlabConfig = (env: Env, bundleDir: string): GitLabConfig => {
   // A missing, empty or malformed list file throws here (`loadAllowlist`), never a wide crawl.
-  const allowedProjects = loadAllowlist(ALLOWED_PROJECTS_FILE, bundleDir);
+  const allowedProjects = loadAllowlist(ALLOWLIST_FILES.gitlab, bundleDir);
   return {
     gitlabBaseUrl: required(INGESTION_ENV.GITLAB_BASE_URL, env),
     gitlabTokenSecretArn: required(INGESTION_ENV.GITLAB_TOKEN_SECRET_ARN, env),
@@ -42,6 +42,6 @@ export const confluenceConfig = (env: Env, bundleDir: string): ConfluenceConfig 
   return {
     confluenceBaseUrl: required(INGESTION_ENV.CONFLUENCE_BASE_URL, env),
     confluenceSecretArn: required(INGESTION_ENV.CONFLUENCE_SECRET_ARN, env),
-    spaces: loadAllowlist(ALLOWED_SPACES_FILE, bundleDir),
+    spaces: loadAllowlist(ALLOWLIST_FILES.confluence, bundleDir),
   };
 };

@@ -33,7 +33,7 @@ import {
 import { deployAndReadBack, reportGroundingGuardrail } from '../scripts/deploy-production.js';
 import { readDeploymentConfig } from '../infra/deployment-config.js';
 import { writeConfig } from './support/deployment-fixture.js';
-import { EU_GUARDRAIL_PROFILE_ID } from '../infra/model-region-check.js';
+import { EU_GUARDRAIL_PROFILE_ID } from '../infra/config.js';
 
 const good = (threshold = 0.7) => ({
   version: '3',

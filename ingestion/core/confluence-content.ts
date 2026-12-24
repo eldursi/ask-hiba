@@ -69,5 +69,5 @@ export const buildPageMetadata = (page: ConfluencePage): string => {
     const text = serializeMetadata(attributes(url, `${characters.join('')}…`));
     if (fitsBudget(text)) return text;
   }
-  return whole; // still over without a title: checkBudget holds the page back
+  return whole; // still over without a title: inspectMetadata holds the page back
 };

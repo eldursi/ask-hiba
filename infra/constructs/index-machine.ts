@@ -7,7 +7,7 @@
 // Native states start the job once, save its id on the ownership record (SaveJobIdOnLock, so the next
 // scheduled check can read that 1 job) and poll it. FinaliseResult handles every final outcome, the uncertain
 // ones included: it commits and releases, releases, or retains ownership for the next scheduled inspection,
-// and publishes the freshness metric after a commit, best effort. SaveJobIdOnLock is the machine's only write.
+// and publishes the freshness metric after a commit, best effort.
 // Tests: infra/constructs/index-machine.test.ts (ASL simulator).
 import { ArnFormat, Duration, Stack } from 'aws-cdk-lib';
 import { ComparisonOperator, Metric, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
@@ -39,7 +39,7 @@ import { opsLogGroup } from './log-retention.js';
 import { executionAlarms, opsAlarm } from './ops-alarm.js';
 import { scopedName } from '../deployment-name.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
+import { ENDED_JOB_STATUSES, LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };
 import {
   ACCEPTANCE_ANSWERS,
@@ -224,7 +224,7 @@ export class IndexSource extends Construct {
       })
       .when(
         Condition.jsonata(
-          "{% $exists($states.input.job) and $states.input.job.Status in ['COMPLETE', 'FAILED', 'STOPPED'] %}",
+          `{% $exists($states.input.job) and $states.input.job.Status in [${ENDED_JOB_STATUSES.map((status) => `'${status}'`).join(', ')}] %}`,
         ),
         finalise,
       )

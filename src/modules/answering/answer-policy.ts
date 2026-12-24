@@ -59,7 +59,7 @@ export class AnswerPolicy {
     // The implementation's steps (for example `guardrail-intervened/input`) are carried on the refusal, so
     // the audit record keeps its kind.
     const { citations, markers } = resolveCitations(evidence);
-    if (answerText.trim() === '' || evidence.passages.length === 0 || citations.length === 0) {
+    if (answerText.trim() === '' || citations.length === 0) {
       const text = evidence.guardrailBlocked ? GUARDRAIL_BLOCK_TEXT : REFUSAL_TEXT;
       return ok({ text, citations: [], refused: true, ...(evidence.steps ? { steps: evidence.steps } : {}) });
     }

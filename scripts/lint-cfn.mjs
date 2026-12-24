@@ -9,6 +9,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const OUT_ROOT = resolve('cdk.out-cfn');
 
@@ -47,7 +48,7 @@ export const synthMatrix = (outRoot = OUT_ROOT) => {
   return templates;
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const synthOnly = process.argv.includes('--synth-only');
   const templates = synthMatrix();
   console.log(`Synthesized ${templates.length} CloudFormation templates across ${CFN_CONTEXTS.length} contexts.`);

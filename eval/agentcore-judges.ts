@@ -18,8 +18,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { BedrockAgentCoreClient, EvaluateCommand } from '@aws-sdk/client-bedrock-agentcore';
 import { JudgeError, type Judge, type JudgeCase, type JudgeObservation } from './scoring.js';
 
-export { JudgeError, type Judge, type JudgeScore } from './scoring.js';
-
 export const SCOPE_NAME = 'opentelemetry.instrumentation.ask_hiba';
 const TOOL_NAME = 'search_documentation';
 

@@ -79,6 +79,7 @@ export const coldStart = (
 export const IMPORT_ENV = {
   SOURCE_NAME: 'x',
   REQUESTS_PER_MINUTE: '60',
+  CONCURRENCY: '1',
   S3_BUCKET: 'b',
   FRESHNESS_TABLE_NAME: 't',
   GITLAB_TOKEN_SECRET_ARN: 'arn:x',

@@ -7,6 +7,11 @@
 // reports both per category against the pass marks. It also returns an observations document, which the
 // offline scorer (`score-cli.ts`) re-scores, optionally adds the AgentCore judges to, and the CI scoring job reads.
 //
+// The pass rule (Refusal correctness, Citation recall, the pass marks) is written twice: here, in plain
+// JavaScript, because `node eval/run_live_eval.mjs` and the scheduled runner Lambda run it without a TypeScript
+// step, and in `scoring.ts` (`scoreCase`, `aggregate`), which also applies the AgentCore judges. Change both
+// together; `citesSource` is the 1 shared copy of the citation rule.
+//
 // No file system, no process exit and no AWS SDK here: the CLI (`run_live_eval.mjs`) and the
 // scheduled runner Lambda (`infra/lambdas/eval-runner`) supply those.
 //

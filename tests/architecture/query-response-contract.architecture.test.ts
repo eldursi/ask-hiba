@@ -3,7 +3,7 @@
 // runtime lists against that file; the client half is frontend/packages/backstage-plugin-ask-hiba/test/chat/contract.test.ts.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { APP_ERROR_KINDS } from '../../src/core/errors/errors.js';
+import { ERROR_PRESENTATION } from '../../src/modules/serving/query-handler.js';
 import { REQUEST_ERROR_KINDS } from '../../src/implementations/serving/lambda-handler.js';
 import type { IndexStatus } from '../../src/modules/interfaces/freshness-check.js';
 import { GATEWAY_ERROR_KINDS } from '../../infra/constructs/query-api-construct.js';
@@ -25,7 +25,7 @@ describe('architecture: /query response contract (backend side)', () => {
   // indistinguishable from one. API Gateway itself is a producer too - its `THROTTLED`
   // gateway response carries `request/rate-limited` and never reaches the Lambda.
   it('every kind the wire can carry is exactly the contract error-kind set', () => {
-    const emitted = [...APP_ERROR_KINDS, ...REQUEST_ERROR_KINDS, ...GATEWAY_ERROR_KINDS];
+    const emitted = [...Object.keys(ERROR_PRESENTATION), ...REQUEST_ERROR_KINDS, ...GATEWAY_ERROR_KINDS];
     expect(emitted.sort()).toEqual([...contract.errorKinds].sort());
   });
 

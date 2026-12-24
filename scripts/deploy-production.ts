@@ -19,12 +19,9 @@ import {
 } from '../infra/deployment-config.js';
 import { callerAccountId, costTagCheck, formatVerdictOneLine, stackExists, type Verdict } from './deploy-checks.js';
 import { assertGroundingGuardrail, liveGuardrailProblems } from './grounding-guardrail-check.js';
-import {
-  awsCliInferenceProfileResolver,
-  checkModelRegion,
-  guardrailProfileArn,
-  modelRegionReport,
-} from '../infra/model-region-check.js';
+import { awsCliInferenceProfileResolver, checkModelRegion, modelRegionReport } from '../infra/model-region-check.js';
+import { guardrailProfileArn } from '../infra/config.js';
+import { INGESTION_STACK, RETRIEVAL_STACK } from '../infra/deployment-config.js';
 
 type Command = 'validate' | 'review' | 'deploy';
 export interface ReviewArtifact {
@@ -154,7 +151,7 @@ const assertCostTag = (config: DeploymentConfig): void => {
 // deployed before the Standard tier still has the old guardrail and the reviewed change is what fixes it; the deploy step
 // (assertGroundingGuardrail) is the one that fails. A first deploy has no guardrail to read yet.
 export const reportGroundingGuardrail = async (config: DeploymentConfig): Promise<void> => {
-  if (!stackExists('AskHibaRetrievalStack', config.region)) {
+  if (!stackExists(RETRIEVAL_STACK, config.region)) {
     console.log('WARN grounding guardrail: no AskHibaRetrievalStack yet (first deploy); the deploy step reads it back');
     return;
   }
@@ -182,7 +179,7 @@ export const indexModeVerdict = (mode: string | undefined, exists: boolean, read
   if (mode === undefined) {
     return {
       level: 'fail',
-      message: `vector index mode could not be read${readError ? `: ${readError}` : ' (no index found in AskHibaIngestionStack)'}. Check that the deploy role may call s3vectors:GetIndex, then run deploy:review again`,
+      message: `vector index mode could not be read${readError ? `: ${readError}` : ` (no index found in ${INGESTION_STACK})`}. Check that the deploy role may call s3vectors:GetIndex, then run deploy:review again`,
     };
   }
   return {
@@ -199,7 +196,7 @@ const vectorIndexArn = (region: string): string | undefined => {
         'cloudformation',
         'list-stack-resources',
         '--stack-name',
-        'AskHibaIngestionStack',
+        INGESTION_STACK,
         '--region',
         region,
         '--query',
@@ -227,7 +224,7 @@ const assertIndexMode = async (config: DeploymentConfig): Promise<void> => {
       readError = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     }
   }
-  const verdict = indexModeVerdict(mode, stackExists('AskHibaIngestionStack', config.region), readError);
+  const verdict = indexModeVerdict(mode, stackExists(INGESTION_STACK, config.region), readError);
   if (verdict.level === 'fail') throw new Error(verdict.message);
   console.log(`${verdict.level.toUpperCase()} ${verdict.message}`);
 };
@@ -257,9 +254,7 @@ const runCdk = (command: 'diff' | 'deploy', config: DeploymentConfig): void => {
   execFileSync('pnpm', ['exec', ...args], { stdio: 'inherit' });
 };
 
-// Every refusal before the review branch throws synchronously (the tests rely on it); only the review
-// and deploy branches return a promise, because the index-mode and guardrail reads are SDK calls.
-export const main = (args: string[]): void | Promise<void> => {
+export const main = async (args: string[]): Promise<void> => {
   const command = args[0] as Command | undefined;
   if (!command || !['validate', 'review', 'deploy'].includes(command)) usage();
   // Refuse first what needs nothing: this check must not queue behind one that needs credentials,
@@ -282,29 +277,28 @@ export const main = (args: string[]): void | Promise<void> => {
   if (command === 'review') {
     const reviewOutput = option(args, '--review-output');
     if (!reviewOutput) usage();
-    return (async () => {
-      assertCostTag(config);
-      await assertIndexMode(config);
-      await reportGroundingGuardrail(config);
-      assertModelRegion(config);
-      const templates = synthesizedTemplatesSha256(config);
-      runCdk('diff', config);
-      writeReview(resolve(reviewOutput), {
-        version: 1,
-        revision: revision(),
-        configSha256: sha256,
-        accountId: config.expectedAccountId,
-        targetStacks: config.targetStacks,
-        templatesSha256: templates,
-      });
-    })();
+    assertCostTag(config);
+    await assertIndexMode(config);
+    await reportGroundingGuardrail(config);
+    assertModelRegion(config);
+    const templates = synthesizedTemplatesSha256(config);
+    runCdk('diff', config);
+    writeReview(resolve(reviewOutput), {
+      version: 1,
+      revision: revision(),
+      configSha256: sha256,
+      accountId: config.expectedAccountId,
+      targetStacks: config.targetStacks,
+      templatesSha256: templates,
+    });
+    return;
   }
   const reviewInput = option(args, '--review-input');
   if (!reviewInput) usage();
   const review = readReview(resolve(reviewInput));
   assertReviewed(review, sha256, config);
   assertTemplatesMatch(review, synthesizedTemplatesSha256(config));
-  return deployAndReadBack(config);
+  await deployAndReadBack(config);
 };
 
 // CloudFormation cannot see the grounding tier: check after the deploy that Bedrock kept it.
@@ -318,15 +312,11 @@ export const deployAndReadBack = async (config: DeploymentConfig): Promise<void>
 // for each invocation; a test importing the module matches nothing and runs nothing.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Print only the refusal message: each refusal is a safety property and says what to do, and a
-  // stack trace hides that line. main() still THROWS (or rejects), which is what the tests assert against.
+  // stack trace hides that line. main() still rejects, which is what the tests assert against.
   // exitCode, not exit(): exit() can truncate a pending stdout write (runCdk streams through it).
   const refuse = (error: unknown): void => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   };
-  try {
-    void Promise.resolve(main(process.argv.slice(2))).catch(refuse);
-  } catch (error) {
-    refuse(error);
-  }
+  main(process.argv.slice(2)).catch(refuse);
 }

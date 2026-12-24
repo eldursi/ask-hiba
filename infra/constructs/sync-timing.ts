@@ -4,7 +4,7 @@
 import { IMPORT_DURATION_ALARM_HEADROOM_SECONDS } from '../source-import-settings.js';
 import { Duration } from 'aws-cdk-lib';
 import { JitterType, type RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
-import { TIME_MARGIN_MS, TRANSIENT_ERROR_NAME, type SyncSource } from '../../contracts/runtime-constants.js';
+import { TRANSIENT_ERROR_NAME, type SyncSource } from '../../contracts/runtime-constants.js';
 
 export const SYNC_TIMING = {
   /** The Lambda maximum. `importerFunction` sets it on both importers. */
@@ -76,8 +76,6 @@ export const FRESHNESS_ALARM_WINDOW_HOURS = FRESHNESS_ALARM_EVALUATION_PERIODS *
 export const IMPORT_DURATION_ALARM = Duration.seconds(
   SYNC_TIMING.importerLambdaTimeout.toSeconds() - IMPORT_DURATION_ALARM_HEADROOM_SECONDS,
 );
-/** The worker stop margin (`TIME_MARGIN_MS`, contracts/runtime-constants.ts) as a Duration. */
-export const IMPORT_TIME_MARGIN = Duration.millis(TIME_MARGIN_MS);
 // Native retriers. A retry repeats a refused or idempotent call, never a call that may have written documents.
 /** A refused call never ran (reserved concurrency). No jitter: the total wait outlasts 1 importer call. */
 export const IMPORT_THROTTLE_RETRY: RetryProps = {

@@ -2,7 +2,7 @@
 // a number or a relation between numbers; architecture/sync-cadence checks the deployed values.
 import { describe, it, expect } from 'vitest';
 import type { RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
-import { SYNC_SOURCES, TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
+import { SYNC_SOURCES, TIME_MARGIN_MS, TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
 import {
   SYNC_TIMING,
   IMPORT_LOCK,
@@ -18,7 +18,6 @@ import {
   checkImportPayload,
   STATE_DATA_LIMIT_BYTES,
   IMPORT_DURATION_ALARM,
-  IMPORT_TIME_MARGIN,
 } from './sync-timing.js';
 import {
   IMPORT_REQUESTS_PER_DOCUMENT,
@@ -157,7 +156,7 @@ describe('sync timing', () => {
 // Synth must refuse such a setting.
 describe('import step time', () => {
   it('the headroom is the alarm threshold minus the planned stop point: 840 - 780 = 60 s', () => {
-    const stopPoint = SYNC_TIMING.importerLambdaTimeout.toSeconds() - IMPORT_TIME_MARGIN.toSeconds();
+    const stopPoint = SYNC_TIMING.importerLambdaTimeout.toSeconds() - TIME_MARGIN_MS / 1000;
     expect(IMPORT_STEP_HEADROOM_SECONDS).toBe(IMPORT_DURATION_ALARM.toSeconds() - stopPoint);
     expect(IMPORT_STEP_HEADROOM_SECONDS).toBe(60);
   });

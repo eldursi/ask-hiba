@@ -173,7 +173,7 @@ export class RetrievalStack extends Stack {
     const evalSchedule = this.node.tryGetContext('evalSchedule') as string | undefined;
     if (evalSchedule !== undefined) {
       new EvaluationScheduleConstruct(this, 'EvaluationSchedule', {
-        scheduleExpression: String(evalSchedule),
+        scheduleExpression: evalSchedule,
         api: queryApi.api,
         auditLogGroup,
       });
