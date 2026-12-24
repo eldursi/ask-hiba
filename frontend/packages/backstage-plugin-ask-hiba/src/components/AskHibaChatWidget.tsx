@@ -10,6 +10,7 @@ import { useAskHibaClient } from '../backstage/useAskHibaClient.js';
 import { HibaMark, HibaWordmark, wordmarkColors } from './HibaLogo.js';
 import { Composer } from './Composer.js';
 import { Thread } from './Thread.js';
+import { visuallyHidden } from './visuallyHidden.js';
 
 const useStyles = makeStyles(
   (theme) => ({
@@ -31,14 +32,7 @@ const useStyles = makeStyles(
       color: wordmarkColors[theme.palette.type],
     },
     // The name stays for screen readers while the wordmark is drawn.
-    visuallyHidden: {
-      position: 'absolute',
-      width: 1,
-      height: 1,
-      overflow: 'hidden',
-      clip: 'rect(0 0 0 0)',
-      whiteSpace: 'nowrap',
-    },
+    visuallyHidden,
     // The thread scrolls and the question box stays at the bottom of the panel.
     paper: {
       width: 420,

@@ -59,14 +59,13 @@ const useStyles = makeStyles(
 interface NoticeProps {
   severity: NoticeSeverity;
   role?: 'alert' | 'status';
-  icon?: ReactNode;
   children: ReactNode;
 }
 
-/** A coloured box with an icon: the one given, else the icon of its severity. */
-export const Notice = ({ severity, role, icon, children }: NoticeProps): React.JSX.Element => {
+/** A coloured box with the icon of its severity. */
+export const Notice = ({ severity, role, children }: NoticeProps): React.JSX.Element => {
   const classes = useStyles();
-  const shown = icon ?? (severity === 'error' ? <ErrorIcon fontSize="small" /> : <WarningIcon fontSize="small" />);
+  const shown = severity === 'error' ? <ErrorIcon fontSize="small" /> : <WarningIcon fontSize="small" />;
   return (
     <div className={`${classes.root} ${classes[severity]}`} role={role}>
       <span className={classes.icon}>{shown}</span>

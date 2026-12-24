@@ -76,10 +76,6 @@ const useStyles = makeStyles(
   { name: 'AskHibaAnswerView' },
 );
 
-// Every web link in an answer opens in a new tab; any other link is drawn as plain text. A `[n]`
-// marker link (tagged by `citationLinker`, not by its title) is drawn as a small numbered pill,
-// and its title is its screen-reader name. The tag is read from the parsed node, where text
-// written in an answer cannot set it.
 // A heading from the model is drawn at body size, so a `# Title` does not become a page heading in the chat.
 const Heading = ({ children }: { children?: React.ReactNode }): React.JSX.Element => {
   const classes = useStyles();
@@ -90,6 +86,10 @@ const Heading = ({ children }: { children?: React.ReactNode }): React.JSX.Elemen
   );
 };
 
+// Every web link in an answer opens in a new tab; any other link is drawn as plain text. A `[n]`
+// marker link (tagged by `citationLinker`, not by its title) is drawn as a small numbered pill,
+// and its title is its screen-reader name. The tag is read from the parsed node, where text
+// written in an answer cannot set it.
 const MARKDOWN_COMPONENTS: Components = {
   h1: Heading,
   h2: Heading,

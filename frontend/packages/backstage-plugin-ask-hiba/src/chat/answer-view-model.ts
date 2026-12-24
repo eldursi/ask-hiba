@@ -108,7 +108,7 @@ export const WIDGET = {
 } as const;
 
 /** Under the question box. */
-export const COMPOSER_HINT = 'Answers can be wrong: check the source.';
+const COMPOSER_HINT = 'Answers can be wrong: check the source.';
 
 /** The question box: its label, placeholders, send and Stop buttons, and keyboard hint. */
 export const COMPOSER = {
@@ -178,7 +178,7 @@ const ago = (ms: number): string => {
  * The index line and warnings, in words an employee reads. Undefined when the backend sent no
  * `index`: showing nothing is better than showing a guess.
  */
-const toIndexView = (index: AskHibaIndexStatus | undefined, now: number = Date.now()): IndexView | undefined => {
+const toIndexView = (index: AskHibaIndexStatus | undefined, now: number): IndexView | undefined => {
   if (!index) return undefined;
   const updatedAt = index.updatedAt === null ? Number.NaN : Date.parse(index.updatedAt);
   const age = Number.isNaN(updatedAt)
