@@ -73,7 +73,7 @@ Import and index make up **Ingestion**, where each source runs independently. An
 ## The system on AWS
 
 <div role="region" aria-label="The question and sync paths across AWS services. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
-  <a href="../assets/slides/architecture-full.png"><img src="../assets/slides/architecture-full.png" alt="The question and sync paths across AWS services" style="width: 1200px; max-width: none;"></a>
+  <a href="../assets/slides/architecture-full.png"><img src="../assets/slides/architecture-full.png" alt="The question and sync paths across AWS services, with AWS Budgets setting the Spend stop through the Budget watcher" style="width: 1200px; max-width: none;"></a>
 </div>
 
 At run time, every compute unit is a Lambda function, a Step Functions state machine, the Backstage backend plugin (which runs in the host's Node.js backend) or a browser, and there is no container. The sequence diagrams of [the sync](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) and [the question path](question-path-reference.md#resources-on-the-question-path) show what the code does at run time.
@@ -129,7 +129,7 @@ Stages 1 to 4 are in the [Sync reference](sync-reference.md#stages-1-to-4-of-the
 
 ??? example "Watch a question go through the system"
 
-    ![A question goes from the chat to the API, the query Lambda and back](../assets/slides/question-path.gif)
+    ![A question goes from the chat to the API and the query Lambda, which reads and saves the conversation, writes the audit record and replies](../assets/slides/question-path.gif)
 
     To step through it yourself, open the [repo explorer](repo-explorer.html).
 

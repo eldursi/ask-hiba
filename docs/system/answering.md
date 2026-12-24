@@ -84,7 +84,7 @@ The serving module writes the audit record of every question to CloudWatch befor
 ??? example "The runtime sequence of one question, from the API to the reply"
 
     <div role="region" aria-label="The runtime sequence of one question, from the API to the reply. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
-      <a href="../assets/slides/question-path.png"><img src="../assets/slides/question-path.png" alt="The runtime sequence of one question, from the API to the reply" style="width: 1200px; max-width: none;"></a>
+      <a href="../assets/slides/question-path.png"><img src="../assets/slides/question-path.png" alt="The runtime sequence of one question, from the API to the reply, with the conversation read and save and the audit record" style="width: 1200px; max-width: none;"></a>
     </div>
 
     [View the steps](../assets/slides/question-path.gif)
