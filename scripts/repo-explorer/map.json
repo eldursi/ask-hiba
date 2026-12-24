@@ -1706,7 +1706,7 @@
     "path": "skills/ask-hiba/SKILL.md",
     "type": "file",
     "summary": "Skill that tells a coding agent how to ask the internal docs API and read the cited answer.",
-    "details": "Gives the curl call to POST /query, a table of what each HTTP status means and how to present the answer and its sources. It reads the API address from the SSM parameter /ask-hiba/query-api-url with the AWS profile dunai; the API itself needs no credentials.",
+    "details": "Gives the curl call to POST /query, a table of what each HTTP status means and how to present the answer and its sources. It reads the API address from the SSM parameter /ask-hiba/query-api-url with the AWS credentials of the account that runs HIBA; the API itself needs no credentials.",
     "key": []
   },
   {

@@ -7,14 +7,14 @@ description: Asks HIBA, which answers from the indexed internal GitLab and Confl
 
 HIBA answers questions from indexed internal documentation. Each answer comes with the pages it was built from.
 
-Base URL: the SSM parameter `/ask-hiba/query-api-url` in `eu-west-1` of the `dunai-platform-poc` account, read with the AWS CLI profile `dunai`. Its value is the API Gateway URL ending in `/prod/` (`https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/`); HIBA has no custom domain yet. Every question spends 1 of a shared daily allowance, so ask each question once.
+Base URL: the SSM parameter `/ask-hiba/query-api-url` in `eu-west-1` of the AWS account that runs HIBA, read with the AWS CLI credentials of that account (the user's `AWS_PROFILE` or default profile). Its value is the API Gateway URL ending in `/prod/` (`https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/`); HIBA has no custom domain yet. Every question spends 1 of a shared daily allowance, so ask each question once.
 
 ## Steps
 
 1. Ask. Send the user's question as written, in 4,000 characters or fewer:
 
    ```bash
-   BASE=$(aws ssm get-parameter --profile dunai --region eu-west-1 \
+   BASE=$(aws ssm get-parameter --region eu-west-1 \
      --name /ask-hiba/query-api-url --query Parameter.Value --output text)
    BODY=$(python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1]}))' "$QUESTION")
    curl -sS -w '\nHTTP %{http_code}\n' -X POST "${BASE}query" \
@@ -23,7 +23,7 @@ Base URL: the SSM parameter `/ask-hiba/query-api-url` in `eu-west-1` of the `dun
      --data "$BODY"
    ```
 
-   If the `aws` command fails (no `dunai` profile, expired credentials or AccessDenied), tell the user the skill
+   If the `aws` command fails (no credentials for that account, expired credentials or AccessDenied), tell the user the skill
    cannot read the HIBA address and show the error; do not guess a URL.
 
    Done when you have the HTTP status and the JSON body.
