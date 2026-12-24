@@ -5763,5 +5763,12 @@
     "summary": "The 4 built poster diagrams (docs/assets/diagrams/*.svg, built by build_*.py) show state names, Lambda names and table names as labels.",
     "details": "",
     "key": []
+  },
+  {
+    "path": "tests/anim-labels-match-code.test.ts",
+    "type": "file",
+    "summary": "Checks that the animations behind the docs GIFs name only steps and resources that exist.",
+    "details": "The docs GIFs are rendered from the deck animations. The test reads their text and fails when one names a step or resource that the synthesized templates and code do not have, shows a fixed grounding threshold, or says similarity search. It skips when the presentation folder is absent.",
+    "key": []
   }
 ]
