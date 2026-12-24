@@ -551,7 +551,7 @@ content-type: application/json
       title: 'API Gateway receives the request',
       what: 'API Gateway receives the request on a public REST API, and in the default mode, `none`, it checks nothing. The stage throttles requests to 3 per second with a burst of 10. AWS applies that throttle best effort, so a sudden run can still fill the 20 Lambda slots; the Backstage backend\'s limit of 18 questions in flight is what holds a burst back.',
       code: '`infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`',
-      stops: 'Over the throttle: 429, which the chat shows as "HIBA is busy". When all Lambda slots are full, the Lambda throttles, API Gateway returns 500 and the backend retries the request once.',
+      stops: 'Over the throttle: 429, which the chat shows as "Too many questions right now". When all Lambda slots are full, the Lambda throttles, API Gateway returns 500 and the backend retries the request once.',
     },
     entry: {
       n: ['entry'],
@@ -971,7 +971,7 @@ content-type: application/json
       result: {
         kind: 'err',
         title: 'Daily limit reached',
-        text: 'HIBA has reached its daily question limit. It resets tomorrow.',
+        text: 'The daily question limit is reached. It resets tomorrow.',
         age: 'Docs last refreshed 6 hours ago',
       },
     },
@@ -1001,7 +1001,7 @@ content-type: application/json
       result: {
         kind: 'err',
         title: 'Paused: spending limit',
-        text: 'HIBA has reached its spending limit and is not answering right now.',
+        text: 'Questions are paused because the spending limit is reached.',
         age: 'Docs last refreshed 6 hours ago',
       },
     },
@@ -1087,11 +1087,11 @@ content-type: application/json
           stop: true,
           stopNode: 'apigw',
           title: 'API Gateway throttles the request',
-          stops: '429, shown as "HIBA is busy". The question does not use the cap.',
+          stops: '429, shown as "Too many questions right now". The question does not use the cap.',
         }),
         clone(S.reply, { n: ['ui'], e: [], title: 'The chat shows the message', data: '429 Too Many Requests' }),
       ],
-      result: { kind: 'err', title: 'HIBA is busy', text: 'HIBA is busy. Try again in a few seconds.' },
+      result: { kind: 'err', title: 'Too many questions right now', text: 'Try again in a few seconds.' },
     },
     {
       id: 'fault',

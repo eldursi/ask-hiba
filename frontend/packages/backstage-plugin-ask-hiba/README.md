@@ -11,7 +11,7 @@ The guide covers 2 private packages. Neither package is on a package registry. T
 
 | Package | Role | What it does |
 |---|---|---|
-| `@internal/plugin-ask-hiba` | frontend plugin | A floating "HIBA" widget on every page. |
+| `@internal/plugin-ask-hiba` | frontend plugin | A floating "Search - Ask HIBA" widget on every page. |
 | `@internal/plugin-ask-hiba-backend` | backend plugin | Receives the question at `/api/ask-hiba`, checks the Backstage sign-in, and calls the HIBA API. |
 
 The browser never calls the HIBA API itself. Instead, the backend plugin checks the Backstage sign-in and forwards the question. On `/query` it also forwards the `x-ask-hiba-session-id` header, which keeps a follow-up question in the same conversation. The plugin never logs that header, and it never forwards `Origin`, `Cookie` or `Authorization`.
@@ -120,7 +120,7 @@ Keep `backend.auth.dangerouslyDisableDefaultAuthPolicy` at `false`. The plugin u
 
 Do this test in the real Backstage, after you sign in.
 
-1. Open any page. Select the "HIBA" button at the bottom right.
+1. Open any page. Select the "Search - Ask HIBA" button at the bottom right.
 2. Ask: `How do I roll back a deployment?`
 3. Expect an answer with at least 1 numbered citation (a link to a source), and an index line "Docs last refreshed ...".
 
@@ -136,9 +136,9 @@ With no source connected, the API answers from the sample corpus once it is inde
 | What you see | Cause | Fix |
 |---|---|---|
 | 401 or 403, "Access refused" | No Backstage user sign-in, or a service-only credential. | Sign in as a user. Check the backend auth setup. |
-| 502, "Backstage could not reach HIBA" | The backend cannot reach the API, or the API sent a body that is not JSON. | Check `askHiba.apiBaseUrl` (including `/prod`) and the network path from the backend. |
-| 504, "HIBA did not answer in time" | No answer within `askHiba.timeoutMs`. | Try again. Raise `askHiba.timeoutMs` only if it repeats. |
+| 502, "Backstage couldn't reach the answer service" | The backend cannot reach the API, or the API sent a body that is not JSON. | Check `askHiba.apiBaseUrl` (including `/prod`) and the network path from the backend. |
+| 504, "The answer took too long" | No answer within `askHiba.timeoutMs`. | Try again. Raise `askHiba.timeoutMs` only if it repeats. |
 | 429, "Daily limit reached" | The Daily question cap is reached. | Wait for the next UTC day, or ask the Owner. |
 | 429, "Paused: spending limit" | The Owner, or the Budget watcher at 100 % of the monthly budget, set the Spend stop. It stays on until the Owner clears it. | Ask the Owner. |
-| 429 with `Retry-After: 5`, title "HIBA is busy" (kind `request/rate-limited`) | The backend plugin allows 18 questions in flight in total per backend process. | Wait 5 seconds and ask again. `/feedback` is not limited. |
-| 503 with `Retry-After: 5`, title "HIBA is busy" (kind `request/rate-limited`) | The API Gateway answered twice with its own 500 for a throttled query Lambda (all 20 instances busy). The backend plugin retried once after 1 to 2 s. | Wait 5 seconds and ask again. If it repeats, tell the Owner: the `QueryApiQueryFnThrottlesAlarm` shows it. |
+| 429 with `Retry-After: 5`, title "Too many questions right now" (kind `request/rate-limited`) | The backend plugin allows 18 questions in flight in total per backend process. | Wait 5 seconds and ask again. `/feedback` is not limited. |
+| 503 with `Retry-After: 5`, title "Too many questions right now" (kind `request/rate-limited`) | The API Gateway answered twice with its own 500 for a throttled query Lambda (all 20 instances busy). The backend plugin retried once after 1 to 2 s. | Wait 5 seconds and ask again. If it repeats, tell the Owner: the `QueryApiQueryFnThrottlesAlarm` shows it. |

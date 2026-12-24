@@ -28,8 +28,8 @@ const mountWidget = (respond: (call: FetchCall) => Response | Promise<Response>)
 
 const openPanel = async () => {
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'HIBA' }));
-  return { user, panel: await screen.findByRole('dialog', { name: 'HIBA' }) };
+  await user.click(screen.getByRole('button', { name: 'Search - Ask HIBA' }));
+  return { user, panel: await screen.findByRole('dialog', { name: 'Search - Ask HIBA' }) };
 };
 
 /** Opens the panel, asks a question and waits for the answer area to settle. */
@@ -45,15 +45,15 @@ const ask = async (respond: (call: FetchCall) => Response | Promise<Response>) =
 describe('AskHibaChatWidget: logo', () => {
   it('shows the visible text HIBA on the open button, which keeps its accessible name', () => {
     mountWidget(() => json(404, {}));
-    const fab = screen.getByRole('button', { name: 'HIBA' });
-    expect(fab.textContent).toBe('HIBA');
+    const fab = screen.getByRole('button', { name: 'Search - Ask HIBA' });
+    expect(fab.textContent).toBe('Search - Ask HIBA');
     expect(fab.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
   });
 
   it('draws the wordmark in the panel header, hidden from assistive technology, and still names the dialog HIBA', async () => {
     mountWidget(() => json(404, {}));
     const { panel } = await openPanel();
-    const heading = within(panel).getByRole('heading', { name: 'HIBA' });
+    const heading = within(panel).getByRole('heading', { name: 'Search - Ask HIBA' });
     expect(heading.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     expect(panel.getAttribute('aria-labelledby')).toBe(heading.id);
   });
@@ -79,7 +79,7 @@ describe('AskHibaChatWidget: wordmark colours', () => {
 describe('AskHibaChatWidget: open and close', () => {
   it('shows a closed Fab that names its panel and opens it on click', async () => {
     mountWidget(() => json(404, {}));
-    const fab = screen.getByRole('button', { name: 'HIBA' });
+    const fab = screen.getByRole('button', { name: 'Search - Ask HIBA' });
     expect(fab.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -87,7 +87,7 @@ describe('AskHibaChatWidget: open and close', () => {
 
     expect(fab.getAttribute('aria-expanded')).toBe('true');
     expect(fab.getAttribute('aria-controls')).toBe(panel.id);
-    expect(within(panel).getByRole('heading', { name: 'HIBA' })).toBeTruthy();
+    expect(within(panel).getByRole('heading', { name: 'Search - Ask HIBA' })).toBeTruthy();
   });
 
   it('moves focus to the question field when the panel opens', async () => {
@@ -104,7 +104,7 @@ describe('AskHibaChatWidget: open and close', () => {
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const fab = screen.getByRole('button', { name: 'HIBA' });
+    const fab = screen.getByRole('button', { name: 'Search - Ask HIBA' });
     expect(fab.getAttribute('aria-expanded')).toBe('false');
     await waitFor(() => expect(document.activeElement).toBe(fab));
   });
@@ -113,7 +113,7 @@ describe('AskHibaChatWidget: open and close', () => {
     const { user, panel } = await ask(() => json(200, fixture));
     expect(within(panel).getByText('Release runbook')).toBeTruthy();
 
-    await user.click(within(panel).getByRole('button', { name: 'Close HIBA' }));
+    await user.click(within(panel).getByRole('button', { name: 'Close Ask HIBA' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     const reopened = (await openPanel()).panel;
@@ -128,7 +128,7 @@ describe('AskHibaChatWidget: open and close', () => {
     expect(feedbackField.tagName).toBe('TEXTAREA');
     expect(questionField).not.toBe(feedbackField);
 
-    await user.click(within(panel).getByRole('button', { name: 'Close HIBA' }));
+    await user.click(within(panel).getByRole('button', { name: 'Close Ask HIBA' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     const reopened = (await openPanel()).panel;
@@ -149,7 +149,7 @@ describe('AskHibaChatWidget: Backstage refusals', () => {
     const alert = within(panel).getByRole('alert');
     expect(within(alert).getByText('Access refused')).toBeTruthy();
     // The owner-approved text.
-    expect(alert.textContent).toContain('HIBA refused this request. If you use Backstage, sign in again.');
+    expect(alert.textContent).toContain('Your sign-in has expired. Sign in to Backstage again.');
   });
 });
 
@@ -171,7 +171,7 @@ describe('AskHibaChatWidget: New conversation', () => {
     // 1 button, in the header before the close button (the thread has no text button).
     const [newConversation, ...others] = within(panel).getAllByRole('button', { name: 'New conversation' });
     expect(others).toHaveLength(0);
-    const close = within(panel).getByRole('button', { name: 'Close HIBA' });
+    const close = within(panel).getByRole('button', { name: 'Close Ask HIBA' });
     expect(newConversation!.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(newConversation!.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 

@@ -56,13 +56,13 @@ interface HttpReply {
 const UNREACHABLE_REPLY: HttpReply = {
   status: 502,
   body: JSON.stringify({
-    error: 'Backstage could not reach HIBA. Try again in a few minutes.',
+    error: "Backstage couldn't reach the answer service. Try again in a few minutes.",
     kind: 'serving/unexpected',
   }),
 };
 const TIMED_OUT_REPLY: HttpReply = {
   status: 504,
-  body: JSON.stringify({ error: 'HIBA did not answer in time. Try again.', kind: 'answering/timeout' }),
+  body: JSON.stringify({ error: 'The answer took too long. Try again.', kind: 'answering/timeout' }),
 };
 
 const RETRY_AFTER_SECONDS = '5';

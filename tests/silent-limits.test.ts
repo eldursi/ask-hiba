@@ -50,7 +50,7 @@ describe('deployed-shape limits', () => {
 
   // A stage-throttle 429 carries a contract body, so the chat client shows a "busy" message
   // and not "Request failed with status 429" (unknown_error). its kind is `request/rate-limited`,
-  // so the title is "HIBA is busy", not "Something went wrong".
+  // so the title is "Too many questions right now", not "Something went wrong".
   it('answers a stage-throttle 429 with a contract error body and Retry-After 5', () => {
     templates().retrieval.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
       ResponseType: 'THROTTLED',
@@ -58,7 +58,7 @@ describe('deployed-shape limits', () => {
       ResponseParameters: Match.objectLike({ 'gatewayresponse.header.Retry-After': "'5'" }),
       ResponseTemplates: {
         'application/json': JSON.stringify({
-          error: 'HIBA is busy. Try again in a few seconds.',
+          error: 'Try again in a few seconds.',
           kind: 'request/rate-limited',
         }),
       },

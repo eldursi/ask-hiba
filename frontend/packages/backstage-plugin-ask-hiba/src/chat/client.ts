@@ -325,7 +325,10 @@ const isBackendRefusal = (status: number): boolean => {
  * `askHibaErrorMessage`, which owns the copy for every client-produced kind.
  */
 const toNotAllowedError = (status: number): AskHibaError => {
-  return { error: `refused before it reached HIBA (HTTP ${status})`, kind: ASK_HIBA_ERROR_KIND.notAllowed };
+  return {
+    error: `refused before it reached the answer service (HTTP ${status})`,
+    kind: ASK_HIBA_ERROR_KIND.notAllowed,
+  };
 };
 
 const toNetworkError = (err: unknown, fallbackMessage = 'Network error'): AskHibaError => {

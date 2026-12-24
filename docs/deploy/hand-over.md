@@ -164,7 +164,7 @@ Users reach HIBA only through the 2 HIBA plugins in Backstage. The Backstage own
    echo "${ASK_HIBA_BASE_URL%/}"
    ```
 
-2. The Backstage owner installs both plugins and sets `askHiba.apiBaseUrl` to that URL (sections 1 to 3 of the guide), runs section 4, "Quick check", and reports its result. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
+2. The Backstage owner installs both plugins and sets `askHiba.apiBaseUrl` to that URL (sections 1 to 3 of the guide), runs section 4, "Quick check", and reports its result. A 502 "Backstage couldn't reach the answer service" or a 403 "Access refused" has its fix in section 5 of the guide.
 
 ### Check that the model profile has the cost tag
 

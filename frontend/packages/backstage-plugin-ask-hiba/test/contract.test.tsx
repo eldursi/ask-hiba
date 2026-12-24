@@ -34,8 +34,8 @@ const renderAnswer = async (body: unknown): Promise<HTMLElement> => {
   setUpBackstage({ respond: () => json(200, body) });
   renderInTheme(<AskHibaChatWidget />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'HIBA' }));
-  const panel = await screen.findByRole('dialog', { name: 'HIBA' });
+  await user.click(screen.getByRole('button', { name: 'Search - Ask HIBA' }));
+  const panel = await screen.findByRole('dialog', { name: 'Search - Ask HIBA' });
   await user.type(within(panel).getByRole('textbox', { name: /ask a question/i }), 'q');
   await user.keyboard('{Enter}');
   await within(panel).findByRole('link', { name: 'Release runbook' });

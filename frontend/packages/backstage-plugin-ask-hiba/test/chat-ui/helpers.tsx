@@ -62,8 +62,8 @@ export const mountChat = async (respond: Respond, { strict = false } = {}) => {
   const widget = <AskHibaChatWidget />;
   renderInTheme(strict ? <StrictMode>{widget}</StrictMode> : widget);
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'HIBA' }));
-  const panel = await screen.findByRole('dialog', { name: 'HIBA' });
+  await user.click(screen.getByRole('button', { name: 'Search - Ask HIBA' }));
+  const panel = await screen.findByRole('dialog', { name: 'Search - Ask HIBA' });
   const input = within(panel).getByRole('textbox', { name: /ask a question/i });
   // The panel moves focus to the box when its slide-in ends; wait for that, or it can land in
   // the middle of a test that has already moved focus elsewhere.

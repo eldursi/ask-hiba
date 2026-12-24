@@ -348,15 +348,15 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.retryAfterSeconds).toBe(5);
-      expect(askHibaErrorMessage(result.error)).toBe('HIBA is busy. Try again in 5 seconds.');
+      expect(askHibaErrorMessage(result.error)).toBe('Try again in 5 seconds.');
     }
   });
 
   it.each([
-    ['1', 1, 'HIBA is busy. Try again in 1 second.'],
-    [null, undefined, 'HIBA is busy. Try again in a few seconds.'],
-    ['Wed, 21 Oct 2026 07:28:00 GMT', undefined, 'HIBA is busy. Try again in a few seconds.'],
-    ['0', undefined, 'HIBA is busy. Try again in a few seconds.'],
+    ['1', 1, 'Try again in 1 second.'],
+    [null, undefined, 'Try again in a few seconds.'],
+    ['Wed, 21 Oct 2026 07:28:00 GMT', undefined, 'Try again in a few seconds.'],
+    ['0', undefined, 'Try again in a few seconds.'],
   ])(
     'reads Retry-After %s on a bodiless 429 as the wait, when it is a positive number of seconds',
     async (header, expectedSeconds, expectedMessage) => {

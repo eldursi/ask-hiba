@@ -1,6 +1,6 @@
 # Chat messages and when they show
 
-A refusal, a warning and the errors that are not faults show in the amber warning colours: the Daily limit reached, Paused: spending limit, HIBA is busy and Request stopped errors. Every other error shows in red.
+A refusal, a warning and the errors that are not faults show in the amber warning colours: the Daily limit reached, Paused: spending limit, Too many questions right now and Request stopped errors. Every other error shows in red.
 
 ## Replies
 
@@ -90,21 +90,21 @@ An error box replaces the reply: its title names the problem and the message und
 
 | Title shown | Message | When it shows | What the reader does | Layer | Daily cap unit | Who fixes the cause |
 |---|---|---|---|---|---|---|
-| Daily limit reached | "HIBA has reached its daily question limit. It resets tomorrow." | The org-wide count for today (UTC) has reached the [daily question cap](../glossary.md#cost-limits). | Ask again after 00:00 UTC. | API | No | The Owner (changes `dailyCap` if the cap is too low). |
-| Paused: spending limit | "HIBA has reached its spending limit and is not answering right now." | The Spend stop is on because the monthly budget was reached or an authorised person set it by hand ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). | Wait. The Owner announces when it is back. | API | No | The Owner, after a cost review. |
-| HIBA is busy | "HIBA is busy. Try again in a few seconds." | Backstage already has 18 questions in flight, or the API had no free slot on the first try and still none on the 1 retry. | Wait a few seconds. | Plugin | No | The Owner, if it is frequent. |
-| HIBA is busy | "HIBA is busy. Try again in N seconds." (or "in a few seconds") | The API Gateway request limit (its 429 carries this sentence), or a gateway error or timeout that returned no message. | Wait and ask again. | Browser | No for API Gateway throttling; yes for a gateway error or timeout after the API ran. | The Owner, if it is frequent. |
+| Daily limit reached | "The daily question limit is reached. It resets tomorrow." | The org-wide count for today (UTC) has reached the [daily question cap](../glossary.md#cost-limits). | Ask again after 00:00 UTC. | API | No | The Owner (changes `dailyCap` if the cap is too low). |
+| Paused: spending limit | "Questions are paused because the spending limit is reached." | The Spend stop is on because the monthly budget was reached or an authorised person set it by hand ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). | Wait. The Owner announces when it is back. | API | No | The Owner, after a cost review. |
+| Too many questions right now | "Try again in a few seconds." | Backstage already has 18 questions in flight, or the API had no free slot on the first try and still none on the 1 retry. | Wait a few seconds. | Plugin | No | The Owner, if it is frequent. |
+| Too many questions right now | "Try again in N seconds." (or "in a few seconds") | The API Gateway request limit (its 429 carries this sentence), or a gateway error or timeout that returned no message. | Wait and ask again. | Browser | No for API Gateway throttling; yes for a gateway error or timeout after the API ran. | The Owner, if it is frequent. |
 | Something went wrong | "Something went wrong on our side and the question was not answered. Please try again shortly." | A search, model, Grounding or audit call failed, or code failed. A failed audit write also withholds a finished answer. | Try again shortly. If it repeats, report the time. | API | Yes | The Owner; the Developer for a code fault. |
 | Something went wrong | Same as the row above | The cost check could not read the Spend stop or update the daily count. | Try again shortly. | API | No if the Spend stop read failed; unknown if the counter update failed. | The Owner. |
 | Something went wrong | "The answer took too long and was stopped. Try again." | The answer did not finish within the API deadline (about 21 seconds, [Limits on the question path](question-path-reference.md#limits-on-the-question-path)). This error shows no age line and no warnings. | Try again. | API | Yes | The Owner, if it is frequent. |
-| Something went wrong | "Backstage could not reach HIBA. Try again in a few minutes." | The plugin could not reach the API, or the API returned non-JSON. | Try again in a few minutes. | Plugin | No when unreachable; yes if the API ran. | The Owner or Backstage owner (`askHiba.apiBaseUrl` or network). |
-| Something went wrong | "HIBA did not answer in time. Try again." | The plugin timeout (`askHiba.timeoutMs`) is lower than the browser's 35-second wait and the API took longer. | Try again. | Plugin | Yes: the API keeps running. | The Owner or Backstage owner (raise `askHiba.timeoutMs`). |
-| Something went wrong | "Couldn't connect to HIBA. Check your connection and try again." | The browser lost the connection, or could not read the reply. | Check your connection and try again. | Browser | Unknown | The Owner, if it repeats. |
+| Something went wrong | "Backstage couldn't reach the answer service. Try again in a few minutes." | The plugin could not reach the API, or the API returned non-JSON. | Try again in a few minutes. | Plugin | No when unreachable; yes if the API ran. | The Owner or Backstage owner (`askHiba.apiBaseUrl` or network). |
+| Something went wrong | "The answer took too long. Try again." | The plugin timeout (`askHiba.timeoutMs`) is lower than the browser's 35-second wait and the API took longer. | Try again. | Plugin | Yes: the API keeps running. | The Owner or Backstage owner (raise `askHiba.timeoutMs`). |
+| Something went wrong | "Couldn't connect. Check your connection and try again." | The browser lost the connection, or could not read the reply. | Check your connection and try again. | Browser | Unknown | The Owner, if it repeats. |
 | Something went wrong | "Request failed with status N" | The browser received an unexpected status with no message (such as HTTP 500). | Try again shortly. | Browser | Unknown | The Owner, if it repeats. |
 | Couldn't answer that | "That question could not be processed. Try rephrasing it." | Search or the model rejected the request as invalid. | Ask again with different phrasing. | API | Yes | The Developer, if normal questions get it. |
 | Couldn't answer that | "text exceeds 4000 characters", "missing required field: text", "invalid JSON body" or "body must be a JSON object" | The question is longer than 4,000 characters, or the body is not a valid request. The chat box cannot send empty text, so the other 3 are rare. The chat box sets no limit, so you learn this only after you send. | Shorten the question. | API | No | Nobody. |
 | Couldn't answer that | "content-type must be application/json", or "browser origin is not allowed" | The API rejected the request format or origin (points to a changed setup when seen in Backstage). | Report it. | API | No | The Developer or the Owner. |
-| Access refused | "HIBA refused this request. If you use Backstage, sign in again." | Your Backstage sign-in ended or the host refused the request. | Sign in to Backstage again. Report it if it stays. | Backstage | No | The Backstage owner. |
+| Access refused | "Your sign-in has expired. Sign in to Backstage again." | Your Backstage sign-in ended or the host refused the request. | Sign in to Backstage again. Report it if it stays. | Backstage | No | The Backstage owner. |
 | Request stopped | "No response after 35 seconds, so the request was stopped. The service is busy. Try again." | No response arrived within 35 seconds. | Try again. | Browser | Yes when the question reached the API. | The Owner, if it is frequent. |
 | Request stopped | "Request cancelled." | You selected Stop while the question was running. | Ask again if you still need the answer. | Browser | Yes when the question reached the API. | Nobody. |
 
@@ -122,9 +122,9 @@ Every question that passes the Cost guard (after the index status read) uses 1 u
 
     <a href="../assets/chat-messages/error-spend-stop-crop.png"><img src="../assets/chat-messages/error-spend-stop-crop.png" alt="Error box: &quot;Paused: spending limit&quot;" style="width: 420px; max-width: 100%;"></a>
 
-??? example "HIBA is busy"
+??? example "Too many questions right now"
 
-    <a href="../assets/chat-messages/error-busy-crop.png"><img src="../assets/chat-messages/error-busy-crop.png" alt="Error box: &quot;HIBA is busy&quot;" style="width: 420px; max-width: 100%;"></a>
+    <a href="../assets/chat-messages/error-busy-crop.png"><img src="../assets/chat-messages/error-busy-crop.png" alt="Error box: &quot;Too many questions right now&quot;" style="width: 420px; max-width: 100%;"></a>
 
 ??? example "Something went wrong"
 

@@ -212,7 +212,7 @@ Confirm recovery by checking that query Lambda `p95` duration drops below 20,000
 
 ### The Backstage backend cannot get an answer from the API
 
-No alarm covers this failure. The Backstage backend writes the warning "ask-hiba upstream call failed" to its own log, not to CloudWatch, when an API call ends without a JSON response. The user sees "Backstage could not reach HIBA" (502) or "HIBA did not answer in time" (504).
+No alarm covers this failure. The Backstage backend writes the warning "ask-hiba upstream call failed" to its own log, not to CloudWatch, when an API call ends without a JSON response. The user sees "Backstage couldn't reach the answer service" (502) or "The answer took too long" (504).
 
 1. Read `failure` in the log line and follow its row below. `route` says whether a question (`/query`) or a feedback report (`/feedback`) failed.
 2. Look in `/ask-hiba/audit-retrieval` for a record of the question at the same time ([Audit record queries](operations.md#audit-record-queries)). If there is one, the question reached the query Lambda, and only the response was lost.

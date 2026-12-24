@@ -64,14 +64,14 @@ describe('Answer path (at handleQuery, on fakes)', () => {
       kind: 'cost/over-cap',
       status: 429,
       detail: 'org-wide daily cap reached',
-      message: 'HIBA has reached its daily question limit. It resets tomorrow.',
+      message: 'The daily question limit is reached. It resets tomorrow.',
     },
     {
       guard: new FakeCostGuard(2000, true),
       kind: 'cost/spend-stop',
       status: 429,
       detail: 'Spend stop set',
-      message: 'HIBA has reached its spending limit and is not answering right now.',
+      message: 'Questions are paused because the spending limit is reached.',
     },
     {
       guard: {

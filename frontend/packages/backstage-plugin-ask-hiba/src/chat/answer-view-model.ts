@@ -96,15 +96,15 @@ export const toCitationView = (citation: AskHibaCitation, index: number): Citati
 /** The empty chat, before the first question. No example questions: they could name docs a company does not have. */
 export const EMPTY_STATE = {
   title: 'Ask a question about the internal docs',
-  body: 'Answers come from the GitLab projects and Confluence spaces set up for import. Every answer shows its sources.',
+  body: 'Answers come from configured GitLab projects and Confluence spaces. Every answer shows its sources.',
 } as const;
 
 /** The floating widget: its open button, panel title, and header buttons. */
 export const WIDGET = {
-  open: 'HIBA',
-  title: 'HIBA',
+  open: 'Search - Ask HIBA',
+  title: 'Search - Ask HIBA',
   newConversation: 'New conversation',
-  close: 'Close HIBA',
+  close: 'Close Ask HIBA',
 } as const;
 
 /** Under the question box. */
@@ -231,8 +231,8 @@ export const toAnswerView = (answer: AskHibaAnswer, now: number = Date.now()): A
  */
 type AskHibaErrorSeverity = 'warning' | 'error';
 
-/** The heading of a busy service, shared between `errorClassification` and `askHibaErrorMessage`. */
-const BUSY_TITLE = 'HIBA is busy';
+/** The heading of a busy service. */
+const BUSY_TITLE = 'Too many questions right now';
 
 /**
  * The severity and heading for each error kind, decided together so every kind has both and no
@@ -325,15 +325,15 @@ export const askHibaErrorMessage = (error: AskHibaError): string => {
       return 'Request cancelled.';
     // The raw text is a runtime artefact ("Failed to fetch", a JSON parse error, an HTML page).
     case ASK_HIBA_ERROR_KIND.network:
-      return "Couldn't connect to HIBA. Check your connection and try again.";
+      return "Couldn't connect. Check your connection and try again.";
     // Purpose-written: a 401 or 403 with no backend sentence (in practice from Backstage),
     case ASK_HIBA_ERROR_KIND.notAllowed:
-      return 'HIBA refused this request. If you use Backstage, sign in again.';
+      return 'Your sign-in has expired. Sign in to Backstage again.';
     // API Gateway's own busy answer has no sentence to relay; a contract 429 keeps its own.
     case ASK_HIBA_ERROR_KIND.busy: {
       const seconds = error.retryAfterSeconds;
       const wait = seconds === undefined ? 'a few seconds' : `${seconds} second${seconds === 1 ? '' : 's'}`;
-      return `${BUSY_TITLE}. Try again in ${wait}.`;
+      return `Try again in ${wait}.`;
     }
     default:
       return error.error;

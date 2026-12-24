@@ -81,8 +81,8 @@ const INTERNAL_ERROR_PRESENTATION = {
 
 // Every error kind has one caller-safe status and message. Internal detail stays in the audit record.
 export const ERROR_PRESENTATION = {
-  'cost/over-cap': { status: 429, message: 'HIBA has reached its daily question limit. It resets tomorrow.' },
-  'cost/spend-stop': { status: 429, message: 'HIBA has reached its spending limit and is not answering right now.' },
+  'cost/over-cap': { status: 429, message: 'The daily question limit is reached. It resets tomorrow.' },
+  'cost/spend-stop': { status: 429, message: 'Questions are paused because the spending limit is reached.' },
   'answering/timeout': { status: 504, message: 'The answer took too long and was stopped. Try again.' },
   'retrieval/invalid-input': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
   'generation/invalid-input': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },

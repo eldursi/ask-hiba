@@ -86,7 +86,7 @@ export const AskHibaChatWidget = (): React.JSX.Element => {
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
         <HibaMark className={classes.fabMark} />
-        {WIDGET.title}
+        {WIDGET.open}
       </Fab>
       <Drawer
         anchor="right"

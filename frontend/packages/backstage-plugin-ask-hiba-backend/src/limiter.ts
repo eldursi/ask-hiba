@@ -18,12 +18,12 @@ export type AdmitResult = { readonly allowed: false; readonly outcome: Refusal }
 // The shared limit leaves 2 of the 20 Lambda slots for other callers.
 const MAX_IN_FLIGHT_TOTAL = 18;
 
-// "Busy, try again in a few seconds": the client titles it "HIBA is busy".
+// "Busy, try again in a few seconds": the client titles it "Too many questions right now".
 const BUSY_KIND = 'request/rate-limited';
 export const busy = (status: number, error: string): Refusal => {
   return { status, body: JSON.stringify({ error, kind: BUSY_KIND }) };
 };
-export const BUSY_TEXT = 'HIBA is busy. Try again in a few seconds.';
+export const BUSY_TEXT = 'Try again in a few seconds.';
 const ALL_BUSY = busy(429, BUSY_TEXT);
 
 /** Shared capacity for 1 backend process; each Backstage replica keeps its own count. */

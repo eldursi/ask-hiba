@@ -831,12 +831,12 @@ describe('handleQuery error presentations', () => {
     'cost/over-cap': {
       error: { kind: 'cost/over-cap', reason: detail },
       status: 429,
-      message: 'HIBA has reached its daily question limit. It resets tomorrow.',
+      message: 'The daily question limit is reached. It resets tomorrow.',
     },
     'cost/spend-stop': {
       error: { kind: 'cost/spend-stop', reason: detail },
       status: 429,
-      message: 'HIBA has reached its spending limit and is not answering right now.',
+      message: 'Questions are paused because the spending limit is reached.',
     },
     'cost/backend-unavailable': {
       error: { kind: 'cost/backend-unavailable', message: detail },

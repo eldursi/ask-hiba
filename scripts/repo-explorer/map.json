@@ -5606,7 +5606,7 @@
   {
     "path": "docs/assets/chat-messages/error-busy-crop.png",
     "type": "file",
-    "summary": "Screenshot of the chat: the \"HIBA is busy\" error box, cropped to the conversation and the message box.",
+    "summary": "Screenshot of the chat: the \"Too many questions right now\" error box, cropped to the conversation and the message box.",
     "details": "",
     "key": []
   },

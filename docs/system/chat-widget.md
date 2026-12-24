@@ -39,9 +39,9 @@ The AWS API accepts direct requests without credentials, as [API access](answeri
 
 ## Layout
 
-The chat appears as a global widget on every Backstage page: a floating button, drawn as the HIBA roof mark followed by the word "HIBA", that opens a right-anchored modal drawer.
+The chat appears as a global widget on every Backstage page: a floating button, drawn as the HIBA roof mark followed by the words "Search - Ask HIBA", that opens a right-anchored modal drawer.
 
-- The drawer header holds the HIBA roof wordmark in the brand green (screen readers read the heading as "HIBA"), a "New conversation" button once the conversation has a turn, and a close button; the conversation body scrolls while the question box stays at the bottom.
+- The drawer header holds the HIBA roof wordmark in the brand green (screen readers read the heading as "Search - Ask HIBA"), a "New conversation" button once the conversation has a turn, and a close button; the conversation body scrolls while the question box stays at the bottom.
 - The drawer stays mounted when closed so the conversation and any running request stay intact. No global keyboard shortcut opens the panel.
 
 The plugins stay in this repository, and the Backstage owner installs them as the plugin README (`frontend/packages/backstage-plugin-ask-hiba/README.md`) describes.

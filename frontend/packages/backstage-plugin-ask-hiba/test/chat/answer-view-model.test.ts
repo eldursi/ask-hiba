@@ -215,10 +215,10 @@ describe('toErrorView', () => {
   });
 
   it('a busy service reads as temporary and keeps the backend sentence', () => {
-    expect(toErrorView(err('request/rate-limited', 'HIBA is busy. Try again in a few seconds.'))).toEqual({
+    expect(toErrorView(err('request/rate-limited', 'Try again in a few seconds.'))).toEqual({
       severity: 'warning',
-      title: 'HIBA is busy',
-      message: 'HIBA is busy. Try again in a few seconds.',
+      title: 'Too many questions right now',
+      message: 'Try again in a few seconds.',
     });
   });
 
@@ -232,7 +232,7 @@ describe('toErrorView', () => {
       expect(toErrorView(err(kind))).toMatchObject({
         severity: 'error',
         title: 'Access refused',
-        message: 'HIBA refused this request. If you use Backstage, sign in again.',
+        message: 'Your sign-in has expired. Sign in to Backstage again.',
       });
     }
   });
@@ -342,7 +342,7 @@ describe('askHibaErrorMessage', () => {
   // The owner-approved text for a refused request.
   it('asks the reader to sign in again on a refused request', () => {
     const message = askHibaErrorMessage({ error: 'refused (HTTP 401)', kind: ASK_HIBA_ERROR_KIND.notAllowed });
-    expect(message).toBe('HIBA refused this request. If you use Backstage, sign in again.');
+    expect(message).toBe('Your sign-in has expired. Sign in to Backstage again.');
   });
 
   it("passes a backend error through untouched and never shows a network failure's raw text", () => {
@@ -350,19 +350,19 @@ describe('askHibaErrorMessage', () => {
       'text is required',
     );
     expect(askHibaErrorMessage({ error: 'Failed to fetch', kind: ASK_HIBA_ERROR_KIND.network })).toBe(
-      "Couldn't connect to HIBA. Check your connection and try again.",
+      "Couldn't connect. Check your connection and try again.",
     );
   });
 
   it('words a busy error the client made from Retry-After, and keeps the backend sentence of a contract 429', () => {
     expect(
       askHibaErrorMessage({ error: 'busy (HTTP 429)', kind: ASK_HIBA_ERROR_KIND.busy, retryAfterSeconds: 5 }),
-    ).toBe('HIBA is busy. Try again in 5 seconds.');
+    ).toBe('Try again in 5 seconds.');
     expect(
       askHibaErrorMessage({ error: 'busy (HTTP 429)', kind: ASK_HIBA_ERROR_KIND.busy, retryAfterSeconds: 1 }),
-    ).toBe('HIBA is busy. Try again in 1 second.');
+    ).toBe('Try again in 1 second.');
     expect(askHibaErrorMessage({ error: 'busy (HTTP 503)', kind: ASK_HIBA_ERROR_KIND.busy })).toBe(
-      'HIBA is busy. Try again in a few seconds.',
+      'Try again in a few seconds.',
     );
     expect(
       askHibaErrorMessage({ error: 'You already have a question in progress.', kind: 'request/rate-limited' }),
@@ -370,8 +370,8 @@ describe('askHibaErrorMessage', () => {
     expect(
       toErrorView({ error: 'busy (HTTP 429)', kind: ASK_HIBA_ERROR_KIND.busy, retryAfterSeconds: 5 }),
     ).toMatchObject({
-      title: 'HIBA is busy',
-      message: 'HIBA is busy. Try again in 5 seconds.',
+      title: 'Too many questions right now',
+      message: 'Try again in 5 seconds.',
     });
   });
 
