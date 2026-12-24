@@ -174,4 +174,9 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
     if (page === null) return { kind: 'unread', v, reason: 'page read failed after retries' };
     return { kind: 'read', doc: { body: pageText(page), metadata: buildPageMetadata(page) }, v };
   }
+
+  /** Never called: the listing names every page with a held-back record (a ref), and the planner drops the rest. */
+  retryRef(key: string): Ref {
+    throw new RangeError(`${key}: a Confluence retry is a ref of the listing, not a retryRef`);
+  }
 }

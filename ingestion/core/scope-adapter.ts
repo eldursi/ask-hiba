@@ -61,9 +61,6 @@ export interface ScopeAdapter {
   list(state: ScopeState, scope: string, resume: ListingStage | null, shouldStop: () => boolean): Promise<ListOutcome>;
   /** Read 1 document at the listing's `target`. Returns a `ReadResult`; never throws for 1 bad document. */
   read(ref: Ref, target: Cursor): Promise<ReadResult>;
-  /**
-   * The ref of a key that the listing did not name: a held-back retry (rule 9). Its `v` is `null`.
-   * An adapter whose listing names every held-back key (Confluence) leaves it out.
-   */
-  retryRef?(key: string): Ref;
+  /** The ref of a key that the listing did not name: a held-back retry (rule 9). Its `v` is `null`. */
+  retryRef(key: string): Ref;
 }

@@ -382,4 +382,4 @@ The `groundingThreshold` and `guardrailTier` context keys have no variable of th
 
 Each sync machine takes one entry per source. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation and the Knowledge Base role grants.
 
-In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the operations `list` and `read`, plus `retryRef` when its listing can leave out a held-back document, plus a Lambda entry file that calls the import runner and sends the same index request as the other sources. The "Adding a source" checklist in `ingestion/README.md` lists every step.
+In ingestion, the core code depends only on interfaces, and no source imports another. A new source is one scope adapter with the 3 operations `list`, `read` and `retryRef`, plus a Lambda entry file that calls the import runner and sends the same index request as the other sources. The "Adding a source" checklist in `ingestion/README.md` lists every step.
